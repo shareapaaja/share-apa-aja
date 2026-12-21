@@ -1,9 +1,8 @@
 import { useMemo, useState } from "react";
-import { curatedTrends } from "./data/curatedTrends";
 
 type Page = "home" | "ideas";
 type Category = { slug: string; name: string; icon: string; description: string; coverage: string };
-type Idea = { id: string; title: string; hook: string; summary: string; format: string; score: number; reason: string; category: string; source?: string; sourceUrl?: string; publishedAt?: string; sourceType?: "trend" | "news"; viralVerified?: boolean };
+type Idea = { id: string; title: string; hook: string; summary: string; format: string; score: number; reason: string; category: string; source?: string; sourceUrl?: string; evidenceUrl?: string; hashtag?: string; posts?: number; views?: number; rank?: number; trendPeriod?: string; checkedAt?: string; viralVerified?: boolean };
 
 const categories: Category[] = [
   { slug: "edukasi", name: "Edukasi", icon: "✳", description: "Pengetahuan, penjelasan, dan hal baru yang mudah dipahami.", coverage: "19 subkategori" },
@@ -125,55 +124,32 @@ function IdeaDiscovery({ onHome, onSaveIdea, savedIdea }: { onHome: () => void; 
     setHasSearched(false);
     setSourceError("");
     try {
-      const response = await fetch(`/api/idea-news?category=${encodeURIComponent(selectedCategory.slug)}`);
-      if (!response.ok) throw new Error("Sumber berita sedang tidak dapat dijangkau. Coba Refresh lagi.");
-      const payload = await response.json() as { fetchedAt: string; news: Array<{ title: string; summary: string; url: string; publishedAt: string; source: string; sourceUrl: string }> };
-      const focus = topicQuery.trim() || selectedSubcategory || selectedCategory.name;
-      const trendCandidates: Idea[] = (curatedTrends[selectedCategory.slug] ?? [])
-        .filter((item) => Boolean(item.id && item.title && item.hook && item.summary && item.source && item.checkedAt && /^https:\/\//i.test(item.sourceUrl) && (!item.viralVerified || (item.evidenceUrl && /^https:\/\//i.test(item.evidenceUrl)))))
-        .slice(0, 3)
-        .map((item) => ({
-          id: item.id,
-          title: item.title,
-          hook: item.hook,
-          summary: item.summary,
-          format: item.format,
-          score: 0,
-          reason: item.reason + (item.evidenceUrl ? ` Bukti verifikasi: ${item.evidenceUrl}` : ""),
-          category: selectedCategory.name,
-          source: item.source,
-          sourceUrl: item.sourceUrl,
-          publishedAt: `Diperiksa ${item.checkedAt}`,
-          sourceType: "trend" as const,
-          viralVerified: item.viralVerified,
-        }));
-      const newsIdeas: Idea[] = payload.news.slice(0, 2).map((item, index) => ({
-        id: `news-${selectedCategory.slug}-${index}-${Date.now()}`,
-        title: item.title,
-        hook: `Apa dampak atau cerita menarik di balik kabar ini untuk audiens ${focus.toLowerCase()}?`,
-        summary: item.summary || "Berita terbaru yang dapat dikembangkan menjadi konten penjelasan atau storytelling.",
-        format: "Berita aktual",
-        score: 0,
-        reason: "Diambil dari feed RSS ANTARA. Periksa artikel sumber sebelum membuat konten.",
-        category: selectedCategory.name,
-        source: item.source,
-        sourceUrl: item.url,
-        publishedAt: item.publishedAt,
-        sourceType: "news",
-        viralVerified: false,
-      }));
-      if (newsIdeas.length < 2) setSourceError("Feed ANTARA saat ini hanya menyediakan " + newsIdeas.length + " dari 2 berita yang dibutuhkan. Slot yang belum terisi tidak akan diganti dengan konten rekaan.");
-      if (trendCandidates.length < 3) setSourceError((current) => [current, `${3 - trendCandidates.length} slot tren belum memiliki kurasi TikTok Creative Center yang tervalidasi.`].filter(Boolean).join(" "));
-      setIdeas([...trendCandidates, ...newsIdeas]);
-      setLastUpdated(payload.fetchedAt);
+      const response = await fetch(`/api/idea-trends?category=${encodeURIComponent(selectedCategory.slug)}`, { cache: "no-store" });
+      const payload = await response.json() as {
+        fetchedAt: string; sourceSnapshot: string; trendDataAsOf: string;
+        ideas: Array<{ id: string; title: string; hook: string; summary: string; format: string; score: number;
+          category: string; hashtag: string; posts: number; views: number; rank: number; source: string;
+          sourceUrl: string; evidenceUrl: string; trendPeriod: string; checkedAt: string; viralVerified: boolean }>;
+        error?: string;
+      };
+      if (!response.ok) throw new Error(payload.error || "Sumber tren TikTok sedang tidak tersedia. Coba lagi.");
+      const focus = topicQuery.trim().toLocaleLowerCase("id-ID");
+      const matchingIdeas = payload.ideas
+        .filter((item) => item.score >= 60)
+        .filter((item) => !focus || (item.title + " " + item.hook + " " + item.summary + " " + item.hashtag).toLocaleLowerCase("id-ID").includes(focus))
+        .slice(0, 5)
+        .map((item) => ({ ...item, reason: `Peringkat #${item.rank} · ${item.posts.toLocaleString("id-ID")} unggahan · ${item.views.toLocaleString("id-ID")} tayangan · periode ${item.trendPeriod}` }));
+      setIdeas(matchingIdeas);
+      setLastUpdated(`${payload.fetchedAt} · snapshot sumber ${payload.sourceSnapshot} · data tren ${payload.trendDataAsOf}`);
+      if (matchingIdeas.length === 0) setSourceError(focus
+        ? "Belum ada tren TikTok yang cocok dengan topik khusus ini dan lolos skor minimal 60/100. Hapus atau ubah topik untuk melihat tren kategori."
+        : "Belum ada hashtag yang cocok dengan kategori ini dan lolos skor minimal 60/100 pada snapshot sumber terbaru. Sistem tidak akan mengisi hasil dengan ide rekaan.");
       setHasSearched(true);
     } catch (error) {
       setIdeas([]);
-      setSourceError(error instanceof Error ? error.message : "Gagal mengambil sumber ide.");
+      setSourceError(error instanceof Error ? error.message : "Gagal mengambil data tren TikTok.");
       setHasSearched(true);
-    } finally {
-      setIsSearching(false);
-    }
+    } finally { setIsSearching(false); }
   }
 
   return <div className="workspace-page">
@@ -195,17 +171,17 @@ function IdeaDiscovery({ onHome, onSaveIdea, savedIdea }: { onHome: () => void; 
         {selectedCategory.slug === "edukasi" && <div className="subcategory-area"><div className="subcat-heading"><strong>Subkategori Edukasi</strong><span>{educationTopics.length} pilihan</span></div><div className="subcategory-list">{educationTopics.map((topic) => <button key={topic} className={selectedSubcategory === topic ? "subcat-chip active" : "subcat-chip"} onClick={() => { setSelectedSubcategory(topic); setIdeas([]); setHasSearched(false); }}>{topic}</button>)}</div></div>}
         <label className="field-label" htmlFor="topic-query">Topik khusus <span>Opsional</span></label>
         <div className="search-field topic-field"><span>✳</span><input id="topic-query" value={topicQuery} onChange={(e) => setTopicQuery(e.target.value)} placeholder="Contoh: fakta luar angkasa, sejarah sepak bola..." /><button onClick={() => setTopicQuery("")} disabled={!topicQuery}>Bersihkan</button></div>
-        <div className="discovery-action"><span>{selectedSubcategory && selectedCategory.slug === "edukasi" ? `Fokus: ${selectedSubcategory}` : `Kategori: ${selectedCategory.name}`} · Maksimal 5 konsep ide</span><button className="button-primary" onClick={discover} disabled={isSearching || (selectedCategory.slug === "edukasi" && !selectedSubcategory)}>{isSearching ? "Menyusun contoh ide..." : "Temukan Ide ↗"}</button></div>
+        <div className="discovery-action"><span>{selectedSubcategory && selectedCategory.slug === "edukasi" ? `Fokus: ${selectedSubcategory}` : `Kategori: ${selectedCategory.name}`} · Maksimal 5 ide tren · skor minimum 60/100</span><button className="button-primary" onClick={discover} disabled={isSearching || (selectedCategory.slug === "edukasi" && !selectedSubcategory)}>{isSearching ? "Memeriksa tren TikTok..." : "Cari Ide ↗"}</button></div>
       </section>}
 
-      {isSearching && <div className="search-state"><span className="spinner" /> Menyiapkan contoh hasil pencarian ide...</div>}
-      {hasSearched && <section className="results-panel"><div className="results-heading"><div><span className="eyebrow">DAILY IDEA DISCOVERY · SUMBER TERPISAH</span><h2>{ideas.length === 5 ? "5 ide untuk kategori ini" : `${ideas.length} ide tersedia · ${5 - ideas.length} slot menunggu kurasi/sumber` }</h2><p>Target komposisi: 3 kandidat tren TikTok Creative Center (60%) + 2 berita ANTARA (40%). {lastUpdated ? `Feed diperiksa: ${new Date(lastUpdated).toLocaleString("id-ID")}` : ""}</p></div><button className="text-button" onClick={discover}>↻ Refresh</button></div>
+      {isSearching && <div className="search-state"><span className="spinner" /> Mengambil tren TikTok Indonesia dan menghitung skor...</div>}
+      {hasSearched && <section className="results-panel"><div className="results-heading"><div><span className="eyebrow">TREND-BASED IDEA DISCOVERY</span><h2>{ideas.length} ide tren ditemukan</h2><p>Hanya tren TikTok Indonesia dengan skor minimal 60/100 yang ditampilkan. Maksimal 5 ide; jumlah mengikuti data valid. {lastUpdated ? `Data diambil: ${lastUpdated}` : ""}</p></div><button className="text-button" onClick={discover}>↻ Refresh</button></div>
         {sourceError && <div className="empty-state">{sourceError}</div>}
-        {ideas.map((idea, index) => <article className="idea-card" key={idea.id}><div className="idea-card-top"><span className="idea-rank">IDE 0{index + 1}</span><span className="format-tag">{idea.sourceType === "trend" ? "Kandidat tren · 60%" : "Berita terbaru · 40%"}</span>{idea.viralVerified && <span className="format-tag">🔥 VIRAL</span>}<span className="opportunity-score">{idea.score ? `${idea.score}/100` : "NEWS"}</span></div><h3>{idea.title}</h3><p className="idea-hook"><strong>Hook</strong>{idea.hook}</p><p className="idea-summary">{idea.summary}</p><div className="idea-reason"><span>SUMBER & STATUS</span>{idea.source} · {idea.reason}{idea.publishedAt ? ` · ${idea.publishedAt}` : ""}</div><div className="idea-card-bottom"><a href={idea.sourceUrl} target="_blank" rel="noreferrer">Buka sumber ↗</a><span>{idea.category}</span><button onClick={() => onSaveIdea(idea)}>Pilih ide ini <b>→</b></button></div></article>)}
+        {ideas.map((idea, index) => <article className="idea-card" key={idea.id}><div className="idea-card-top"><span className="idea-rank">IDE 0{index + 1}</span><span className="format-tag">TREND TIKTOK · {idea.hashtag}</span>{idea.viralVerified && <span className="format-tag">🔥 MOMENTUM TINGGI</span>}<span className="opportunity-score">{idea.score}/100</span></div><h3>{idea.title}</h3><p className="idea-hook"><strong>Hook</strong>{idea.hook}</p><p className="idea-summary">{idea.summary}</p><div className="idea-reason"><span>DATA TREN</span>{idea.source} · {idea.reason} · Diperiksa {idea.checkedAt}</div><div className="idea-card-bottom"><a href={idea.sourceUrl} target="_blank" rel="noreferrer">Buka laporan ↗</a><a href={idea.evidenceUrl} target="_blank" rel="noreferrer">Bukti data ↗</a><span>{idea.views?.toLocaleString("id-ID")} tayangan</span><button onClick={() => onSaveIdea(idea)}>Pilih ide ini <b>→</b></button></div></article>)}
       </section>}
 
       {savedIdea && <section className="saved-idea-panel"><div><span className="eyebrow">IDE DIPILIH · TERSIMPAN DI SESI INI</span><h2>{savedIdea.title}</h2><p>Ide ini siap menjadi input untuk Story Development pada tahap berikutnya.</p></div><span className="saved-check">✓</span></section>}
-      <div className="discovery-footnote"><span>ⓘ</span> Hanya topik yang sudah dimasukkan ke dataset kurasi TikTok Creative Center yang ditampilkan sebagai ide tren. Label 🔥 wajib memiliki tautan bukti verifikasi. Slot yang belum memiliki sumber akan ditandai, bukan diisi ide rekaan.</div>
+      <div className="discovery-footnote"><span>ⓘ</span> Sumber tren diperbarui oleh penyedia data secara berkala dan diambil saat pencarian. Skor 60/100 adalah ambang kualitas internal, bukan probabilitas viral. Jika tidak ada data kategori yang lolos, hasil dibiarkan kosong.</div>
     </main>
   </div>;
 }
