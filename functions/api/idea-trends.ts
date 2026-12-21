@@ -101,7 +101,7 @@ export async function onRequestGet({ request }: { request: Request }): Promise<R
     });
     if (!response.ok) throw new Error("Trend source returned " + response.status);
     const feed = await response.json() as TrendFeed;
-    if (feed.market !== "ID" || !Array.isArray(feed.hashtags7) || !Array.isArray(feed.hashtags30)) {
+    if (feed.market !== "ID" || typeof feed.retrievedOn !== "string" || typeof feed.hashtagsAsOf !== "string" || typeof feed.hashtags30AsOf !== "string" || !Array.isArray(feed.hashtags7) || !Array.isArray(feed.hashtags30)) {
       throw new Error("Trend source returned an unexpected data format");
     }
 
