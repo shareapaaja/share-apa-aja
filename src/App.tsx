@@ -105,7 +105,8 @@ function IdeaDiscovery({ onHome, onSaveIdea, savedIdea }: { onHome: () => void; 
   const [ideas, setIdeas] = useState<Idea[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
-  const [lastUpdated, setLastUpdated] = useState("");\n  const [sourceError, setSourceError] = useState("");
+  const [lastUpdated, setLastUpdated] = useState("");
+  const [sourceError, setSourceError] = useState("");
 
   const visibleCategories = useMemo(() => {
     const query = categoryQuery.trim().toLocaleLowerCase("id-ID");
@@ -134,7 +135,7 @@ function IdeaDiscovery({ onHome, onSaveIdea, savedIdea }: { onHome: () => void; 
         error?: string;
       };
       if (!response.ok) throw new Error(payload.error || "Sumber tren TikTok sedang tidak tersedia. Coba lagi.");
-      const focus = [selectedCategory.slug === "edukasi" ? selectedSubcategory : "", topicQuery].filter(Boolean).join(" ").trim().toLocaleLowerCase("id-ID");
+      const focus = topicQuery.trim().toLocaleLowerCase("id-ID");
       const matchingIdeas = payload.ideas
         .filter((item) => item.score >= 60)
         .filter((item) => !focus || (item.title + " " + item.hook + " " + item.summary + " " + item.hashtag).toLocaleLowerCase("id-ID").includes(focus))
