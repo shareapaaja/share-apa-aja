@@ -1,0 +1,115 @@
+type TrendPoint = [string, number];
+type TrendRecord = { rank: number; name: string; posts: number; views: number; curve?: TrendPoint[] };
+type TrendFeed = { retrievedOn: string; market: string; hashtagsAsOf: string; hashtags30AsOf: string; hashtags7: TrendRecord[]; hashtags30: TrendRecord[] };
+
+type Angle = { category: string; title: string; hook: string; summary: string; format: string };
+
+const ANGLES: Record<string, Angle> = {
+  raport: { category: "edukasi", title: "Momen pembagian rapor: apa yang lebih penting dari angka?", hook: "Nilai rapor bagus itu penting, tapi apa yang sebenarnya perlu dirayakan?", summary: "Angkat tren pembagian rapor menjadi konten edukatif tentang proses belajar, perkembangan anak, dan cara orang tua memberi dukungan tanpa membandingkan.", format: "Edukasi · storytelling" },
+  pembagianraport: { category: "edukasi", title: "Cerita di balik momen pembagian rapor", hook: "Kenapa satu lembar rapor bisa memunculkan begitu banyak emosi?", summary: "Bahas cara membaca hasil belajar secara sehat dan mengubah momen pembagian rapor menjadi refleksi yang membangun.", format: "Edukasi · explainer" },
+  nilairapot: { category: "edukasi", title: "Nilai rapor bukan satu-satunya ukuran kemampuan", hook: "Apakah nilai di rapor benar-benar menggambarkan semua potensi siswa?", summary: "Jelaskan perbedaan nilai akademik, keterampilan, minat, dan perkembangan karakter dengan contoh sederhana.", format: "Edukasi · explainer" },
+  rapotsekolah: { category: "edukasi", title: "Hal yang bisa dipelajari dari tren #rapotsekolah", hook: "Apa yang sebaiknya dilakukan setelah menerima rapor?", summary: "Buat panduan singkat untuk mengevaluasi hasil belajar dan menyusun target semester berikutnya.", format: "Edukasi · tips" },
+  creatorsightsinsightview: { category: "teknologi", title: "Cara kreator membaca kebutuhan audiens lewat Creator Search Insights", hook: "Bagaimana cara tahu apa yang sedang dicari pengguna TikTok?", summary: "Jelaskan fitur pencarian kreator dan cara mengubah topik yang dicari audiens menjadi ide konten yang relevan.", format: "Tech explainer · tutorial" },
+  "2026recap": { category: "sejarah", title: "Menyusun kilas balik 2026 dari tren yang ramai", hook: "Kalau 2026 dirangkum dalam 60 detik, momen apa yang wajib masuk?", summary: "Gunakan tren kilas balik sebagai format untuk merangkum peristiwa, perubahan, dan momen penting sepanjang tahun dengan sumber yang dapat diperiksa.", format: "Kilas balik · timeline" },
+  punch: { category: "hewan", title: "Mengapa kisah Punch si monyet menarik perhatian dunia?", hook: "Apa yang membuat cerita seekor monyet bisa menyentuh banyak orang?", summary: "Bahas cerita Punch the Monkey dari sisi perilaku hewan, empati, dan tanggung jawab manusia terhadap satwa. Hindari menyimpulkan kondisi hewan tanpa sumber tepercaya.", format: "Animal story · edukasi" },
+  oralcare: { category: "kesehatan", title: "Kebiasaan oral care yang sering keliru", hook: "Apakah cara menyikat gigi yang biasa kita lakukan sudah benar?", summary: "Buat edukasi dasar tentang kebersihan mulut dengan merujuk panduan tenaga kesehatan; jangan memberi diagnosis atau klaim medis.", format: "Health explainer" },
+  promoguncang11: { category: "finansial", title: "Cara membaca promo besar tanpa terjebak belanja impulsif", hook: "Diskon besar belum tentu berarti kamu benar-benar hemat. Kenapa?", summary: "Gunakan percakapan promo sebagai pintu masuk edukasi membandingkan harga, menghitung kebutuhan, dan menghindari belanja impulsif.", format: "Literasi finansial · tips" },
+  mlbbdori: { category: "gaming", title: "Bedah percakapan komunitas MLBB di #mlbbdori", hook: "Apa yang membuat komunitas MLBB ramai membicarakan topik ini?", summary: "Telusuri konteks hashtag dan buat konten reaksi atau analisis gameplay. Verifikasi dulu istilah, event, dan karakter yang sedang dibahas.", format: "Gaming · community breakdown" },
+  mlbbs43: { category: "gaming", title: "Apa yang sedang dibicarakan pemain MLBB lewat #mlbbs43?", hook: "Apa konteks di balik hashtag MLBB yang sedang naik?", summary: "Buat rangkuman komunitas berdasarkan video terkait yang benar-benar membahas hashtag ini; jangan menebak arti kode tanpa verifikasi.", format: "Gaming · explainer" },
+  silverpalace: { category: "gaming", title: "Mengamati tren game #silverpalace", hook: "Apa yang membuat topik game ini ramai dibicarakan lintas pasar?", summary: "Jadikan hashtag sebagai pintu masuk riset video dan komunitas game. Pastikan game, event, dan konteksnya sebelum membuat klaim.", format: "Gaming · trend analysis" },
+  kulgar: { category: "gaming", title: "Mengurai komunitas dan format konten #kulgar", hook: "Format gaming seperti apa yang membuat penonton ikut terlibat?", summary: "Periksa video yang memakai hashtag ini, lalu bedah pola komentar, tantangan, dan momen gameplay yang paling sering diangkat.", format: "Gaming · community analysis" },
+  copadelrey: { category: "olahraga", title: "Drama dan cerita di balik Copa del Rey", hook: "Mengapa satu pertandingan piala bisa menghadirkan cerita yang berbeda dari liga?", summary: "Angkat tren sepak bola menjadi explainer tentang format kompetisi, kejutan pertandingan, atau kisah klub dengan data pertandingan yang terverifikasi.", format: "Sports explainer" },
+  masaindahlainnya: { category: "budaya", title: "Membaca tren cerita #masaindahlainnya", hook: "Mengapa cerita sederhana tentang masa lalu bisa terasa dekat bagi banyak orang?", summary: "Bedah unsur nostalgia, memori, dan storytelling yang membuat format kilas balik mudah dibagikan.", format: "Budaya populer · storytelling" },
+  filmmasaindahlainnya: { category: "budaya", title: "Mengapa cerita film dan nostalgia kembali ramai?", hook: "Apa yang membuat penonton ingin mengulang cerita yang pernah mereka kenal?", summary: "Buat ulasan atau analisis cerita dengan fokus pada tema, karakter, dan respons penonton; hindari spoiler tanpa peringatan.", format: "Film · cultural analysis" },
+  sundanese: { category: "budaya", title: "Mengangkat bahasa dan budaya Sunda lewat konten pendek", hook: "Ungkapan Sunda apa yang punya makna menarik untuk generasi sekarang?", summary: "Jadikan perhatian pada hashtag budaya sebagai inspirasi konten bahasa, tradisi, dan cerita lokal dengan pengecekan konteks budaya.", format: "Budaya lokal · explainer" },
+  promomakan1212: { category: "kuliner", title: "Fenomena promo makan: apakah murah selalu paling worth it?", hook: "Bagaimana cara memilih promo makanan yang benar-benar menguntungkan?", summary: "Gabungkan tren promo makanan dengan ulasan value, porsi, rasa, dan transparansi harga. Jangan membuat klaim kualitas tanpa pengalaman atau sumber.", format: "Kuliner · review explainer" },
+  avengersdoomsday: { category: "misteri", title: "Teori dan petunjuk tersembunyi di Avengers: Doomsday", hook: "Petunjuk kecil apa yang mungkin punya arti besar dalam cerita berikutnya?", summary: "Buat teori penggemar berbasis materi resmi yang sudah dirilis. Pisahkan fakta, interpretasi, dan spekulasi secara jelas.", format: "Pop culture · fan theory" },
+};
+
+function scoreTrend(item: TrendRecord, asOf: string, now: Date): number {
+  const views = Math.max(0, item.views || 0);
+  const posts = Math.max(0, item.posts || 0);
+  const curve = item.curve ?? [];
+  const latestMomentum = curve.length ? Math.max(0, Math.min(100, curve[curve.length - 1][1])) : 50;
+  const popularity = Math.min(30, Math.log10(views + 1) / 9 * 30);
+  const activity = Math.min(20, Math.log10(posts + 1) / 6 * 20);
+  const momentum = latestMomentum / 100 * 25;
+  const rank = Math.max(0, 15 * (1 - (Math.max(1, item.rank) - 1) / 50));
+  const ageDays = Math.max(0, (now.getTime() - new Date(asOf + "T23:59:59Z").getTime()) / 86400000);
+  const freshness = ageDays <= 7 ? 10 : ageDays <= 14 ? 7 : ageDays <= 30 ? 3 : 0;
+  return Math.round(popularity + activity + momentum + rank + freshness);
+}
+
+function toIdea(item: TrendRecord, angle: Angle, asOf: string, feed: TrendFeed, now: Date) {
+  const score = scoreTrend(item, asOf, now);
+  return {
+    id: `${feed.market}-${item.name}-${asOf}`,
+    hashtag: `#${item.name}`,
+    title: angle.title,
+    hook: angle.hook,
+    summary: angle.summary,
+    format: angle.format,
+    score,
+    category: angle.category,
+    posts: item.posts,
+    views: item.views,
+    rank: item.rank,
+    momentum: item.curve?.length ? item.curve[item.curve.length - 1][1] : null,
+    source: "TokConnect · data tren TikTok Indonesia",
+    sourceUrl: "https://tokconnect.com/trends/indonesia/",
+    evidenceUrl: "https://tokconnect.com/data/trends-markets/ID.json",
+    trendPeriod: asOf === feed.hashtagsAsOf ? "7 hari" : "30 hari",
+    checkedAt: feed.retrievedOn,
+    viralVerified: score >= 80,
+  };
+}
+
+export async function onRequestGet({ request }: { request: Request }): Promise<Response> {
+  const url = new URL(request.url);
+  const category = (url.searchParams.get("category") || "").toLowerCase();
+  const allowed = new Set(["edukasi", "teknologi", "sains", "sejarah", "alam", "hewan", "kesehatan", "finansial", "gaming", "olahraga", "budaya", "kuliner", "travel", "misteri"]);
+  if (!allowed.has(category)) {
+    return Response.json({ error: "Unsupported category", ideas: [] }, { status: 400, headers: { "Cache-Control": "no-store" } });
+  }
+
+  try {
+    const response = await fetch("https://tokconnect.com/data/trends-markets/ID.json", {
+      headers: { "Accept": "application/json" },
+    });
+    if (!response.ok) throw new Error("Trend source returned " + response.status);
+    const feed = await response.json() as TrendFeed;
+    if (feed.market !== "ID" || !Array.isArray(feed.hashtags7) || !Array.isArray(feed.hashtags30)) {
+      throw new Error("Trend source returned an unexpected data format");
+    }
+
+    const now = new Date();
+    const records = [
+      ...feed.hashtags7.map((item) => ({ item, asOf: feed.hashtagsAsOf })),
+      ...feed.hashtags30.map((item) => ({ item, asOf: feed.hashtags30AsOf })),
+    ];
+    const ideas = records
+      .filter(({ item }) => Boolean(ANGLES[item.name]?.category === category))
+      .map(({ item, asOf }) => toIdea(item, ANGLES[item.name], asOf, feed, now))
+      .filter((idea) => idea.score >= 60)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 5);
+
+    return Response.json({
+      category,
+      market: "Indonesia",
+      source: "TokConnect · data hashtag trending TikTok",
+      fetchedAt: now.toISOString(),
+      sourceSnapshot: feed.retrievedOn,
+      trendDataAsOf: feed.hashtagsAsOf,
+      threshold: 60,
+      ideas,
+    }, { headers: { "Cache-Control": "public, max-age=300", "Access-Control-Allow-Origin": "*" } });
+  } catch (error) {
+    return Response.json({
+      category,
+      fetchedAt: new Date().toISOString(),
+      ideas: [],
+      error: error instanceof Error ? error.message : "Trend source unavailable",
+    }, { status: 502, headers: { "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" } });
+  }
+}
