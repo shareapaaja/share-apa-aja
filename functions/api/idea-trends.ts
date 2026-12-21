@@ -11,7 +11,7 @@ const ANGLES: Record<string, Angle> = {
   rapotsekolah: { category: "edukasi", title: "Hal yang bisa dipelajari dari tren #rapotsekolah", hook: "Apa yang sebaiknya dilakukan setelah menerima rapor?", summary: "Buat panduan singkat untuk mengevaluasi hasil belajar dan menyusun target semester berikutnya.", format: "Edukasi · tips" },
   creatorsightsinsightview: { category: "teknologi", title: "Cara kreator membaca kebutuhan audiens lewat Creator Search Insights", hook: "Bagaimana cara tahu apa yang sedang dicari pengguna TikTok?", summary: "Jelaskan fitur pencarian kreator dan cara mengubah topik yang dicari audiens menjadi ide konten yang relevan.", format: "Tech explainer · tutorial" },
   "2026recap": { category: "sejarah", title: "Menyusun kilas balik 2026 dari tren yang ramai", hook: "Kalau 2026 dirangkum dalam 60 detik, momen apa yang wajib masuk?", summary: "Gunakan tren kilas balik sebagai format untuk merangkum peristiwa, perubahan, dan momen penting sepanjang tahun dengan sumber yang dapat diperiksa.", format: "Kilas balik · timeline" },
-  punch: { category: "hewan", title: "Mengapa kisah Punch si monyet menarik perhatian dunia?", hook: "Apa yang membuat cerita seekor monyet bisa menyentuh banyak orang?", summary: "Bahas cerita Punch the Monkey dari sisi perilaku hewan, empati, dan tanggung jawab manusia terhadap satwa. Hindari menyimpulkan kondisi hewan tanpa sumber tepercaya.", format: "Animal story · edukasi" },
+  punch: { category: "hewan", title: "Mengapa kisah Punch si monyet menarik perhatian dunia?", hook: "Apa yang membuat cerita seekor monyet bisa menyentuh banyak orang?", summary: "Bahas cerita Punch the Monkey dari sisi perilaku hewan, empati, dan tanggung jawab manusia terhadap satwa. Hindari menyimpulkan kondisi hewan tanpa sumber tepercaya.", format: "Animal story · edukasi" },\n  libursekolah: { category: "travel", title: "Ide perjalanan singkat saat libur sekolah", hook: "Libur sekolah sebentar, tetapi ingin punya pengalaman yang berkesan ke mana?", summary: "Susun inspirasi perjalanan keluarga atau solo yang realistis dari sisi jarak, biaya, dan keselamatan. Verifikasi harga, akses, serta kondisi destinasi sebelum merekomendasikan.", format: "Travel · itinerary singkat" },
   oralcare: { category: "kesehatan", title: "Kebiasaan oral care yang sering keliru", hook: "Apakah cara menyikat gigi yang biasa kita lakukan sudah benar?", summary: "Buat edukasi dasar tentang kebersihan mulut dengan merujuk panduan tenaga kesehatan; jangan memberi diagnosis atau klaim medis.", format: "Health explainer" },
   promoguncang11: { category: "finansial", title: "Cara membaca promo besar tanpa terjebak belanja impulsif", hook: "Diskon besar belum tentu berarti kamu benar-benar hemat. Kenapa?", summary: "Gunakan percakapan promo sebagai pintu masuk edukasi membandingkan harga, menghitung kebutuhan, dan menghindari belanja impulsif.", format: "Literasi finansial · tips" },
   mlbbdori: { category: "gaming", title: "Bedah percakapan komunitas MLBB di #mlbbdori", hook: "Apa yang membuat komunitas MLBB ramai membicarakan topik ini?", summary: "Telusuri konteks hashtag dan buat konten reaksi atau analisis gameplay. Verifikasi dulu istilah, event, dan karakter yang sedang dibahas.", format: "Gaming · community breakdown" },
@@ -31,10 +31,10 @@ function scoreTrend(item: TrendRecord, asOf: string, now: Date): number {
   const posts = Math.max(0, item.posts || 0);
   const curve = item.curve ?? [];
   const latestMomentum = curve.length ? Math.max(0, Math.min(100, curve[curve.length - 1][1])) : 50;
-  const popularity = Math.min(30, Math.log10(views + 1) / 9 * 30);
+  const popularity = Math.min(35, Math.log10(views + 1) / 9 * 35);
   const activity = Math.min(20, Math.log10(posts + 1) / 6 * 20);
   const momentum = latestMomentum / 100 * 25;
-  const rank = Math.max(0, 15 * (1 - (Math.max(1, item.rank) - 1) / 50));
+  const rank = Math.max(0, 10 * (1 - (Math.max(1, item.rank) - 1) / 50));
   const ageDays = Math.max(0, (now.getTime() - new Date(asOf + "T23:59:59Z").getTime()) / 86400000);
   const freshness = ageDays <= 7 ? 10 : ageDays <= 14 ? 7 : ageDays <= 30 ? 3 : 0;
   return Math.round(popularity + activity + momentum + rank + freshness);
@@ -88,8 +88,15 @@ export async function onRequestGet({ request }: { request: Request }): Promise<R
       ...feed.hashtags30.map((item) => ({ item, asOf: feed.hashtags30AsOf })),
     ];
     const ideas = records
-      .filter(({ item }) => Boolean(ANGLES[item.name]?.category === category))
-      .map(({ item, asOf }) => toIdea(item, ANGLES[item.name], asOf, feed, now))
+      .filter(({ item }) => Boolean(ANGLES[item.name]?.category === category || (item.name === "avengersdoomsday" && category === "sains") || (item.name === "libursekolah" && category === "alam")))
+      .map(({ item, asOf }) => {
+        const angle = item.name === "avengersdoomsday" && category === "sains"
+          ? { category: "sains", title: "Sains di balik teknologi fiksi ilmiah Avengers", hook: "Mana teknologi dalam film superhero yang sudah ada di dunia nyata?", summary: "Bandingkan gagasan teknologi fiksi dengan pengetahuan sains yang sudah teruji. Tandai bagian spekulatif dan jangan menyajikan fiksi sebagai fakta.", format: "Sains populer · fact check" }
+          : item.name === "libursekolah" && category === "alam"
+            ? { category: "alam", title: "Aktivitas alam yang cocok untuk libur sekolah", hook: "Bagaimana mengisi libur sekolah dengan kegiatan luar ruang yang aman?", summary: "Angkat ide aktivitas alam ramah keluarga, dengan perhatian pada cuaca, keselamatan, kebersihan, dan aturan lokasi.", format: "Alam · edukasi aktivitas" }
+            : ANGLES[item.name];
+        return toIdea(item, angle, asOf, feed, now);
+      })
       .filter((idea) => idea.score >= 60)
       .sort((a, b) => b.score - a.score)
       .slice(0, 5);
