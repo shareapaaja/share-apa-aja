@@ -32,9 +32,9 @@ function scoreTrend(item: TrendRecord, asOf: string, now: Date): number {
   const posts = Math.max(0, item.posts || 0);
   const curve = item.curve ?? [];
   const latestMomentum = curve.length ? Math.max(0, Math.min(100, curve[curve.length - 1][1])) : 50;
-  const popularity = Math.min(35, Math.log10(views + 1) / 9 * 35);
+  const popularity = Math.min(40, Math.log10(views + 1) / 9 * 40);
   const activity = Math.min(20, Math.log10(posts + 1) / 6 * 20);
-  const momentum = latestMomentum / 100 * 25;
+  const momentum = latestMomentum / 100 * 20;
   const rank = Math.max(0, 10 * (1 - (Math.max(1, item.rank) - 1) / 50));
   const ageDays = Math.max(0, (now.getTime() - new Date(asOf + "T23:59:59Z").getTime()) / 86400000);
   const freshness = ageDays <= 7 ? 10 : ageDays <= 14 ? 7 : ageDays <= 30 ? 3 : 0;
