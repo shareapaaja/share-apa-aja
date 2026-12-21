@@ -31,7 +31,7 @@ function scoreTrend(item: TrendRecord, asOf: string, now: Date): number {
   const views = Math.max(0, item.views || 0);
   const posts = Math.max(0, item.posts || 0);
   const curve = item.curve ?? [];
-  const latestMomentum = curve.length ? Math.max(0, Math.min(100, curve[curve.length - 1][1])) : 50;
+  const latestMomentum = curve.length ? Math.max(0, Math.min(100, curve[curve.length - 1][1])) : 0;
   const popularity = Math.min(40, Math.log10(views + 1) / 9 * 40);
   const activity = Math.min(20, Math.log10(posts + 1) / 6 * 20);
   const momentum = latestMomentum / 100 * 20;
@@ -61,7 +61,7 @@ function toIdea(item: TrendRecord, angle: Angle, asOf: string, trendPeriod: stri
     evidenceUrl: "https://tokconnect.com/data/trends-markets/ID.json",
     trendPeriod,
     checkedAt: feed.retrievedOn,
-    viralVerified: score >= 80,
+    strongTrend: score >= 80,
     contextSource: angle.contextSource,
     contextUrl: angle.contextUrl,
   };
@@ -97,7 +97,7 @@ export async function onRequestGet({ request }: { request: Request }): Promise<R
           ? { category: "sains", title: "Sains di balik teknologi fiksi ilmiah Avengers", hook: "Mana teknologi dalam film superhero yang sudah ada di dunia nyata?", summary: "Bandingkan gagasan teknologi fiksi dengan pengetahuan sains yang sudah teruji. Tandai bagian spekulatif dan jangan menyajikan fiksi sebagai fakta.", format: "Sains populer · fact check" }
           : item.name === "libursekolah" && category === "alam"
             ? { category: "alam", title: "Aktivitas alam yang cocok untuk libur sekolah", hook: "Bagaimana mengisi libur sekolah dengan kegiatan luar ruang yang aman?", summary: "Angkat ide aktivitas alam ramah keluarga, dengan perhatian pada cuaca, keselamatan, kebersihan, dan aturan lokasi.", format: "Alam · edukasi aktivitas" }
-            : ANGLES[item.name];
+            : ANGLES[item.name]!;
         return toIdea(item, angle, asOf, trendPeriod, feed, now);
       })
       .filter((idea) => idea.score >= 60)
