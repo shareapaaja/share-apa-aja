@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 
 type Page = "home" | "ideas";
 type Category = { slug: string; name: string; icon: string; description: string; coverage: string };
-type Idea = { id: string; title: string; hook: string; summary: string; format: string; score: number; reason: string; category: string };
+type Idea = { id: string; title: string; hook: string; summary: string; format: string; score: number; reason: string; category: string; source?: string; sourceUrl?: string; publishedAt?: string; sourceType?: "trend" | "news"; viralVerified?: boolean };
 
 const categories: Category[] = [
   { slug: "edukasi", name: "Edukasi", icon: "✳", description: "Pengetahuan, penjelasan, dan hal baru yang mudah dipahami.", coverage: "19 subkategori" },
@@ -140,7 +140,7 @@ function IdeaDiscovery({ onHome, onSaveIdea, savedIdea }: { onHome: () => void; 
   const [selectedSubcategory, setSelectedSubcategory] = useState("");
   const [ideas, setIdeas] = useState<Idea[]>([]);
   const [isSearching, setIsSearching] = useState(false);
-  const [hasSearched, setHasSearched] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);\n  const [lastUpdated, setLastUpdated] = useState("");\n  const [sourceError, setSourceError] = useState("");
 
   const visibleCategories = useMemo(() => {
     const query = categoryQuery.trim().toLocaleLowerCase("id-ID");
@@ -154,15 +154,50 @@ function IdeaDiscovery({ onHome, onSaveIdea, savedIdea }: { onHome: () => void; 
     setHasSearched(false);
   }
 
-  function discover() {
+  async function discover() {
     if (!selectedCategory || isSearching || (selectedCategory.slug === "edukasi" && !selectedSubcategory)) return;
     setIsSearching(true);
     setHasSearched(false);
-    window.setTimeout(() => {
-      setIdeas(buildIdeas(selectedCategory, topicQuery, selectedSubcategory));
+    setSourceError("");
+    try {
+      const response = await fetch(`/api/idea-news?category=${encodeURIComponent(selectedCategory.slug)}`);
+      if (!response.ok) throw new Error("Sumber berita sedang tidak dapat dijangkau. Coba Refresh lagi.");
+      const payload = await response.json() as { fetchedAt: string; news: Array<{ title: string; summary: string; url: string; publishedAt: string; source: string; sourceUrl: string }> };
+      const focus = topicQuery.trim() || selectedSubcategory || selectedCategory.name;
+      const trendCandidates = buildIdeas(selectedCategory, topicQuery, selectedSubcategory).slice(0, 3).map((idea) => ({
+        ...idea,
+        source: "Kandidat editorial · verifikasi TikTok Creative Center",
+        sourceUrl: "https://ads.tiktok.com/business/creativecenter/",
+        sourceType: "trend" as const,
+        viralVerified: false,
+        reason: "Sudut ide untuk diperiksa terhadap tren aktual di TikTok Creative Center. Belum diklaim viral.",
+      }));
+      const newsIdeas: Idea[] = payload.news.slice(0, 2).map((item, index) => ({
+        id: `news-${selectedCategory.slug}-${index}-${Date.now()}`,
+        title: item.title,
+        hook: `Apa dampak atau cerita menarik di balik kabar ini untuk audiens ${focus.toLowerCase()}?`,
+        summary: item.summary || "Berita terbaru yang dapat dikembangkan menjadi konten penjelasan atau storytelling.",
+        format: "Berita aktual",
+        score: 0,
+        reason: "Diambil dari feed RSS ANTARA. Periksa artikel sumber sebelum membuat konten.",
+        category: selectedCategory.name,
+        source: item.source,
+        sourceUrl: item.url,
+        publishedAt: item.publishedAt,
+        sourceType: "news",
+        viralVerified: false,
+      }));
+      if (newsIdeas.length < 2) throw new Error("Feed berita belum menyediakan dua artikel yang valid. Coba Refresh beberapa saat lagi.");
+      setIdeas([...trendCandidates, ...newsIdeas]);
+      setLastUpdated(payload.fetchedAt);
       setHasSearched(true);
+    } catch (error) {
+      setIdeas([]);
+      setSourceError(error instanceof Error ? error.message : "Gagal mengambil sumber ide.");
+      setHasSearched(true);
+    } finally {
       setIsSearching(false);
-    }, 550);
+    }
   }
 
   return <div className="workspace-page">
@@ -188,12 +223,13 @@ function IdeaDiscovery({ onHome, onSaveIdea, savedIdea }: { onHome: () => void; 
       </section>}
 
       {isSearching && <div className="search-state"><span className="spinner" /> Menyiapkan contoh hasil pencarian ide...</div>}
-      {hasSearched && <section className="results-panel"><div className="results-heading"><div><span className="eyebrow">EDITORIAL OPPORTUNITIES · SIMULASI</span><h2>{ideas.length} arah ide ditemukan</h2><p>Ini adalah data contoh untuk menguji alur dan tampilan. Belum berasal dari pencarian web atau AI live.</p></div><button className="text-button" onClick={discover}>↻ Cari ulang</button></div>
-        {ideas.map((idea, index) => <article className="idea-card" key={idea.id}><div className="idea-card-top"><span className="idea-rank">IDE 0{index + 1}</span><span className="format-tag">{idea.format}</span><span className="simulated-label">SIMULASI</span><span className="opportunity-score">{idea.score}<small>/100</small></span></div><h3>{idea.title}</h3><p className="idea-hook"><strong>Sudut pembuka</strong>{idea.hook}</p><p className="idea-summary">{idea.summary}</p><div className="idea-reason"><span>KENAPA MENARIK</span>{idea.reason}</div><div className="idea-card-bottom"><span>{idea.category} · Contoh editorial</span><span>Skor contoh, bukan probabilitas keberhasilan</span><button onClick={() => onSaveIdea(idea)}>Pilih ide ini <b>→</b></button></div></article>)}
+      {hasSearched && <section className="results-panel"><div className="results-heading"><div><span className="eyebrow">DAILY IDEA DISCOVERY · SUMBER TERPISAH</span><h2>{ideas.length === 5 ? "5 ide untuk kategori ini" : "Ide belum tersedia"}</h2><p>Target komposisi: 3 kandidat tren TikTok Creative Center (60%) + 2 berita ANTARA (40%). {lastUpdated ? `Feed diperiksa: ${new Date(lastUpdated).toLocaleString("id-ID")}` : ""}</p></div><button className="text-button" onClick={discover}>↻ Refresh</button></div>
+        {sourceError && <div className="empty-state">{sourceError}</div>}
+        {ideas.map((idea, index) => <article className="idea-card" key={idea.id}><div className="idea-card-top"><span className="idea-rank">IDE 0{index + 1}</span><span className="format-tag">{idea.sourceType === "trend" ? "Kandidat tren · 60%" : "Berita terbaru · 40%"}</span>{idea.viralVerified && <span className="format-tag">🔥 VIRAL</span>}<span className="opportunity-score">{idea.score ? `${idea.score}/100` : "NEWS"}</span></div><h3>{idea.title}</h3><p className="idea-hook"><strong>Hook</strong>{idea.hook}</p><p className="idea-summary">{idea.summary}</p><div className="idea-reason"><span>SUMBER & STATUS</span>{idea.source} · {idea.reason}{idea.publishedAt ? ` · ${idea.publishedAt}` : ""}</div><div className="idea-card-bottom"><a href={idea.sourceUrl} target="_blank" rel="noreferrer">Buka sumber ↗</a><span>{idea.category}</span><button onClick={() => onSaveIdea(idea)}>Pilih ide ini <b>→</b></button></div></article>)}
       </section>}
 
       {savedIdea && <section className="saved-idea-panel"><div><span className="eyebrow">IDE DIPILIH · TERSIMPAN DI SESI INI</span><h2>{savedIdea.title}</h2><p>Ide ini siap menjadi input untuk Story Development pada tahap berikutnya.</p></div><span className="saved-check">✓</span></section>}
-      <div className="discovery-footnote"><span>ⓘ</span> Preview UI: pencarian ide saat ini menggunakan data simulasi. Integrasi sumber dan AI akan dibuat pada fase terpisah setelah disetujui.</div>
+      <div className="discovery-footnote"><span>ⓘ</span> Berita ditarik dari RSS ANTARA saat pencarian. Tiga kandidat tren masih harus dikurasi dan diverifikasi manual terhadap TikTok Creative Center; emoji 🔥 hanya muncul setelah status viral benar-benar diverifikasi. Data sumber tidak tersedia bukan berarti tren sedang sepi.</div>
     </main>
   </div>;
 }
