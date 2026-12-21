@@ -36,11 +36,10 @@ export async function onRequestGet({ request }: { request: Request }): Promise<R
   try {
     const response = await fetch(feed, {
       headers: { "Accept": "application/rss+xml, application/xml, text/xml" },
-      cf: { cacheTtl: 900, cacheEverything: true },
     } as RequestInit);
     if (!response.ok) throw new Error("RSS upstream returned " + response.status);
     const xml = await response.text();
-    const items = [...xml.matchAll(/<item(?:\\s[^>]*)?>([\\s\\S]*?)</item>/gi)].slice(0, 30);
+    const items = [...xml.matchAll(/<item(?:\s[^>]*)?>([\s\S]*?)<\/item>/gi)].slice(0, 30);
     const news = items.map(([_, raw]) => ({
       title: tag(raw, "title"),
       summary: tag(raw, "description").slice(0, 320),
