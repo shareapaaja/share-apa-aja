@@ -41,7 +41,7 @@ function scoreTrend(item: TrendRecord, asOf: string, now: Date): number {
   return Math.round(popularity + activity + momentum + rank + freshness);
 }
 
-function toIdea(item: TrendRecord, angle: Angle, asOf: string, feed: TrendFeed, now: Date) {
+function toIdea(item: TrendRecord, angle: Angle, asOf: string, trendPeriod: string, feed: TrendFeed, now: Date) {
   const score = scoreTrend(item, asOf, now);
   return {
     id: `${feed.market}-${item.name}-${asOf}`,
@@ -59,7 +59,7 @@ function toIdea(item: TrendRecord, angle: Angle, asOf: string, feed: TrendFeed, 
     source: "TokConnect · data tren TikTok Indonesia",
     sourceUrl: "https://tokconnect.com/trends/indonesia/",
     evidenceUrl: "https://tokconnect.com/data/trends-markets/ID.json",
-    trendPeriod: asOf === feed.hashtagsAsOf ? "7 hari" : "30 hari",
+    trendPeriod,
     checkedAt: feed.retrievedOn,
     viralVerified: score >= 80,
     contextSource: angle.contextSource,
@@ -86,19 +86,19 @@ export async function onRequestGet({ request }: { request: Request }): Promise<R
     }
 
     const now = new Date();
-    const recordsByName = new Map<string, { item: TrendRecord; asOf: string }>();
-    for (const item of feed.hashtags30) recordsByName.set(item.name, { item, asOf: feed.hashtags30AsOf });
-    for (const item of feed.hashtags7) recordsByName.set(item.name, { item, asOf: feed.hashtagsAsOf });
+    const recordsByName = new Map<string, { item: TrendRecord; asOf: string; trendPeriod: string }>();
+    for (const item of feed.hashtags30) recordsByName.set(item.name, { item, asOf: feed.hashtags30AsOf, trendPeriod: "30 hari" });
+    for (const item of feed.hashtags7) recordsByName.set(item.name, { item, asOf: feed.hashtagsAsOf, trendPeriod: "7 hari" });
     const records = [...recordsByName.values()];
     const ideas = records
       .filter(({ item }) => Boolean(ANGLES[item.name]?.category === category || (item.name === "avengersdoomsday" && category === "sains") || (item.name === "libursekolah" && category === "alam")))
-      .map(({ item, asOf }) => {
+      .map(({ item, asOf, trendPeriod }) => {
         const angle = item.name === "avengersdoomsday" && category === "sains"
           ? { category: "sains", title: "Sains di balik teknologi fiksi ilmiah Avengers", hook: "Mana teknologi dalam film superhero yang sudah ada di dunia nyata?", summary: "Bandingkan gagasan teknologi fiksi dengan pengetahuan sains yang sudah teruji. Tandai bagian spekulatif dan jangan menyajikan fiksi sebagai fakta.", format: "Sains populer · fact check" }
           : item.name === "libursekolah" && category === "alam"
             ? { category: "alam", title: "Aktivitas alam yang cocok untuk libur sekolah", hook: "Bagaimana mengisi libur sekolah dengan kegiatan luar ruang yang aman?", summary: "Angkat ide aktivitas alam ramah keluarga, dengan perhatian pada cuaca, keselamatan, kebersihan, dan aturan lokasi.", format: "Alam · edukasi aktivitas" }
             : ANGLES[item.name];
-        return toIdea(item, angle, asOf, feed, now);
+        return toIdea(item, angle, asOf, trendPeriod, feed, now);
       })
       .filter((idea) => idea.score >= 60)
       .sort((a, b) => b.score - a.score)
