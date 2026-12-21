@@ -113,9 +113,7 @@ export async function onRequestGet({ request }: { request: Request }): Promise<R
     const ideas = records
       .filter(({ item }) => Boolean(ANGLES[item.name]?.category === category))
       .map(({ item, asOf, trendPeriod }) => {
-        const angle = item.name === "libursekolah" && category === "alam"
-            ? { category: "alam", title: "Aktivitas alam yang cocok untuk libur sekolah", hook: "Bagaimana mengisi libur sekolah dengan kegiatan luar ruang yang aman?", summary: "Angkat ide aktivitas alam ramah keluarga, dengan perhatian pada cuaca, keselamatan, kebersihan, dan aturan lokasi.", format: "Alam · edukasi aktivitas" }
-            : ANGLES[item.name]!;
+        const angle = ANGLES[item.name]!;
         return toIdea(item, angle, asOf, trendPeriod, feed, now);
       })
       .filter((idea) => idea.score >= 60)
