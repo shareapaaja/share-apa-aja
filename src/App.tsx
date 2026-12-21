@@ -130,7 +130,7 @@ function IdeaDiscovery({ onHome, onSaveIdea, savedIdea }: { onHome: () => void; 
       const payload = await response.json() as { fetchedAt: string; news: Array<{ title: string; summary: string; url: string; publishedAt: string; source: string; sourceUrl: string }> };
       const focus = topicQuery.trim() || selectedSubcategory || selectedCategory.name;
       const trendCandidates: Idea[] = (curatedTrends[selectedCategory.slug] ?? [])
-        .filter((item) => !item.viralVerified || Boolean(item.evidenceUrl))
+        .filter((item) => Boolean(item.id && item.title && item.hook && item.summary && item.source && item.checkedAt && /^https:\/\//i.test(item.sourceUrl) && (!item.viralVerified || (item.evidenceUrl && /^https:\/\//i.test(item.evidenceUrl)))))
         .slice(0, 3)
         .map((item) => ({
           id: item.id,
