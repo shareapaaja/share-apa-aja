@@ -134,7 +134,7 @@ function IdeaDiscovery({ onHome, onSaveIdea, savedIdea }: { onHome: () => void; 
         error?: string;
       };
       if (!response.ok) throw new Error(payload.error || "Sumber tren TikTok sedang tidak tersedia. Coba lagi.");
-      const focus = topicQuery.trim().toLocaleLowerCase("id-ID");
+      const focus = [selectedCategory.slug === "edukasi" ? selectedSubcategory : "", topicQuery].filter(Boolean).join(" ").trim().toLocaleLowerCase("id-ID");
       const matchingIdeas = payload.ideas
         .filter((item) => item.score >= 60)
         .filter((item) => !focus || (item.title + " " + item.hook + " " + item.summary + " " + item.hashtag).toLocaleLowerCase("id-ID").includes(focus))
