@@ -6,7 +6,7 @@
 - Ideas below 60/100 are excluded. The UI must explain when no matching trend qualifies; it must not fill the result with generic or fabricated ideas.
 - A trend score is a ranking signal for trend strength and recency. It is not a probability of virality, reach, or success.
 - Every card exposes the hashtag, trend score, TikTok post/view counts, ranking, trend period, source snapshot date, and links to the trend report/data.
-- A 🔥 marker is reserved for high-momentum items with a score of at least 80/100. It means a strong trend signal, not a guarantee of virality.
+- A 🔥 marker is reserved for strong trend signals with a score of at least 80/100. It is not a guarantee of virality.
 
 ## Current trend data source
 The Pages Function `/api/idea-trends?category=<slug>` fetches the public Indonesia dataset:
