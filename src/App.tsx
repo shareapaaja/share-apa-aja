@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { curatedTrends } from "./data/curatedTrends";
 
 type Page = "home" | "ideas";
 type Category = { slug: string; name: string; icon: string; description: string; coverage: string };
@@ -26,42 +27,6 @@ const educationTopics = [
   "Psikologi umum", "Ekonomi dasar", "Literasi keuangan", "Biologi", "Fisika", "Kimia",
   "Matematika", "Bahasa dan linguistik", "Budaya dunia", "Lingkungan", "Hewan", "Kesehatan umum", "Fakta sehari-hari",
 ];
-
-const ideaSeeds: Record<string, string[]> = {
-  edukasi: ["Kenapa langit berubah warna saat matahari terbenam?", "Hal sederhana yang ternyata punya penjelasan ilmiah", "Mitos populer yang sering dianggap sebagai fakta", "Penemuan kecil yang mengubah kebiasaan manusia", "Satu pertanyaan sehari-hari dengan jawaban mengejutkan"],
-  teknologi: ["Fitur AI yang diam-diam mengubah cara kita bekerja", "Bagaimana sebuah aplikasi memahami kebiasaan penggunanya?", "Teknologi sederhana di balik fitur yang sering kita pakai", "Apa yang berubah ketika perangkat makin pintar?", "Mitos teknologi yang perlu diluruskan"],
-  sains: ["Fenomena alam yang terlihat mustahil tetapi nyata", "Eksperimen sederhana untuk menjelaskan konsep besar", "Mengapa tubuh manusia punya respons otomatis?", "Penemuan sains yang berawal dari pertanyaan kecil", "Apa yang terjadi jika satu hukum alam berubah?"],
-  sejarah: ["Keputusan kecil yang mengubah jalannya sejarah", "Benda sehari-hari dengan asal-usul tak terduga", "Kota yang pernah menjadi pusat dunia", "Kesalahpahaman sejarah yang masih dipercaya", "Kisah tokoh di balik peristiwa besar"],
-  gaming: ["Mekanik game yang membuat pemain terus kembali", "Easter egg yang luput dari perhatian pemain", "Bagaimana game membangun dunia yang terasa hidup?", "Strategi pemula yang sering justru merugikan", "Evolusi satu genre game dari masa ke masa"],
-  olahraga: ["Momen pertandingan yang mengubah momentum", "Mengapa strategi sederhana bisa menentukan hasil?", "Rekor olahraga dengan cerita di balik angkanya", "Peran kecil yang sering luput dari sorotan", "Bagaimana atlet menjaga konsistensi performa?"],
-};
-
-function buildIdeas(category: Category, topic: string, subcategory: string): Idea[] {
-  const seeds = ideaSeeds[category.slug] ?? [
-    `Cerita menarik di balik ${category.name.toLowerCase()} yang jarang dibahas`,
-    `Fakta ${category.name.toLowerCase()} yang mengubah cara kita melihat sesuatu`,
-    `Kesalahpahaman populer tentang ${category.name.toLowerCase()}`,
-    `Perjalanan sebuah hal sederhana dalam dunia ${category.name.toLowerCase()}`,
-    `Pertanyaan besar tentang ${category.name.toLowerCase()} dengan jawaban tak terduga`,
-  ];
-  const focus = topic.trim() || subcategory || category.name;
-  return seeds.map((seed, index) => ({
-    id: `${category.slug}-${index + 1}`,
-    title: topic.trim() ? `${seed.replace(/^(Kenapa|Bagaimana|Apa|Mengapa)/, "Mengulik")} — ${focus}` : seed,
-    hook: [
-      `Pernah kepikiran kenapa ${focus.toLowerCase()} bisa seperti ini?`,
-      `Banyak orang melewatkan satu detail penting tentang ${focus.toLowerCase()}.`,
-      `Kelihatannya biasa, tetapi faktanya jauh lebih menarik.`,
-      `Ada cerita di balik hal ini yang jarang dibahas.`,
-      `Sebelum percaya, coba lihat fakta yang satu ini.`,
-    ][index],
-    summary: `Konsep konten ${category.name.toLowerCase()} dengan sudut pandang ${focus.toLowerCase()}. Kembangkan melalui penjelasan singkat, contoh konkret, dan penutup yang memberi wawasan baru.`,
-    format: ["Explainer", "Storytelling", "Myth vs Fact", "Listicle", "Mini documentary"][index],
-    score: [92, 89, 86, 83, 80][index],
-    reason: ["Punya pertanyaan pembuka yang mudah dipahami.", "Memiliki ruang untuk membangun rasa ingin tahu.", "Cocok disampaikan lewat contoh visual.", "Alurnya dapat dibuat ringkas dan bertahap.", "Menyediakan peluang untuk payoff yang jelas."][index],
-    category: category.name,
-  }));
-}
 
 const workflow = [
   { number: "01", icon: "✳", title: "Temukan Ide", text: "Gali topik dan pilih sudut cerita yang paling kuat." },
@@ -164,14 +129,24 @@ function IdeaDiscovery({ onHome, onSaveIdea, savedIdea }: { onHome: () => void; 
       if (!response.ok) throw new Error("Sumber berita sedang tidak dapat dijangkau. Coba Refresh lagi.");
       const payload = await response.json() as { fetchedAt: string; news: Array<{ title: string; summary: string; url: string; publishedAt: string; source: string; sourceUrl: string }> };
       const focus = topicQuery.trim() || selectedSubcategory || selectedCategory.name;
-      const trendCandidates = buildIdeas(selectedCategory, topicQuery, selectedSubcategory).slice(0, 3).map((idea) => ({
-        ...idea,
-        source: "Kandidat editorial · verifikasi TikTok Creative Center",
-        sourceUrl: "https://ads.tiktok.com/business/creativecenter/",
-        sourceType: "trend" as const,
-        viralVerified: false,
-        reason: "Sudut ide untuk diperiksa terhadap tren aktual di TikTok Creative Center. Belum diklaim viral.",
-      }));
+      const trendCandidates: Idea[] = (curatedTrends[selectedCategory.slug] ?? [])
+        .filter((item) => !item.viralVerified || Boolean(item.evidenceUrl))
+        .slice(0, 3)
+        .map((item) => ({
+          id: item.id,
+          title: item.title,
+          hook: item.hook,
+          summary: item.summary,
+          format: item.format,
+          score: 0,
+          reason: item.reason + (item.evidenceUrl ? ` Bukti verifikasi: ${item.evidenceUrl}` : ""),
+          category: selectedCategory.name,
+          source: item.source,
+          sourceUrl: item.sourceUrl,
+          publishedAt: `Diperiksa ${item.checkedAt}`,
+          sourceType: "trend",
+          viralVerified: item.viralVerified,
+        }));
       const newsIdeas: Idea[] = payload.news.slice(0, 2).map((item, index) => ({
         id: `news-${selectedCategory.slug}-${index}-${Date.now()}`,
         title: item.title,
@@ -187,7 +162,8 @@ function IdeaDiscovery({ onHome, onSaveIdea, savedIdea }: { onHome: () => void; 
         sourceType: "news",
         viralVerified: false,
       }));
-      if (newsIdeas.length < 2) throw new Error("Feed berita belum menyediakan dua artikel yang valid. Coba Refresh beberapa saat lagi.");
+      if (newsIdeas.length < 2) setSourceError("Feed ANTARA saat ini hanya menyediakan " + newsIdeas.length + " dari 2 berita yang dibutuhkan. Slot yang belum terisi tidak akan diganti dengan konten rekaan.");
+      if (trendCandidates.length < 3) setSourceError((current) => [current, `${3 - trendCandidates.length} slot tren belum memiliki kurasi TikTok Creative Center yang tervalidasi.`].filter(Boolean).join(" "));
       setIdeas([...trendCandidates, ...newsIdeas]);
       setLastUpdated(payload.fetchedAt);
       setHasSearched(true);
@@ -223,13 +199,13 @@ function IdeaDiscovery({ onHome, onSaveIdea, savedIdea }: { onHome: () => void; 
       </section>}
 
       {isSearching && <div className="search-state"><span className="spinner" /> Menyiapkan contoh hasil pencarian ide...</div>}
-      {hasSearched && <section className="results-panel"><div className="results-heading"><div><span className="eyebrow">DAILY IDEA DISCOVERY · SUMBER TERPISAH</span><h2>{ideas.length === 5 ? "5 ide untuk kategori ini" : "Ide belum tersedia"}</h2><p>Target komposisi: 3 kandidat tren TikTok Creative Center (60%) + 2 berita ANTARA (40%). {lastUpdated ? `Feed diperiksa: ${new Date(lastUpdated).toLocaleString("id-ID")}` : ""}</p></div><button className="text-button" onClick={discover}>↻ Refresh</button></div>
+      {hasSearched && <section className="results-panel"><div className="results-heading"><div><span className="eyebrow">DAILY IDEA DISCOVERY · SUMBER TERPISAH</span><h2>{ideas.length === 5 ? "5 ide untuk kategori ini" : `${ideas.length} ide tersedia · ${5 - ideas.length} slot menunggu kurasi/sumber` }</h2><p>Target komposisi: 3 kandidat tren TikTok Creative Center (60%) + 2 berita ANTARA (40%). {lastUpdated ? `Feed diperiksa: ${new Date(lastUpdated).toLocaleString("id-ID")}` : ""}</p></div><button className="text-button" onClick={discover}>↻ Refresh</button></div>
         {sourceError && <div className="empty-state">{sourceError}</div>}
         {ideas.map((idea, index) => <article className="idea-card" key={idea.id}><div className="idea-card-top"><span className="idea-rank">IDE 0{index + 1}</span><span className="format-tag">{idea.sourceType === "trend" ? "Kandidat tren · 60%" : "Berita terbaru · 40%"}</span>{idea.viralVerified && <span className="format-tag">🔥 VIRAL</span>}<span className="opportunity-score">{idea.score ? `${idea.score}/100` : "NEWS"}</span></div><h3>{idea.title}</h3><p className="idea-hook"><strong>Hook</strong>{idea.hook}</p><p className="idea-summary">{idea.summary}</p><div className="idea-reason"><span>SUMBER & STATUS</span>{idea.source} · {idea.reason}{idea.publishedAt ? ` · ${idea.publishedAt}` : ""}</div><div className="idea-card-bottom"><a href={idea.sourceUrl} target="_blank" rel="noreferrer">Buka sumber ↗</a><span>{idea.category}</span><button onClick={() => onSaveIdea(idea)}>Pilih ide ini <b>→</b></button></div></article>)}
       </section>}
 
       {savedIdea && <section className="saved-idea-panel"><div><span className="eyebrow">IDE DIPILIH · TERSIMPAN DI SESI INI</span><h2>{savedIdea.title}</h2><p>Ide ini siap menjadi input untuk Story Development pada tahap berikutnya.</p></div><span className="saved-check">✓</span></section>}
-      <div className="discovery-footnote"><span>ⓘ</span> Berita ditarik dari RSS ANTARA saat pencarian. Tiga kandidat tren masih harus dikurasi dan diverifikasi manual terhadap TikTok Creative Center; emoji 🔥 hanya muncul setelah status viral benar-benar diverifikasi. Data sumber tidak tersedia bukan berarti tren sedang sepi.</div>
+      <div className="discovery-footnote"><span>ⓘ</span> Hanya topik yang sudah dimasukkan ke dataset kurasi TikTok Creative Center yang ditampilkan sebagai ide tren. Label 🔥 wajib memiliki tautan bukti verifikasi. Slot yang belum memiliki sumber akan ditandai, bukan diisi ide rekaan.</div>
     </main>
   </div>;
 }
