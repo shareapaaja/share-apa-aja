@@ -452,3 +452,8 @@ button:focus-visible,a:focus-visible,input:focus-visible{
   .home-nav nav a{color:#ead9e0}
   .home-footer{border-top-color:rgba(238,218,226,.2)}
 }
+
+/* Daily Idea Discovery source links */
+.idea-card-bottom a{color:#54142e;font-weight:800;text-decoration:underline;text-underline-offset:3px}
+.idea-card-bottom a:hover{color:#8b3153}
+.idea-card-top .format-tag{white-space:normal}
