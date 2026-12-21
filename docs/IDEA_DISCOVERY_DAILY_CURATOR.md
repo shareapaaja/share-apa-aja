@@ -30,7 +30,7 @@ Only ideas with score >= 60 are returned, up to five per category. A score is no
 ## Category mapping and editorial quality
 The API maps known trend hashtags to a category-specific creative angle. The angle must not claim that a hashtag means something beyond what the source or a second reference can support. Broad or ambiguous hashtags must be researched before publication. Some ideas include an additional official TikTok Newsroom reference for context; this is supplementary context, not a replacement for the live trend evidence.
 
-The mapping registry has category-specific hashtag patterns for all 14 selectable categories, so every category can return ideas when matching trends appear in the upstream 7-day or 30-day dataset. This does not mean all 14 categories have qualifying trends in every snapshot. In the dataset retrieved 20 December 2026 (trend window through 18 December), the currently mapped records cover 11 categories; Science, Nature & Environment, and Animals have no sufficiently clear matching hashtag in that snapshot. Those categories correctly return zero rather than borrowing unrelated trends. As new matching hashtags enter later snapshots, the existing category mappings can surface them without filling fake slots. Do not force a result with unrelated hashtags.
+The mapping registry has category-specific hashtag patterns for all 14 selectable categories, so every category can return ideas when matching trends appear in the upstream 7-day or 30-day dataset. This does not mean all 14 categories have qualifying trends in every snapshot. In the dataset retrieved 20 December 2026 (trend window through 18 December), matching records cover 11 categories: Education, Technology, History, Finance, Gaming, Sports, Culture, Health, Food, Travel, and Mystery. Science, Nature & Environment, and Animals have no sufficiently clear matching hashtag in that snapshot. Those categories correctly return zero rather than borrowing unrelated trends. Their category-specific mappings are ready for future matching hashtags. The ambiguous #punch trend is intentionally not classified as an animal trend without confirming its actual content. Do not force a result with unrelated hashtags.
 
 ## Refresh and freshness
 - The browser requests the trend endpoint when the user clicks Search or Refresh.
@@ -50,3 +50,16 @@ The mapping registry has category-specific hashtag patterns for all 14 selectabl
 - TypeScript/build checks and browser interaction tests have not been run in this iteration.
 - GitHub Actions were not triggered because the repository owner's Actions quota is exhausted.
 - No PR was opened, no Cloudflare Pages deployment was made, and no production/main branch was changed.
+
+## Live-source spot checks (snapshot 20 December 2026)
+The following sample scores were independently recalculated from the source JSON using the documented formula and rounded to the API's integer score:
+- #mlbbdori (Gaming): 94/100
+- #raport (Education): 86/100
+- #creatorsightsinsightview (Technology): 74/100
+- #libursekolah (Travel): 80/100
+- #oralcare (Health): 65/100
+- #copadelrey (Sports): 80/100
+- #g20 (Finance): 74/100
+- #classmeeting (Education): 89/100
+- #selamathariguru (Education): 69/100
+These are source-snapshot checks, not an execution of the deployed Pages Function. The source page identifies the 7-day window as 12–18 December and says the Indonesia table is rebuilt daily.
