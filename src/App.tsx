@@ -144,7 +144,7 @@ function IdeaDiscovery({ onHome, onSaveIdea, savedIdea }: { onHome: () => void; 
           source: item.source,
           sourceUrl: item.sourceUrl,
           publishedAt: `Diperiksa ${item.checkedAt}`,
-          sourceType: "trend",
+          sourceType: "trend" as const,
           viralVerified: item.viralVerified,
         }));
       const newsIdeas: Idea[] = payload.news.slice(0, 2).map((item, index) => ({
