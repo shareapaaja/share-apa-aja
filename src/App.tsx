@@ -104,7 +104,8 @@ function IdeaDiscovery({ onHome, onSaveIdea, savedIdea }: { onHome: () => void; 
   const [selectedSubcategory, setSelectedSubcategory] = useState("");
   const [ideas, setIdeas] = useState<Idea[]>([]);
   const [isSearching, setIsSearching] = useState(false);
-  const [hasSearched, setHasSearched] = useState(false);\n  const [lastUpdated, setLastUpdated] = useState("");\n  const [sourceError, setSourceError] = useState("");
+  const [hasSearched, setHasSearched] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState("");\n  const [sourceError, setSourceError] = useState("");
 
   const visibleCategories = useMemo(() => {
     const query = categoryQuery.trim().toLocaleLowerCase("id-ID");
