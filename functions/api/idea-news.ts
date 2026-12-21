@@ -32,7 +32,13 @@ function tag(item: string, name: string): string {
 export async function onRequestGet({ request }: { request: Request }): Promise<Response> {
   const url = new URL(request.url);
   const category = (url.searchParams.get("category") || "edukasi").toLowerCase();
-  const feed = FEEDS[category] || FEEDS.edukasi;
+  const feed = FEEDS[category];
+  if (!feed) {
+    return Response.json({ category, error: "Unsupported category", news: [] }, {
+      status: 400,
+      headers: { "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" },
+    });
+  }
   try {
     const response = await fetch(feed, {
       headers: { "Accept": "application/rss+xml, application/xml, text/xml" },
