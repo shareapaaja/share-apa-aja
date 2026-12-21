@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 
 type Page = "home" | "ideas";
 type Category = { slug: string; name: string; icon: string; description: string; coverage: string };
-type Idea = { id: string; title: string; hook: string; summary: string; format: string; score: number; reason: string; category: string; source?: string; sourceUrl?: string; evidenceUrl?: string; hashtag?: string; posts?: number; views?: number; rank?: number; trendPeriod?: string; checkedAt?: string; strongTrend?: boolean; contextSource?: string; contextUrl?: string };
+type Idea = { id: string; title: string; hook: string; summary: string; format: string; score: number; reason: string; category: string; source?: string; sourceUrl?: string; evidenceUrl?: string; hashtag?: string; posts?: number; views?: number; rank?: number; trendPeriod?: string; checkedAt?: string; strongTrend?: boolean; contextSource?: string; contextUrl?: string; subcategories?: string[] };
 
 const categories: Category[] = [
   { slug: "edukasi", name: "Edukasi", icon: "✳", description: "Pengetahuan, penjelasan, dan hal baru yang mudah dipahami.", coverage: "19 subkategori" },
@@ -115,7 +115,7 @@ function IdeaDiscovery({ onHome, onSaveIdea, savedIdea }: { onHome: () => void; 
 
   function chooseCategory(category: Category) {
     setSelectedCategory(category);
-    setSelectedSubcategory(category.slug === "edukasi" ? "Sains populer" : "");
+    setSelectedSubcategory(category.slug === "edukasi" ? "Fakta sehari-hari" : "");
     setIdeas([]);
     setHasSearched(false);
   }
@@ -131,13 +131,14 @@ function IdeaDiscovery({ onHome, onSaveIdea, savedIdea }: { onHome: () => void; 
         fetchedAt: string; sourceSnapshot: string; trendDataAsOf: string;
         ideas: Array<{ id: string; title: string; hook: string; summary: string; format: string; score: number;
           category: string; hashtag: string; posts: number; views: number; rank: number; source: string;
-          sourceUrl: string; evidenceUrl: string; trendPeriod: string; checkedAt: string; strongTrend: boolean; contextSource?: string; contextUrl?: string }>;
+          sourceUrl: string; evidenceUrl: string; trendPeriod: string; checkedAt: string; strongTrend: boolean; contextSource?: string; contextUrl?: string; subcategories?: string[] }>;
         error?: string;
       };
       if (!response.ok) throw new Error(payload.error || "Sumber tren TikTok sedang tidak tersedia. Coba lagi.");
       const focus = topicQuery.trim().toLocaleLowerCase("id-ID");
       const matchingIdeas = payload.ideas
         .filter((item) => item.score >= 60)
+        .filter((item) => selectedCategory.slug !== "edukasi" || item.subcategories?.includes(selectedSubcategory))
         .filter((item) => !focus || (item.title + " " + item.hook + " " + item.summary + " " + item.hashtag).toLocaleLowerCase("id-ID").includes(focus))
         .slice(0, 5)
         .map((item) => ({ ...item, reason: `Peringkat #${item.rank} · ${item.posts.toLocaleString("id-ID")} unggahan · ${item.views.toLocaleString("id-ID")} tayangan · periode ${item.trendPeriod}` }));
