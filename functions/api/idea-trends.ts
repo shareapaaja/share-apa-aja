@@ -61,7 +61,9 @@ function toIdea(item: TrendRecord, angle: Angle, asOf: string, feed: TrendFeed, 
     evidenceUrl: "https://tokconnect.com/data/trends-markets/ID.json",
     trendPeriod: asOf === feed.hashtagsAsOf ? "7 hari" : "30 hari",
     checkedAt: feed.retrievedOn,
-    viralVerified: score >= 80,\n    contextSource: angle.contextSource,\n    contextUrl: angle.contextUrl,
+    viralVerified: score >= 80,
+    contextSource: angle.contextSource,
+    contextUrl: angle.contextUrl,
   };
 }
 
@@ -84,10 +86,10 @@ export async function onRequestGet({ request }: { request: Request }): Promise<R
     }
 
     const now = new Date();
-    const records = [
-      ...feed.hashtags7.map((item) => ({ item, asOf: feed.hashtagsAsOf })),
-      ...feed.hashtags30.map((item) => ({ item, asOf: feed.hashtags30AsOf })),
-    ];
+    const recordsByName = new Map<string, { item: TrendRecord; asOf: string }>();
+    for (const item of feed.hashtags30) recordsByName.set(item.name, { item, asOf: feed.hashtags30AsOf });
+    for (const item of feed.hashtags7) recordsByName.set(item.name, { item, asOf: feed.hashtagsAsOf });
+    const records = [...recordsByName.values()];
     const ideas = records
       .filter(({ item }) => Boolean(ANGLES[item.name]?.category === category || (item.name === "avengersdoomsday" && category === "sains") || (item.name === "libursekolah" && category === "alam")))
       .map(({ item, asOf }) => {
