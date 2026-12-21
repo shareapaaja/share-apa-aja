@@ -30,11 +30,11 @@ Only ideas with score >= 60 are returned, up to five per category. A score is no
 ## Category mapping and editorial quality
 The API maps known trend hashtags to a category-specific creative angle. The angle must not claim that a hashtag means something beyond what the source or a second reference can support. Broad or ambiguous hashtags must be researched before publication. Some ideas include an additional official TikTok Newsroom reference for context; this is supplementary context, not a replacement for the live trend evidence.
 
-The current mappings cover all 14 selectable categories where matching trend records are present in the source snapshot. A category can legitimately return zero ideas if no mapped hashtag is present or no candidate meets the 60-point threshold. Do not force a result with unrelated hashtags.
+The mapping registry has category-specific hashtag patterns for all 14 selectable categories, so every category can return ideas when matching trends appear in the upstream 7-day or 30-day dataset. This does not mean all 14 categories have qualifying trends in every snapshot. In the dataset retrieved 20 December 2026 (trend window through 18 December), the currently mapped records cover 11 categories; Science, Nature & Environment, and Animals have no sufficiently clear matching hashtag in that snapshot. Those categories correctly return zero rather than borrowing unrelated trends. As new matching hashtags enter later snapshots, the existing category mappings can surface them without filling fake slots. Do not force a result with unrelated hashtags.
 
 ## Refresh and freshness
 - The browser requests the trend endpoint when the user clicks Search or Refresh.
-- The endpoint uses a five-minute response cache to reduce repeated upstream calls.
+- The endpoint uses a five-minute response cache to reduce repeated upstream calls. The source page says its Indonesia trend table is rebuilt daily, while its ranking is based on TikTok hashtag windows (7-day and 30-day); it is not second-by-second live data.
 - The UI shows the fetch time and the upstream snapshot dates.
 - This is automatic retrieval on demand, but not guaranteed real-time TikTok data. The upstream provider controls how often its TikTok dataset is refreshed; its page describes weekly hashtag windows and displays its own retrieval date. Never label the source data itself as live/second-by-second.
 - No scheduled midnight job is configured.
