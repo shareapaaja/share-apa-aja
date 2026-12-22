@@ -104,7 +104,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     userPrompt = "Revisi naskah cerita LENGKAP berikut berdasarkan instruksi pengguna. Kembalikan satu cerita utuh yang mengalir dari awal sampai akhir, bukan lima bagian berjudul, bukan outline, dan jangan menampilkan nama metode atau teknik penulisan. Pertahankan kesinambungan sebab-akibat, tokoh, tujuan, konflik, perkembangan emosi, rasa penasaran, serta payoff.\n\nIDE: " + JSON.stringify(ideaContext) +
       "\nDURASI TARGET: " + totalSeconds + " detik.\nNASKAH SAAT INI:\n" + clean(body.currentScript, 24000) +
       "\nINSTRUKSI PENGGUNA: " + revisionInstruction +
-      "\n\nRuang lingkup hanya penulisan naskah. Jangan menulis arahan produksi VO, storyboard, shot list, visual, musik, sound effect, subtitle, editing, atau rendering. Keluarkan JSON valid saja berbentuk {\\"script\\":\\"naskah lengkap hasil revisi\\"}.";
+      "\n\nRuang lingkup hanya penulisan naskah. Jangan menulis arahan produksi VO, storyboard, shot list, visual, musik, sound effect, subtitle, editing, atau rendering. Keluarkan JSON valid saja berbentuk {\"script\":\"naskah lengkap hasil revisi\"}.";
   } else {
     const index = PHASES.findIndex((phase) => phase.id === body.targetPhaseId);
     const currentSection = body.currentDraft.sections[index];
