@@ -68,13 +68,15 @@ export async function onRequestGet({request}:{request:Request}):Promise<Response
   if(!response.ok)throw new Error("Feed returned "+response.status);
   return {source:feed.source,items:parseFeed(await response.text(),feed)};
  }));
- const good=results.filter((x):x is PromiseFulfilledResult<ReturnType<typeof parseFeed>>=>x.status==="fulfilled");
+ const good=results.filter((x):x is PromiseFulfilledResult<{source:string;items:ReturnType<typeof parseFeed>}>>(x.status==="fulfilled");
+ const succeededSources=[...new Set(good.map(result=>result.value.source))];
+ const failedSources=results.flatMap((result,index)=>result.status==="rejected"?[selectedFeeds[index].source]:[]);
  const seen=new Set<string>(), keywords=KEYWORDS[category]||[];
  const news=good.flatMap(x=>x.value.items).filter(item=>{
   const key=item.url.toLowerCase().replace(/[#?].*$/,""); if(seen.has(key))return false; seen.add(key);
   const text=(item.title+" "+item.summary).toLocaleLowerCase("id-ID");
   return !item.broad||keywords.some(word=>text.includes(word));
  }).sort((a,b)=>(Date.parse(b.publishedAt)||0)-(Date.parse(a.publishedAt)||0)).slice(0,30);
- if(!good.length)return Response.json({category,fetchedAt,news:[],error:"Semua sumber berita sedang tidak dapat diakses."},{status:502,headers:{"Cache-Control":"no-store"}});
+ if(!good.length)return Response.json({category,fetchedAt,sourcesAttempted:selectedFeeds.length,sourcesSucceeded:[],failedSources,newsCount:0,news:[],error:"Semua sumber berita sedang tidak dapat diakses."},{status:502,headers:{"Cache-Control":"no-store"}});
  return Response.json({category,fetchedAt,sourcesAttempted:selectedFeeds.length,sourcesSucceeded:succeededSources,failedSources,newsCount:news.length,news},{headers:{"Cache-Control":"public, max-age=300"}});
 }
