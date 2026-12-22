@@ -19,8 +19,8 @@ function parseJson(result: any): any {
   try { return JSON.parse(text); }
   catch { const first = text.indexOf("{"), last = text.lastIndexOf("}"); if (first >= 0 && last > first) return JSON.parse(text.slice(first, last + 1)); throw new Error("Format hasil AI tidak valid."); }
 }
-function validateScenes(value: any, source: string, totalSeconds: number): { scenes: any[]; error?: string } {
-  if (!Array.isArray(value) || value.length < 18 || value.length > 24) return { scenes: [], error: "Director harus menghasilkan 18–24 scene." };
+function validateScenes(value: any, source: string, totalSeconds: number, minScenes: number, maxScenes: number): { scenes: any[]; error?: string } {
+  if (!Array.isArray(value) || value.length < minScenes || value.length > maxScenes) return { scenes: [], error: `Director harus menghasilkan ${minScenes}–${maxScenes} scene untuk durasi ini.` };
   const scenes = value.map((scene: any, index: number) => ({
     sceneNumber: Number(scene?.sceneNumber), phase: Number(scene?.phase), durationSeconds: Number(scene?.durationSeconds),
     voText: typeof scene?.voText === "string" ? scene.voText : "", intent: clean(scene?.intent, 700),
@@ -47,6 +47,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (!Number.isInteger(durationSeconds) || durationSeconds < 15 || durationSeconds > 900) return json({ error: "Durasi harus berupa bilangan bulat antara 15 dan 900 detik." }, 400);
   const words = script.trim().split(/\s+/).filter(Boolean).length;
   const wordRange = getWordRange(durationSeconds);
+  const minScenes = Math.min(18, durationSeconds);
+  const maxScenes = Math.min(24, durationSeconds);
   if (words < wordRange.min * 0.8 || words > wordRange.max * 1.25) return json({ error: `Panjang naskah (${words} kata) tidak sesuai dengan target ${durationSeconds} detik. Kisaran acuan ${wordRange.min}–${wordRange.max} kata.` }, 400);
   const prompt = `BERTINDAK SEBAGAI SUTRADARA VIDEO PENDEK PROFESIONAL. Gabungkan pendekatan Alfred Hitchcock (pengaturan informasi, suspense, juxtaposition, show-don't-tell) dan Steven Spielberg (eye-trace, human scale, pengarahan emosi, pacing). Buat Scene Breakdown untuk panduan Storyboard Artist Fase 4 dari naskah VO berdurasi ${durationSeconds} detik. Target panjang narasi acuan ${wordRange.min}–${wordRange.max} kata.
 IDE/JUDUL: ${ideaTitle || "Tidak diberikan"}
@@ -76,7 +78,7 @@ PRINSIP SPIELBERG:
 
 OUTPUT WAJIB JSON VALID SAJA dengan bentuk:
 {"scenes":[{"sceneNumber":1,"phase":1,"durationSeconds":4,"voText":"potongan naskah PERSIS","intent":"tujuan psikologis penonton","visualStrategy":"strategi Hitchcock/Spielberg yang relevan","focus":"satu fokus perhatian/eye-trace utama pada layar 9:16","pacing":"Cepat"}]}
-Buat 18–24 objek scene. sceneNumber harus berurutan 1..N. phase harus 1..5 dan tidak boleh mundur. Semua lima babak wajib terwakili. Jumlah durationSeconds harus tepat ${durationSeconds}. Jangan sertakan markdown, komentar, pengantar, atau properti lain.
+Buat ${minScenes}–${maxScenes} objek scene. sceneNumber harus berurutan 1..N. phase harus 1..5 dan tidak boleh mundur. Semua lima babak wajib terwakili. Jumlah durationSeconds harus tepat ${durationSeconds}. Jangan sertakan markdown, komentar, pengantar, atau properti lain.
 NASKAH VO SUMBER (JANGAN DIUBAH):
 <VO_SCRIPT>
 ${script}
@@ -84,7 +86,7 @@ ${script}
   try {
     const result = await env.AI.run(MODEL, { messages: [{ role: "system", content: "Kamu adalah AI Director Engine yang patuh pada kontrak output. Integritas teks sumber lebih penting daripada kreativitas. Jangan pernah menulis ulang VO." }, { role: "user", content: prompt }], max_tokens: 7000, temperature: 0.25, response_format: { type: "json_object" } });
     const parsed = parseJson(result);
-    const checked = validateScenes(parsed?.scenes, script, durationSeconds);
+    const checked = validateScenes(parsed?.scenes, script, durationSeconds, minScenes, maxScenes);
     if (checked.error) return json({ error: checked.error, retryable: true }, 422);
     return json({ scenes: checked.scenes, integrityVerified: true, totalSeconds: durationSeconds, sceneCount: checked.scenes.length, sourceWordCount: words });
   } catch (error) { return json({ error: error instanceof Error ? error.message : "Director Engine gagal memproses naskah." }, 502); }
