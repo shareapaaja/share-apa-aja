@@ -46,9 +46,9 @@ function parseFeed(xml:string,feed:Feed) {
  return entries.map(raw=>{
   const lm=raw.match(/<link(?:\s+[^>]*?href=["']([^"']+)["'][^>]*\/?>|<link[^>]*>([\s\S]*?)<\/link>)/i);
   const guid=tag(raw,"guid");
-  const encoded=raw.match(/<content:encoded[^>]*>([\\s\\S]*?)<\\/content:encoded>/i);
-  return {title:tag(raw,"title"),summary:(tag(raw,"description")||tag(raw,"summary")||(encoded?decode(encoded[1]):"")).slice(0,500),
-   url:(lm?.[1]||decode(lm?.[2]||"")||(/^https?:\\/\\//i.test(guid)?guid:"")).trim(),publishedAt:tag(raw,"pubDate")||tag(raw,"published")||tag(raw,"updated"),source:feed.source,sourceUrl:feed.url,broad:feed.broad};
+  const encoded=tag(raw,"description")||tag(raw,"summary");
+  return {title:tag(raw,"title"),summary:encoded.slice(0,500),
+   url:(lm?.[1]||decode(lm?.[2]||"")||(guid.startsWith("http")?guid:"")).trim(),publishedAt:tag(raw,"pubDate")||tag(raw,"published")||tag(raw,"updated"),source:feed.source,sourceUrl:feed.url,broad:feed.broad};
  }).filter(x=>x.title&&/^https?:\/\//i.test(x.url));
 }
 export async function onRequestGet({request}:{request:Request}):Promise<Response>{
