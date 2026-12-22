@@ -201,12 +201,6 @@ const storyPhases = [
 type StorySection = { id: string; title: string; duration: number; script: string; narrative: string; transition: string; subBeats: Array<{ id: string; label: string; duration: number }> };
 type StoryDraft = { sections: StorySection[]; totalSeconds: number; title?: string; premise?: string; audiencePromise?: string; warnings?: string[] };
 
-function formatTime(seconds: number) {
-  const mm = Math.floor(seconds / 60).toString().padStart(2, "0");
-  const ss = Math.floor(seconds % 60).toString().padStart(2, "0");
-  return mm + ":" + ss;
-}
-
 function buildPreviewDraft(idea: Idea, totalSeconds: number): StoryDraft {
   const safeDuration = Math.max(15, Math.min(900, Math.round(totalSeconds || 120)));
   const weights = storyPhases.map((phase) => phase.weight);
