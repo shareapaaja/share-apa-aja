@@ -3,11 +3,6 @@ interface Env {
 }
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const PACING = new Set(["Cepat", "Sedang", "Melambat", "Jeda Tahan"]);
-function getWordRange(seconds: number): { min: number; max: number } {
-  const presets: Record<number, [number, number]> = { 30:[65,80],45:[95,115],60:[125,155],90:[190,230],120:[260,310],150:[325,385],180:[390,465],240:[520,620],300:[650,775] };
-  const range = presets[seconds] || [Math.floor(seconds * 130 / 60), Math.ceil(seconds * 155 / 60)];
-  return { min: range[0], max: range[1] };
-}
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
 }
@@ -46,17 +41,16 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (!script.trim() || script.length > 22000) return json({ error: "Naskah VO wajib tersedia dan maksimal 22.000 karakter." }, 400);
   if (!Number.isInteger(durationSeconds) || durationSeconds < 15 || durationSeconds > 900) return json({ error: "Durasi harus berupa bilangan bulat antara 15 dan 900 detik." }, 400);
   const words = script.trim().split(/\s+/).filter(Boolean).length;
-  const wordRange = getWordRange(durationSeconds);
-  const minScenes = Math.min(18, durationSeconds);
-  const maxScenes = Math.min(24, durationSeconds);
-  if (words < wordRange.min * 0.8 || words > wordRange.max * 1.25) return json({ error: `Panjang naskah (${words} kata) tidak sesuai dengan target ${durationSeconds} detik. Kisaran acuan ${wordRange.min}–${wordRange.max} kata.` }, 400);
-  const prompt = `BERTINDAK SEBAGAI SUTRADARA VIDEO PENDEK PROFESIONAL. Gabungkan pendekatan Alfred Hitchcock (pengaturan informasi, suspense, juxtaposition, show-don't-tell) dan Steven Spielberg (eye-trace, human scale, pengarahan emosi, pacing). Buat Scene Breakdown untuk panduan Storyboard Artist Fase 4 dari naskah VO berdurasi ${durationSeconds} detik. Target panjang narasi acuan ${wordRange.min}–${wordRange.max} kata.
+  // Word count is informational only; Director must adapt to the supplied script instead of rejecting it.
+  const minScenes = Math.min(18, Math.max(5, Math.ceil(words / 8)), durationSeconds);
+  const maxScenes = Math.min(24, Math.max(minScenes, Math.ceil(words / 6)), durationSeconds);
+  const prompt = `BERTINDAK SEBAGAI SUTRADARA VIDEO PENDEK PROFESIONAL. Gabungkan pendekatan Alfred Hitchcock (pengaturan informasi, suspense, juxtaposition, show-don't-tell) dan Steven Spielberg (eye-trace, human scale, pengarahan emosi, pacing). Buat Scene Breakdown untuk panduan Storyboard Artist Fase 4 dari naskah VO yang ditempatkan pada timeline ${durationSeconds} detik. Jumlah kata sumber: ${words} (informasi saja, BUKAN syarat kelayakan).
 IDE/JUDUL: ${ideaTitle || "Tidak diberikan"}
 
 TIGA PENYESUAIAN SPESIFIK WAJIB:
 1) ZERO-EDIT RULE: DILARANG mengubah, mengoreksi, meringkas, memparafrase, menambah, menghapus, atau mengulang satu kata pun dari naskah. Setiap voText harus berupa substring yang kontigu dari sumber, mempertahankan tanda baca, kapitalisasi, spasi, dan urutan persis. Jika semua voText digabungkan TANPA separator (join("")), hasilnya harus identik karakter demi karakter dengan naskah sumber.
 2) BATAS TUGAS: Director hanya menentukan tujuan psikologis, strategi informasi/suspense/kontras, fokus perhatian/eye-trace, human scale, dan pacing. JANGAN menulis istilah teknis kamera (mis. ECU, close-up, whip pan, dolly, lens, aperture), instruksi framing/angle/movement, atau detail komposisi gambar. Itu tugas Cinematographer Fase 5 dan Storyboard Artist Fase 4. Director bukan pembuat storyboard.
-3) RETENSI PERTENGAHAN: pecah naskah menjadi 18–24 scene; babak 3 (Fun & Games + Complications) harus dinamis dan tidak dibiarkan menjadi satu blok panjang. Gunakan potongan lebih cepat untuk data/komplikasi dan tahan momen emosional/kejutan bila tepat.
+3) RETENSI PERTENGAHAN: targetkan ${minScenes}–${maxScenes} scene sesuai panjang naskah. Untuk naskah cukup panjang, target normal 18–24 scene; untuk naskah lebih pendek, kurangi jumlah scene agar setiap potongan tetap bermakna. Babak 3 (Fun & Games + Complications) harus dinamis dan tidak dibiarkan menjadi satu blok panjang. Gunakan potongan lebih cepat untuk data/komplikasi dan tahan momen emosional/kejutan bila tepat.
 
 KERANGKA BABAK TETAP:
 Babak 1: The Hook & Inciting Incident.
@@ -78,7 +72,7 @@ PRINSIP SPIELBERG:
 
 OUTPUT WAJIB JSON VALID SAJA dengan bentuk:
 {"scenes":[{"sceneNumber":1,"phase":1,"durationSeconds":4,"voText":"potongan naskah PERSIS","intent":"tujuan psikologis penonton","visualStrategy":"strategi Hitchcock/Spielberg yang relevan","focus":"satu fokus perhatian/eye-trace utama pada layar 9:16","pacing":"Cepat"}]}
-Buat ${minScenes}–${maxScenes} objek scene. sceneNumber harus berurutan 1..N. phase harus 1..5 dan tidak boleh mundur. Semua lima babak wajib terwakili. Jumlah durationSeconds harus tepat ${durationSeconds}. Jangan sertakan markdown, komentar, pengantar, atau properti lain.
+Buat ${minScenes}–${maxScenes} objek scene berdasarkan isi dan panjang naskah, bukan target jumlah kata per durasi. sceneNumber harus berurutan 1..N. phase harus 1..5 dan tidak boleh mundur. Semua lima babak wajib terwakili. Jumlah durationSeconds harus tepat ${durationSeconds}. Jangan sertakan markdown, komentar, pengantar, atau properti lain.
 NASKAH VO SUMBER (JANGAN DIUBAH):
 <VO_SCRIPT>
 ${script}
