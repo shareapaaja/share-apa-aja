@@ -167,8 +167,8 @@ Do not infer approval from this document. Record explicit approval in the decisi
 - **Status:** Implemented in Preview only; production adoption not approved.
 - **Provider/model:** Cloudflare Workers AI with `@cf/meta/llama-3.3-70b-instruct-fp8-fast`.
 - **Reason:** Runs behind a Cloudflare Pages Function without a third-party API key in the browser; the model supports JSON Mode and has a published 24,000-token context window.
-- **Cost control:** Workers AI currently provides 10,000 Neurons/day free allocation. Preview endpoint uses a KV-backed cap of eight requests per UTC day and bounded output tokens. The cap is a preview safeguard, not a replacement for checking account billing plan or monitoring account-wide usage.
-- **Security:** AI binding and KV quota binding are declared under Wrangler `env.preview`; production bindings are intentionally absent. Request body and field lengths are bounded; same-origin requests only; API fails closed if AI or quota binding is unavailable.
+- **Usage policy:** No fixed application-level daily request cap. The endpoint allows repeated calls subject to Cloudflare Workers AI service-side availability, rate limits, and account allocation. Removing the app cap does not guarantee unlimited provider usage and does not authorize a paid plan or upgrade.
+- **Security:** AI binding is declared under Wrangler `env.preview`; production bindings are intentionally absent. Request body and field lengths are bounded; same-origin requests only; API fails closed if the AI binding is unavailable.
 - **Data handling:** No database persistence; no external browsing. The selected idea metadata is sent to the model. Factual claims not supported by the supplied idea context must be flagged for verification.
 - **Trade-offs:** Model output is validated and normalized, but JSON mode cannot guarantee perfect narrative quality. User review remains mandatory.
 - **Rollback:** Revert the Preview branch commits and remove the Preview-only AI/KV bindings. Do not alter production.
