@@ -2,7 +2,7 @@ interface Env {
   AI?: { run: (model: string, input: Record<string, unknown>) => Promise<{ response?: string; [key: string]: unknown }> };
 }
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
-const MAX_OUTPUT_TOKENS = 3200;
+const MAX_OUTPUT_TOKENS = 4096;
 const PHASES = [
   { id: "phase-1", title: "The Hook & Inciting Incident", snyder: "Opening Image", mckee: "Inciting Incident", fn: "Opening Image menarik perhatian; Inciting Incident menetapkan nilai awal dan pemicu masalah." },
   { id: "phase-2", title: "Relatable Setup & Desire", snyder: "Save the Cat", mckee: "Object of Desire", fn: "Save the Cat membangun simpati; Object of Desire menetapkan tujuan yang jelas." },
@@ -22,13 +22,13 @@ function validCurrentDraft(value: any): boolean {
 }
 function extractModelJson(result: any): any {
   const response = result?.response;
-  if (typeof response === "string") return JSON.parse(response);
+  if (typeof response === "string") { const text = response.replace(/^```(?:json)?\\s*/i, "").replace(/\\s*```$/, "").trim(); try { return JSON.parse(text); } catch { const first = text.indexOf("{"), last = text.lastIndexOf("}"); if (first >= 0 && last > first) return JSON.parse(text.slice(first, last + 1)); throw new Error("Model tidak mengembalikan JSON yang valid."); } }
   if (response && typeof response === "object") return response;
   const content = result?.choices?.[0]?.message?.content;
   if (typeof content === "string") return JSON.parse(content);
   throw new Error("Model tidak mengembalikan JSON yang dapat dibaca.");
 }
-function normalizeSections(rawSections: any[], totalSeconds: number) {
+function getSections(parsed: any): any[] { if (Array.isArray(parsed?.sections)) return parsed.sections; if (Array.isArray(parsed?.phases)) return parsed.phases; if (parsed?.sections && typeof parsed.sections === "object") return PHASES.map((phase, index) => parsed.sections[phase.id] || parsed.sections["phase" + (index + 1)] || null); return PHASES.map((phase, index) => parsed?.[phase.id] || parsed?.["phase" + (index + 1)] || null); }\nfunction normalizeSections(rawSections: any[], totalSeconds: number) {
   const weights = rawSections.map((section) => Math.max(1, Number(section?.duration) || 1));
   const totalWeight = weights.reduce((sum, value) => sum + value, 0);
   const remainingSeconds = totalSeconds - PHASES.length;
@@ -91,11 +91,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       "\n\nKERANGKA WAJIB (tidak boleh diubah urutan, dihilangkan, atau diganti):\n" + phaseContract +
       "\n\nATURAN PENULISAN:\n- Hasilkan tepat lima fase utama sesuai urutan di atas. Tiap fase harus menjalankan kedua teknik dan fungsi naratifnya." +
       "\n- Pembagian durasi adaptif sesuai kompleksitas; boleh membuat 1-6 subfase di dalam setiap fase. Jumlah subfase dan durasi internal fleksibel, tetapi total durasi harus " + totalSeconds + " detik." +
-      "\n- Setiap fase wajib berisi naskah yang benar-benar ditulis, bukan outline kosong. Buat cerita utuh, saling sebab-akibat, enak didengar saat dibacakan, dengan dialog/narasi yang alami bila relevan." +
+      "\n- Setiap fase wajib berisi naskah yang benar-benar ditulis, bukan outline kosong. Buat cerita utuh, saling sebab-akibat, enak didengar saat dibacakan, dengan dialog/narasi yang alami bila relevan.\\n- Target panjang sekitar " + Math.min(1600, Math.max(45, Math.round(totalSeconds * 2.2))) + " kata total untuk durasi ini; jangan terlalu singkat atau bertele-tele.\\n- Gunakan bahasa Indonesia sehari-hari yang jelas. Hindari abstraksi, jargon, kalimat motivasi generik, dan frasa kabur tanpa contoh konkret.\\n- Untuk topik berita/explainer, gunakan satu contoh kehidupan sehari-hari yang spesifik sebagai benang merah. Tandai contoh rekaan sebagai ilustrasi hipotetis." +
       "\n- Fase 1 membuka dengan gambaran/kalimat yang kuat dan pemicu masalah. Fase 2 membangun simpati dan tujuan. Fase 3 memberi perkembangan dan komplikasi yang meningkat. Fase 4 menghadirkan titik terendah serta gap ekspektasi-realitas. Fase 5 mengontraskan pembukaan dan memberi value shift/payoff yang memuaskan." +
       "\n- Tulis sebagai satu naskah utuh yang mengalir, bukan lima esai terpisah. Antarbagian harus tersambung secara sebab-akibat; jangan tampilkan judul fase, label teknik, atau uraian metode di teks naskah." +
       "\n- Bangun Open Loop secara alami: tanam pertanyaan kuat sejak pembukaan, pertahankan rasa penasaran dengan petunjuk atau pertanyaan lanjutan, dan bayar pertanyaan utama pada penutup. Jangan membuat misteri palsu." +
-      "\n- Tokoh, tujuan, taruhan, tindakan, dan konsekuensi harus konkret. Setiap komplikasi berkembang dari pilihan atau kejadian sebelumnya; titik terendah harus terasa earned; payoff harus menjawab konflik utama." +
+      "\n- Tokoh/figur atau sudut pandang utama, tujuan, taruhan, tindakan, dan konsekuensi harus konkret. Untuk explainer, gunakan satu orang atau situasi sehari-hari sebagai benang merah. Jangan mengklaim contoh hipotetis sebagai kejadian nyata. Setiap komplikasi berkembang dari pilihan atau kejadian sebelumnya; titik terendah harus terasa earned; payoff harus menjawab konflik utama." +
       "\n- Akhir setiap fase harus mengalir ke fase berikutnya; akhir cerita harus menjawab atau membayar janji pembukaan." +
       "\n- Jangan mengarang fakta, angka, kutipan, sumber, atau peristiwa. Jika ide membutuhkan fakta yang belum disediakan, gunakan bahasa hati-hati dan cantumkan peringatan pada warnings." +
       "\n- Ruang lingkup hanya penulisan naskah. Jangan menulis arahan VO produksi, pilihan suara, storyboard, shot list, visual production direction, musik, sound effect, subtitle, editing, atau rendering." +
@@ -119,17 +119,31 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   }
   try {
     const maxTokens = mode === "generate" ? Math.min(MAX_OUTPUT_TOKENS, Math.max(1400, Math.ceil(totalSeconds * 3.1))) : mode === "revise-script" ? 2600 : 1400;
-    const result = await env.AI.run(MODEL, {
+    let result = await env.AI.run(MODEL, {
       messages: [
-        { role: "system", content: "Anda adalah penulis naskah profesional dan editor cerita. Patuhi kontrak naratif internal dengan ketat, tetapi jangan pernah menyebut nama metode, teknik, fase, atau struktur dalam naskah yang dibaca penonton. Hasil harus terasa sebagai satu cerita utuh yang mengalir, dengan tokoh, tujuan, konflik sebab-akibat, perubahan emosi, rasa penasaran yang terjaga, dan payoff yang memuaskan. Tulis dalam bahasa Indonesia yang hidup, jelas, natural, tidak bertele-tele, dan sesuai target durasi. Jangan membuat klaim faktual tanpa dasar." },
+        { role: "system", content: "Anda adalah penulis naskah profesional. Hasil harus jelas, konkret, natural, mudah dipahami penonton Indonesia, dan terasa sebagai satu cerita utuh. Patuhi kontrak naratif internal tanpa menyebut metode atau label fase dalam teks naskah. Hindari kalimat abstrak, pengulangan, jargon, dan pesan moral generik. Jangan membuat fakta." },
         { role: "user", content: userPrompt },
       ],
       response_format: { type: "json_object" },
       max_tokens: maxTokens,
-      temperature: 0.72,
+      temperature: 0.68,
       top_p: 0.9,
     });
-    const parsed = extractModelJson(result);
+    let parsed = extractModelJson(result);
+    if (mode === "generate" && getSections(parsed).filter(Boolean).length !== 5) {
+      const retryPrompt = userPrompt + "\\n\\nPERBAIKAN WAJIB: respons sebelumnya tidak menghasilkan lima objek fase. Tulis ulang dari awal dan keluarkan tepat lima objek dalam array sections. Gunakan id phase-1 sampai phase-5 sesuai urutan. Jangan menggabungkan atau menghilangkan fase. Isi script tiap fase dengan naskah konkret, bukan outline. Keluarkan JSON saja.";
+      result = await env.AI.run(MODEL, {
+        messages: [
+          { role: "system", content: "Perbaiki format dan kelengkapan naskah. Hasilkan tepat lima fase dalam array sections. Bahasa Indonesia jelas dan konkret. Jangan keluarkan teks di luar JSON." },
+          { role: "user", content: retryPrompt },
+        ],
+        response_format: { type: "json_object" },
+        max_tokens: maxTokens,
+        temperature: 0.45,
+        top_p: 0.85,
+      });
+      parsed = extractModelJson(result);
+    }
     if (mode === "generate") {
       if (!Array.isArray(parsed.sections) || parsed.sections.length !== 5) throw new Error("Model tidak menghasilkan tepat lima fase.");
       const sections = normalizeSections(parsed.sections, totalSeconds);
