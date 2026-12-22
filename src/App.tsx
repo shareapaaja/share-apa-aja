@@ -309,7 +309,6 @@ function StoryEngine({ idea, onBack, onHome }: { idea: Idea; onBack: () => void;
         sections: current.sections.map((section) => section.id === phaseId ? payload.section as StorySection : section),
       }));
       setAiGenerated(true);
-      setAiRemainingCalls(typeof payload.remainingPreviewRequests === "number" ? payload.remainingPreviewRequests : null);
       setAiRevisionInstruction("");
       setEditingPhase(null);
       setApproved(false);
