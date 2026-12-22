@@ -56,37 +56,59 @@ Rules:
 
 ## 3. Story content
 
-The 60-second Story Engine uses five fixed framework phases. Phase boundaries are contractual; script wording may be revised, but the phase timing must total 60 seconds unless the user explicitly selects another duration profile.
+The Story Engine produces a script-only artifact. All five ordered Snyder + McKee phases are mandatory for every target duration. Internal sub-beats and time allocation are adaptive; the five phases and their paired methods are immutable.
 
 ```json
 {
+  "target_duration_seconds": 120,
+  "estimated_total_seconds": 120,
   "premise": "string",
   "audience_promise": "string",
   "initial_value": "negative | neutral | positive",
   "object_of_desire": "string",
-  "beats": [
-    {"id": "beat_01", "phase": "hook_inciting_incident", "label": "The Hook & Inciting Incident", "start_seconds": 0, "end_seconds": 5, "snyder_beat": "Opening Image", "mckee_beat": "Inciting Incident", "purpose": "string", "initial_value": "string"}
+  "phases": [
+    {
+      "id": "phase_01",
+      "phase_key": "hook_inciting_incident",
+      "label": "The Hook & Inciting Incident",
+      "order": 1,
+      "start_seconds": 0,
+      "end_seconds": 12,
+      "snyder_beat": "Opening Image",
+      "mckee_beat": "Inciting Incident",
+      "narrative_function": "string",
+      "sub_beats": [
+        {"id": "sub_01", "purpose": "string", "script_text": "string", "start_seconds": 0, "end_seconds": 12}
+      ],
+      "complete_script_text": "string",
+      "transition_to_next": "string"
+    }
   ],
-  "progressive_complications": ["string"],
   "expectation_reality_gap": {"expectation": "string", "reality": "string", "all_is_lost_moment": "string"},
   "final_image": "string",
   "value_shift": {"from": "string", "to": "string", "meaning": "string"},
-  "script_segments": [
-    {"id": "segment_01", "beat_id": "beat_01", "spoken_text": "string", "on_screen_text": "string", "delivery_note": "string", "estimated_seconds": 5}
-  ],
   "payoff": "string",
-  "estimated_total_seconds": 60
+  "warnings": []
 }
 ```
 
-Required phase windows:
-- `hook_inciting_incident`: 0–5 seconds.
-- `relatable_setup_desire`: 5–15 seconds.
-- `fun_games_complications`: 15–35 seconds.
-- `all_is_lost_gap`: 35–50 seconds.
-- `final_image_value_shift`: 50–60 seconds.
+Mandatory ordered phase contract:
+1. `hook_inciting_incident`: Snyder Opening Image + McKee Inciting Incident.
+2. `relatable_setup_desire`: Snyder Save the Cat + McKee Object of Desire.
+3. `fun_games_complications`: Snyder Fun & Games + McKee Progressive Complications.
+4. `all_is_lost_gap`: Snyder All Is Lost + McKee The Gap.
+5. `final_image_value_shift`: Snyder Final Image + McKee Value Shift.
 
-The Story Engine must not force a plot twist when the selected idea does not support one. The gap may be a factual revelation, failed expectation, consequence, or meaningful contrast, provided it is grounded in the selected idea and its sources.
+Validation rules:
+- Exactly five top-level phase records, in the mandatory order above.
+- Every phase must preserve its exact Snyder/McKee pairing and narrative function.
+- Each phase may contain one or more internal sub-beats; sub-beats remain nested within their parent phase.
+- Phase and sub-beat time ranges must be ordered, non-negative, non-overlapping unless explicitly justified, and reconcile to the target duration.
+- Total duration is user-configurable; default is 120 seconds.
+- Every phase must contain actual script text, not merely planning notes or blank prompts.
+- Revisions must preserve IDs and all untouched phase content.
+- The artifact must not contain VO-production instructions, visual direction, storyboard, sound, editing or rendering outputs.
+- Factual statements must be supported by selected idea evidence or explicitly flagged for verification.
 
 ## 4. Direction content
 
