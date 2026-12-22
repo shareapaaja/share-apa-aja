@@ -47,6 +47,36 @@ const ANGLES: Record<string, Angle> = {
   unsolvedmystery: { category: "misteri", title: "Membedah misteri yang belum terpecahkan", hook: "Bukti apa yang benar-benar tersedia dalam kasus ini?", summary: "Gunakan sumber primer dan laporan tepercaya; jelaskan batas informasi dan hindari spekulasi yang merugikan pihak tertentu.", format: "Misteri · evidence breakdown" },
 };
 
+const CATEGORY_TERMS: Record<string, string[]> = {
+  edukasi:["education","edukasi","belajar","sekolah","rapor","raport","guru","siswa","kampus","kelas","study","exam","ujian","classmeeting"],
+  teknologi:["tech","teknologi","digital","ai","artificialintelligence","gadget","android","iphone","robot","coding"," aplikasi","startup","software"],
+  sains:["science","sains","space","antariksa","astronomy","astronomi","nasa","physics","fisika","biology","biologi","chemistry","kimia","research","ilmiah"],
+  sejarah:["history","sejarah","heritage","museum","arkeologi","ancient","kerajaan","timeline","2026recap"],
+  alam:["nature","environment","climate","alam","lingkungan","bumi","earth","forest","hutan","ocean","laut","wildfire","cuaca","weather","planet"],
+  hewan:["animal","animals","wildlife","satwa","hewan","kucing","cat","dog","anjing","pet","fauna","bird","burung","wild"],
+  kesehatan:["health","healthy","kesehatan","medis","medical","fitness","workout","diet","wellness","skincare","oralcare"],
+  finansial:["finance","financial","finansial","money","uang","ekonomi","economy","bisnis","business","invest","investasi","bank","rupiah","crypto","bitcoin","saham","stock"],
+  gaming:["gaming","game","gamer","mlbb","mobilelegends","pubg","freefire","minecraft","roblox","genshin","valorant","esports","steam","playstation","xbox"],
+  olahraga:["sports","sport","olahraga","football","sepakbola","soccer","basket","badminton","bulutangkis","tennis","tenis","futsal","liga","timnas","copadelrey"],
+  budaya:["culture","budaya","tradisi","seni","art","music","musik","film","movie","dance","tari","bahasa","festival","sundanese"],
+  kuliner:["food","kuliner","makanan","masak","cooking","recipe","resep","chef","restaurant","restoran","jajanan","coffee","kopi"],
+  travel:["travel","wisata","tourism","pariwisata","liburan","holiday","vacation","destination","destinasi","hotel","trip","backpacking"],
+  misteri:["mystery","misteri","unsolved","conspiracy","konspirasi","misterius","misteri","avengersdoomsday","legend","legenda","urbanlegend"],
+};
+function inferAngle(name: string, category: string): Angle | null {
+  const normalized = name.toLocaleLowerCase("id-ID").replace(/[^a-z0-9]/g, "");
+  const terms = CATEGORY_TERMS[category] || [];
+  if (!terms.some((term) => normalized.includes(term.replace(/[^a-z0-9]/g, "")))) return null;
+  const readable = name.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").trim();
+  return {
+    category,
+    title: `Apa yang membuat #${readable} ramai dibicarakan?`,
+    hook: `Sebenarnya, apa konteks di balik tren #${readable}?`,
+    summary: `Hashtag #${readable} tercatat dalam data tren TikTok Indonesia. Telusuri video yang menggunakan hashtag ini untuk memastikan konteksnya, lalu susun penjelasan berdasarkan sumber tepercaya. Jangan menebak detail yang belum terverifikasi.`,
+    format: `Trend explainer · ${category}`,
+  };
+}
+
 function scoreTrend(item: TrendRecord, asOf: string, now: Date): number {
   const views = Math.max(0, item.views || 0);
   const posts = Math.max(0, item.posts || 0);
@@ -112,11 +142,11 @@ export async function onRequestGet({ request }: { request: Request }): Promise<R
     for (const item of feed.hashtags7) recordsByName.set(item.name, { item, asOf: feed.hashtagsAsOf, trendPeriod: "7 hari" });
     const records = [...recordsByName.values()];
     const ideas = records
-      .filter(({ item }) => Boolean(ANGLES[item.name]?.category === category))
       .map(({ item, asOf, trendPeriod }) => {
-        const angle = ANGLES[item.name]!;
-        return toIdea(item, angle, asOf, trendPeriod, feed, now);
+        const angle = ANGLES[item.name]?.category === category ? ANGLES[item.name] : inferAngle(item.name, category);
+        return angle ? toIdea(item, angle, asOf, trendPeriod, feed, now) : null;
       })
+      .filter((idea): idea is NonNullable<typeof idea> => idea !== null)
       .filter((idea) => idea.score >= 60)
       .sort((a, b) => b.score - a.score)
       .slice(0, 5);
