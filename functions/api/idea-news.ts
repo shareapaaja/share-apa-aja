@@ -32,22 +32,22 @@ const KEYWORDS: Record<string,string[]> = {
   misteri:["misteri","arkeologi","penemuan","fenomena","sejarah","penyelidikan","legenda"],
 };
 function decode(value:string):string {
- return value.replace(/<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>/g,"$1").replace(/<[^>]*>/g," ")
+ return value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,"$1").replace(/<[^>]*>/g," ")
  .replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&lt;/g,"<").replace(/&gt;/g,">")
- .replace(/&#(\\d+);/g,(_,n)=>String.fromCodePoint(Number(n))).replace(/\\s+/g," ").trim();
+ .replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n))).replace(/\s+/g," ").trim();
 }
 function tag(raw:string,name:string):string {
  const match=raw.match(new RegExp("<"+name+"(?:\\s[^>]*)?>([\\s\\S]*?)</"+name+">","i"));
  return match?decode(match[1]):"";
 }
 function parseFeed(xml:string,feed:Feed) {
- const rss=[...xml.matchAll(/<item(?:\\s[^>]*)?>([\\s\\S]*?)<\\/item>/gi)].map(x=>x[1]);
- const entries=rss.length?rss:[...xml.matchAll(/<entry(?:\\s[^>]*)?>([\\s\\S]*?)<\\/entry>/gi)].map(x=>x[1]);
+ const rss=[...xml.matchAll(/<item(?:\s[^>]*)?>([\s\S]*?)<\/item>/gi)].map(x=>x[1]);
+ const entries=rss.length?rss:[...xml.matchAll(/<entry(?:\s[^>]*)?>([\s\S]*?)<\/entry>/gi)].map(x=>x[1]);
  return entries.map(raw=>{
-  const lm=raw.match(/<link(?:\\s+[^>]*?href=["']([^"']+)["'][^>]*\\/?>|<link[^>]*>([\\s\\S]*?)<\\/link>)/i);
+  const lm=raw.match(/<link(?:\s+[^>]*?href=["']([^"']+)["'][^>]*\/?>|<link[^>]*>([\s\S]*?)<\/link>)/i);
   return {title:tag(raw,"title"),summary:(tag(raw,"description")||tag(raw,"summary")||tag(raw,"content")).slice(0,500),
    url:(lm?.[1]||decode(lm?.[2]||"")).trim(),publishedAt:tag(raw,"pubDate")||tag(raw,"published")||tag(raw,"updated"),source:feed.source,sourceUrl:feed.url};
- }).filter(x=>x.title&&/^https?:\\/\\//i.test(x.url));
+ }).filter(x=>x.title&&/^https?:\/\//i.test(x.url));
 }
 export async function onRequestGet({request}:{request:Request}):Promise<Response>{
  const category=(new URL(request.url).searchParams.get("category")||"").toLowerCase(), feeds=FEEDS[category];
