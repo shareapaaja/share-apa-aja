@@ -30,16 +30,29 @@ Engines must return structured output with:
 ## Engine contracts
 
 ### 1. Story Engine
-**Input:** selected Idea Discovery artifact, brief, audience, platform, duration, constraints.  
-**Primary framework:** five-phase 60-second structure combining Blake Snyder and Robert McKee:
-1. `00:00–00:05` — The Hook & Inciting Incident: Snyder Opening Image; McKee Inciting Incident establishes the initial value/problem.
-2. `00:05–00:15` — Relatable Setup & Desire: Snyder Save the Cat; McKee Object of Desire defines a clear goal.
-3. `00:15–00:35` — Fun & Games + Complications: Snyder Fun & Games; McKee Progressive Complications escalate attempts and obstacles.
-4. `00:35–00:50` — All Is Lost + The Gap: Snyder All Is Lost; McKee The Gap exposes expectation versus reality.
-5. `00:50–00:60` — Final Image & Value Shift: Snyder Final Image contrasts with the opening; McKee Value Shift changes the story value toward a solution or deliberately chosen ending.
-**Output:** premise, audience promise, hook, initial/final value, five timed beats, desire/objective, progressive complications, expectation-reality gap, final image, value shift, script segments, spoken words, on-screen text, estimated timing and payoff.  
-**Must:** preserve the selected idea evidence and scope; connect all five phases causally; make the ending answer the opening; keep the value shift explicit; avoid unsupported factual claims. A twist is not mandatory if the source idea does not support one.  
-**Must not:** invent research facts, force an artificial twist, or silently change the brief.
+**Input:** selected Idea Discovery artifact, brief, audience, platform, target duration (default 120 seconds), language and constraints.
+
+**Scope:** scriptwriting only. VO production, voice selection, visual direction, storyboard, image/video assets, sound design, editing, subtitles and rendering belong to later engines.
+
+**Mandatory narrative framework:** every script, regardless of target duration, must contain these five phases in this exact order. The paired Blake Snyder and Robert McKee beats and their narrative functions are mandatory:
+1. **The Hook & Inciting Incident** — Snyder: Opening Image (attention-grabbing opening image or opening line); McKee: Inciting Incident (establishes the initial value/state and triggering problem).
+2. **Relatable Setup & Desire** — Snyder: Save the Cat (builds empathy/relatability); McKee: Object of Desire (establishes a clear goal).
+3. **Fun & Games + Complications** — Snyder: Fun & Games (delivers the story promise with dynamic pacing); McKee: Progressive Complications (develops attempts and escalating complications).
+4. **All Is Lost + The Gap** — Snyder: All Is Lost (meaningful low point or surprise); McKee: The Gap (sharp contrast between expectation and reality).
+5. **Final Image & Value Shift** — Snyder: Final Image (contrasts with the opening); McKee: Value Shift (shows the final change in value toward a solution or intentionally chosen ending).
+
+**Adaptive timing and subdivision:**
+- The target duration is configurable; default is 120 seconds.
+- Allocate time across the five mandatory phases according to story complexity and pacing; the sample weight split is not a fixed rule.
+- Add as many internal sub-beats as needed inside a phase, especially for longer stories. Sub-beats never replace, reorder, omit, or change the paired mandatory phase functions.
+- The five phases must appear in every script, in order, and total estimated timing must match the requested duration within a declared tolerance.
+- A shorter duration requires tighter writing, not deletion of a phase. A longer duration allows deeper development, not filler.
+
+**Output:** title, premise, audience promise, initial value/problem, object of desire, all five ordered phases with Snyder/McKee beat labels, adaptive time ranges, narrative development, complete spoken script text, transition to the next phase, final image, value shift, payoff, estimated total duration, source/evidence references where factual claims are used, and warnings for unsupported facts.
+
+**Must:** generate a complete coherent script automatically from the selected idea; preserve its evidence and scope; connect all five phases causally; make the ending answer the opening; support phase-level or whole-script revisions; preserve all untouched approved sections; require user approval before handoff.
+
+**Must not:** ask the user to fill empty phase forms; invent research facts; force an artificial twist; reorder or remove a phase; create VO/visual/sound/editing deliverables; or claim AI generation when no model provider is connected. Preview-only sample content must be explicitly labeled as a local example, not live AI output.
 
 ### 2. Direction Engine
 **Input:** approved story/script and visual constraints.  
