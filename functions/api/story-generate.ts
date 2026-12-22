@@ -1,0 +1,158 @@
+interface Env {
+  AI?: { run: (model: string, input: Record<string, unknown>) => Promise<{ response?: string; [key: string]: unknown }> };
+  STORY_AI_LIMITS?: { get: (key: string) => Promise<string | null>; put: (key: string, value: string, options?: { expirationTtl?: number }) => Promise<void> };
+}
+const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+const DAILY_REQUEST_LIMIT = 8;
+const MAX_OUTPUT_TOKENS = 3200;
+const PHASES = [
+  { id: "phase-1", title: "The Hook & Inciting Incident", snyder: "Opening Image", mckee: "Inciting Incident", fn: "Opening Image menarik perhatian; Inciting Incident menetapkan nilai awal dan pemicu masalah." },
+  { id: "phase-2", title: "Relatable Setup & Desire", snyder: "Save the Cat", mckee: "Object of Desire", fn: "Save the Cat membangun simpati; Object of Desire menetapkan tujuan yang jelas." },
+  { id: "phase-3", title: "Fun & Games + Complications", snyder: "Fun & Games", mckee: "Progressive Complications", fn: "Fun & Games memenuhi janji cerita dengan tempo dinamis; Progressive Complications mengembangkan upaya dan hambatan bertahap." },
+  { id: "phase-4", title: "All Is Lost + The Gap", snyder: "All Is Lost", mckee: "The Gap", fn: "All Is Lost menghadirkan titik terendah; The Gap memperlihatkan celah antara ekspektasi dan realitas." },
+  { id: "phase-5", title: "Final Image & Value Shift", snyder: "Final Image", mckee: "Value Shift", fn: "Final Image mengontraskan pembukaan; Value Shift menunjukkan perubahan nilai menuju solusi atau akhir yang dipilih." },
+] as const;
+function json(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
+}
+function clean(value: unknown, max: number): string {
+  return typeof value === "string" ? value.trim().slice(0, max) : "";
+}
+function validCurrentDraft(value: any): boolean {
+  return !!value && Array.isArray(value.sections) && value.sections.length === 5 &&
+    value.sections.every((section: any, index: number) => section?.id === PHASES[index].id && typeof section.script === "string" && section.script.length > 0);
+}
+function normalizeSections(rawSections: any[], totalSeconds: number) {
+  const weights = rawSections.map((section) => Math.max(1, Number(section?.duration) || 1));
+  const totalWeight = weights.reduce((sum, value) => sum + value, 0);
+  let elapsed = 0;
+  return PHASES.map((phase, index) => {
+    const duration = index === 4 ? totalSeconds - elapsed : Math.max(1, Math.round(totalSeconds * weights[index] / totalWeight));
+    elapsed += duration;
+    const raw = rawSections[index] || {};
+    const rawSubBeats = Array.isArray(raw.subBeats) ? raw.subBeats.slice(0, 6) : [];
+    const subCount = Math.max(1, rawSubBeats.length);
+    let subElapsed = 0;
+    const subBeats = Array.from({ length: subCount }, (_, subIndex) => {
+      const subDuration = subIndex === subCount - 1 ? duration - subElapsed : Math.max(1, Math.floor(duration / subCount));
+      subElapsed += subDuration;
+      return { id: phase.id + "-sub-" + (subIndex + 1), label: clean(rawSubBeats[subIndex]?.label, 100) || ("Pengembangan " + (subIndex + 1)), duration: subDuration };
+    });
+    return { id: phase.id, title: phase.title, duration, script: clean(raw.script, 12000), narrative: clean(raw.narrative, 1600), transition: clean(raw.transition, 1000), subBeats };
+  });
+}
+async function reserveDailySlot(env: Env): Promise<{ allowed: boolean; remaining: number }> {
+  if (!env.STORY_AI_LIMITS) throw new Error("Preview AI usage guard is not configured.");
+  const day = new Date().toISOString().slice(0, 10);
+  const key = "story-ai-preview:" + day;
+  const current = Number(await env.STORY_AI_LIMITS.get(key) || "0");
+  if (current >= DAILY_REQUEST_LIMIT) return { allowed: false, remaining: 0 };
+  const next = current + 1;
+  await env.STORY_AI_LIMITS.put(key, String(next), { expirationTtl: 172800 });
+  return { allowed: true, remaining: DAILY_REQUEST_LIMIT - next };
+}
+export const onRequestPost: PagesFunction<Env> = async (context) => {
+  const { request, env } = context;
+  const origin = request.headers.get("Origin");
+  if (origin && new URL(origin).host !== new URL(request.url).host) return json({ error: "Origin tidak diizinkan." }, 403);
+  if (!env.AI) return json({ error: "Workers AI belum terhubung pada deployment Preview. Periksa binding AI." }, 503);
+  if (!env.STORY_AI_LIMITS) return json({ error: "Pengaman kuota Preview belum tersedia." }, 503);
+  let body: any;
+  try {
+    const raw = await request.text();
+    if (raw.length > 30000) return json({ error: "Permintaan terlalu besar." }, 413);
+    body = JSON.parse(raw);
+  } catch { return json({ error: "Format permintaan tidak valid." }, 400); }
+  const mode = body?.mode === "revise-phase" ? "revise-phase" : "generate";
+  const idea = body?.idea || {};
+  const ideaTitle = clean(idea.title, 300);
+  if (!ideaTitle) return json({ error: "Ide cerita belum dipilih." }, 400);
+  const ideaContext = {
+    title: ideaTitle, hook: clean(idea.hook, 1000), summary: clean(idea.summary, 2400),
+    category: clean(idea.category, 100), hashtag: clean(idea.hashtag, 120),
+    trendScore: Number.isFinite(Number(idea.score)) ? Number(idea.score) : null,
+    source: clean(idea.source, 300), sourceUrl: clean(idea.sourceUrl, 800),
+    evidenceUrl: clean(idea.evidenceUrl, 800), contextSource: clean(idea.contextSource, 300),
+    contextUrl: clean(idea.contextUrl, 800),
+  };
+  const totalSeconds = Math.round(Number(body.durationSeconds) || 120);
+  if (mode === "generate" && (totalSeconds < 15 || totalSeconds > 900)) return json({ error: "Durasi harus antara 15 dan 900 detik." }, 400);
+  if (mode === "revise-phase" && (!validCurrentDraft(body.currentDraft) || !PHASES.some((phase) => phase.id === body.targetPhaseId))) return json({ error: "Data revisi tidak lengkap atau urutan fase tidak valid." }, 400);
+  const revisionInstruction = clean(body.revisionInstruction, 1200);
+  if (mode === "revise-phase" && revisionInstruction.length < 5) return json({ error: "Instruksi revisi terlalu singkat." }, 400);
+  let slot: { allowed: boolean; remaining: number };
+  try { slot = await reserveDailySlot(env); }
+  catch { return json({ error: "Pengaman kuota AI tidak dapat dibaca. Generate dihentikan agar tidak ada pemakaian tanpa batas." }, 503); }
+  if (!slot.allowed) return json({ error: "Batas Preview tercapai: maksimal 8 permintaan AI per hari untuk seluruh deployment Preview. Coba lagi setelah reset UTC." }, 429);
+  const phaseContract = PHASES.map((phase, index) => (index + 1) + ". " + phase.title + "\n- Blake Snyder: " + phase.snyder + "\n- Robert McKee: " + phase.mckee + "\n- Fungsi wajib: " + phase.fn).join("\n");
+  let userPrompt: string;
+  if (mode === "generate") {
+    userPrompt = "Buat naskah cerita lengkap berbahasa Indonesia berdasarkan ide terpilih berikut. Target durasi tepat " + totalSeconds + " detik.\n\nIDE:\n" + JSON.stringify(ideaContext) +
+      "\n\nKERANGKA WAJIB (tidak boleh diubah urutan, dihilangkan, atau diganti):\n" + phaseContract +
+      "\n\nATURAN PENULISAN:\n- Hasilkan tepat lima fase utama sesuai urutan di atas. Tiap fase harus menjalankan kedua teknik dan fungsi naratifnya." +
+      "\n- Pembagian durasi adaptif sesuai kompleksitas; boleh membuat 1-6 subfase di dalam setiap fase. Jumlah subfase dan durasi internal fleksibel, tetapi total durasi harus " + totalSeconds + " detik." +
+      "\n- Setiap fase wajib berisi naskah yang benar-benar ditulis, bukan outline kosong. Buat cerita utuh, saling sebab-akibat, enak didengar saat dibacakan, dengan dialog/narasi yang alami bila relevan." +
+      "\n- Fase 1 membuka dengan gambaran/kalimat yang kuat dan pemicu masalah. Fase 2 membangun simpati dan tujuan. Fase 3 memberi perkembangan dan komplikasi yang meningkat. Fase 4 menghadirkan titik terendah serta gap ekspektasi-realitas. Fase 5 mengontraskan pembukaan dan memberi value shift/payoff yang memuaskan." +
+      "\n- Akhir setiap fase harus mengalir ke fase berikutnya; akhir cerita harus menjawab atau membayar janji pembukaan." +
+      "\n- Jangan mengarang fakta, angka, kutipan, sumber, atau peristiwa. Jika ide membutuhkan fakta yang belum disediakan, gunakan bahasa hati-hati dan cantumkan peringatan pada warnings." +
+      "\n- Ruang lingkup hanya penulisan naskah. Jangan menulis arahan VO produksi, pilihan suara, storyboard, shot list, visual production direction, musik, sound effect, subtitle, editing, atau rendering." +
+      "\n- Keluarkan JSON valid saja dengan bentuk: {\"title\":\"...\",\"premise\":\"...\",\"audiencePromise\":\"...\",\"totalSeconds\":" + totalSeconds + ",\"sections\":[{\"id\":\"phase-1\",\"duration\":12,\"script\":\"naskah lengkap fase ini\",\"narrative\":\"fungsi dan perkembangan cerita\",\"transition\":\"jembatan ke fase berikutnya\",\"subBeats\":[{\"label\":\"...\"}]}],\"warnings\":[\"...\"]}. Isi sections dengan tepat lima objek phase-1 sampai phase-5. Durasi kelima fase harus berjumlah " + totalSeconds + ".";
+  } else {
+    const index = PHASES.findIndex((phase) => phase.id === body.targetPhaseId);
+    const currentSection = body.currentDraft.sections[index];
+    const surrounding = body.currentDraft.sections.map((section: any, i: number) => ({ phase: PHASES[i].title, script: i === index ? "[BAGIAN YANG DIREVISI]" : clean(section.script, 4000) }));
+    userPrompt = "Revisi hanya satu fase naskah berikut sesuai instruksi pengguna. Jangan mengubah atau menulis ulang fase lain.\n\nIDE: " + JSON.stringify(ideaContext) +
+      "\nFASE TARGET: " + PHASES[index].title + "\nPASANGAN WAJIB: Blake Snyder " + PHASES[index].snyder + "; Robert McKee " + PHASES[index].mckee +
+      "\nFUNGSI: " + PHASES[index].fn + "\nDURASI FASE: " + currentSection.duration + " detik." +
+      "\nNASKAH FASE SAAT INI: " + clean(currentSection.script, 12000) +
+      "\nKONTEKS FASE LAIN (hanya untuk kesinambungan, jangan diubah): " + JSON.stringify(surrounding) +
+      "\nINSTRUKSI PENGGUNA: " + revisionInstruction +
+      "\n\nPertahankan fase tetap sesuai fungsi dan pasangan tekniknya. Jangan menambah VO produksi, visual direction, storyboard, sound, subtitle, editing atau rendering. Keluarkan JSON valid saja berbentuk {\"section\":{\"script\":\"...\",\"narrative\":\"...\",\"transition\":\"...\",\"subBeats\":[{\"label\":\"...\"}]}}.";
+  }
+  try {
+    const maxTokens = mode === "generate" ? Math.min(MAX_OUTPUT_TOKENS, Math.max(1400, Math.ceil(totalSeconds * 3.1))) : 1400;
+    const result = await env.AI.run(MODEL, {
+      messages: [
+        { role: "system", content: "Anda adalah penulis naskah profesional dan editor cerita. Patuhi kontrak struktur dengan ketat. Tulis dalam bahasa Indonesia yang hidup, jelas, natural, tidak bertele-tele, dan sesuai target durasi. Jangan membuat klaim faktual tanpa dasar." },
+        { role: "user", content: userPrompt },
+      ],
+      response_format: { type: "json_object" },
+      max_tokens: maxTokens,
+      temperature: 0.72,
+      top_p: 0.9,
+    });
+    const parsed = JSON.parse(clean(result.response, 50000));
+    if (mode === "generate") {
+      if (!Array.isArray(parsed.sections) || parsed.sections.length !== 5) throw new Error("Model tidak menghasilkan tepat lima fase.");
+      const sections = normalizeSections(parsed.sections, totalSeconds);
+      if (sections.some((section) => section.script.length < 35 || section.narrative.length < 10 || section.transition.length < 8)) throw new Error("Naskah AI belum lengkap pada satu atau lebih fase.");
+      return json({
+        draft: {
+          title: clean(parsed.title, 240) || ideaTitle,
+          premise: clean(parsed.premise, 1200),
+          audiencePromise: clean(parsed.audiencePromise, 800),
+          sections, totalSeconds,
+          warnings: Array.isArray(parsed.warnings) ? parsed.warnings.map((item: unknown) => clean(item, 500)).filter(Boolean).slice(0, 8) : [],
+        },
+        model: MODEL,
+        remainingPreviewRequests: slot.remaining,
+      });
+    }
+    const index = PHASES.findIndex((phase) => phase.id === body.targetPhaseId);
+    const revised = parsed.section || parsed;
+    const current = body.currentDraft.sections[index];
+    const rawSubBeats = Array.isArray(revised.subBeats) ? revised.subBeats.slice(0, 6) : current.subBeats;
+    const count = Math.max(1, rawSubBeats.length);
+    let elapsed = 0;
+    const subBeats = Array.from({ length: count }, (_, i) => {
+      const duration = i === count - 1 ? current.duration - elapsed : Math.max(1, Math.floor(current.duration / count));
+      elapsed += duration;
+      return { id: current.id + "-sub-" + (i + 1), label: clean(rawSubBeats[i]?.label, 100) || ("Pengembangan " + (i + 1)), duration };
+    });
+    const section = { ...current, script: clean(revised.script, 12000), narrative: clean(revised.narrative, 1600), transition: clean(revised.transition, 1000), subBeats };
+    if (section.script.length < 35 || section.narrative.length < 10 || section.transition.length < 8) throw new Error("Hasil revisi AI belum lengkap.");
+    return json({ section, model: MODEL, remainingPreviewRequests: slot.remaining });
+  } catch (error) {
+    return json({ error: error instanceof Error ? error.message : "AI gagal menyusun naskah. Coba ulangi." }, 502);
+  }
+};
