@@ -142,8 +142,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       top_p: 0.9,
     });
     let parsed = extractModelJson(result);
-    if (mode === "generate" && (getSections(parsed).length !== 5 || getSections(parsed).some((section) => !section || clean(section.script, 12000).length < 35))) {
-      const retryPrompt = userPrompt + "\n\nPERBAIKAN WAJIB: respons sebelumnya tidak menghasilkan lima objek fase. Tulis ulang dari awal dan keluarkan tepat lima objek dalam array sections. Gunakan id phase-1 sampai phase-5 sesuai urutan. Jangan menggabungkan atau menghilangkan fase. Isi script tiap fase dengan naskah konkret, bukan outline. Keluarkan JSON saja.";
+    if (mode === "generate" && (getSections(parsed).length !== 5 || getSections(parsed).some((section) => !section || clean(section.script, 12000).length < 35) || countWords(getSections(parsed).map((section) => clean(section?.script, 12000)).join(" ")) < wordRange.min * 0.8 || countWords(getSections(parsed).map((section) => clean(section?.script, 12000)).join(" ")) > wordRange.max * 1.25)) {
+      const retryPrompt = userPrompt + "\n\nPERBAIKAN WAJIB: respons sebelumnya belum memenuhi struktur lima fase atau target panjang. Tulis ulang dari awal dengan tepat lima objek dalam array sections, id phase-1 sampai phase-5. Target total " + wordRange.min + "–" + wordRange.max + " kata. Kembangkan hanya dengan konteks dan fakta yang tersedia; jangan mengarang atau mengulang. Isi script tiap fase dengan narasi konkret, bukan outline. Keluarkan JSON saja.";
       result = await env.AI.run(MODEL, {
         messages: [
           { role: "system", content: "Perbaiki format dan kelengkapan naskah. Hasilkan tepat lima fase dalam array sections. Bahasa Indonesia jelas dan konkret. Jangan keluarkan teks di luar JSON." },
@@ -168,7 +168,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           sections, totalSeconds,
           wordCount: countWords(sections.map((section) => section.script).join(" ")),
           wordTarget: { min: wordRange.min, max: wordRange.max, target: wordRange.target },
-          warnings: [...(Array.isArray(parsed.warnings) ? parsed.warnings.map((item: unknown) => clean(item, 500)).filter(Boolean).slice(0, 7) : []), ...(countWords(sections.map((section) => section.script).join(" ")) < wordRange.min * 0.8 ? ["Naskah lebih pendek dari target durasi; pertimbangkan memperluas konteks hanya jika sumber mendukung."] : countWords(sections.map((section) => section.script).join(" ")) > wordRange.max * 1.25 ? ["Naskah lebih panjang dari target durasi; pertimbangkan pemadatan tanpa menghapus lima fungsi cerita."] : [])].slice(0, 8),
+          warnings: [...(Array.isArray(parsed.warnings) ? parsed.warnings.map((item: unknown) => clean(item, 500)).filter(Boolean).slice(0, 7) : []), ...(countWords(sections.map((section) => section.script).join(" ")) < wordRange.min * 0.9 ? ["Naskah lebih pendek dari target durasi; pertimbangkan memperluas konteks hanya jika sumber mendukung."] : countWords(sections.map((section) => section.script).join(" ")) > wordRange.max * 1.25 ? ["Naskah lebih panjang dari target durasi; pertimbangkan pemadatan tanpa menghapus lima fungsi cerita."] : [])].slice(0, 8),
         },
         model: MODEL,
       });
