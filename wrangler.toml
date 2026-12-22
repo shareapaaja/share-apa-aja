@@ -4,7 +4,3 @@ compatibility_date = "2026-12-22"
 
 [env.preview.ai]
 binding = "AI"
-
-[[env.preview.kv_namespaces]]
-binding = "STORY_AI_LIMITS"
-id = "ece7b35d7e6f4e3f9976c3b3b35841ce"
