@@ -25,16 +25,22 @@ function validCurrentDraft(value: any): boolean {
 function normalizeSections(rawSections: any[], totalSeconds: number) {
   const weights = rawSections.map((section) => Math.max(1, Number(section?.duration) || 1));
   const totalWeight = weights.reduce((sum, value) => sum + value, 0);
-  let elapsed = 0;
+  const remainingSeconds = totalSeconds - PHASES.length;
+  const quotas = weights.map((weight) => remainingSeconds * weight / totalWeight);
+  const allocations = quotas.map((quota) => Math.floor(quota));
+  let remainder = remainingSeconds - allocations.reduce((sum, value) => sum + value, 0);
+  const priority = quotas.map((quota, index) => ({ index, fraction: quota - Math.floor(quota) })).sort((a, b) => b.fraction - a.fraction);
+  for (let i = 0; i < remainder; i += 1) allocations[priority[i % priority.length].index] += 1;
+  const durations = allocations.map((value) => value + 1);
   return PHASES.map((phase, index) => {
-    const duration = index === 4 ? totalSeconds - elapsed : Math.max(1, Math.round(totalSeconds * weights[index] / totalWeight));
-    elapsed += duration;
+    const duration = durations[index];
     const raw = rawSections[index] || {};
     const rawSubBeats = Array.isArray(raw.subBeats) ? raw.subBeats.slice(0, 6) : [];
-    const subCount = Math.max(1, rawSubBeats.length);
+    const subCount = Math.max(1, Math.min(duration, rawSubBeats.length || 1));
+    const baseSubDuration = Math.floor(duration / subCount);
     let subElapsed = 0;
     const subBeats = Array.from({ length: subCount }, (_, subIndex) => {
-      const subDuration = subIndex === subCount - 1 ? duration - subElapsed : Math.max(1, Math.floor(duration / subCount));
+      const subDuration = subIndex === subCount - 1 ? duration - subElapsed : baseSubDuration;
       subElapsed += subDuration;
       return { id: phase.id + "-sub-" + (subIndex + 1), label: clean(rawSubBeats[subIndex]?.label, 100) || ("Pengembangan " + (subIndex + 1)), duration: subDuration };
     });
@@ -142,7 +148,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const revised = parsed.section || parsed;
     const current = body.currentDraft.sections[index];
     const rawSubBeats = Array.isArray(revised.subBeats) ? revised.subBeats.slice(0, 6) : current.subBeats;
-    const count = Math.max(1, rawSubBeats.length);
+    const count = Math.max(1, Math.min(current.duration, rawSubBeats.length));
     let elapsed = 0;
     const subBeats = Array.from({ length: count }, (_, i) => {
       const duration = i === count - 1 ? current.duration - elapsed : Math.max(1, Math.floor(current.duration / count));
