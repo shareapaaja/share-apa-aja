@@ -498,3 +498,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{
 .story-engine-footer{flex-wrap:wrap}
 .story-approval-actions{align-items:center}
 @media(max-width:720px){.story-duration-control,.story-preview-notice{align-items:stretch;flex-direction:column}.story-duration-options{align-items:stretch;flex-direction:column}.story-duration-options select,.story-duration-options input,.story-duration-options button{width:100%}.story-phase-actions{align-items:flex-start;flex-direction:column}}
+
+.story-subbeat-list{display:grid;gap:5px;margin-top:12px;padding-top:10px;border-top:1px solid #dce7ed}
+.story-subbeat-list strong{color:#315e7a;font-size:9px}
+.story-subbeat-list span{color:#668397;font-size:9px;line-height:1.5}
