@@ -517,3 +517,17 @@ button:focus-visible,a:focus-visible,input:focus-visible{
 .story-revision-editor{gap:10px}
 .story-revision-editor label:not(:first-child){margin-top:8px}
 @media(max-width:720px){.story-draft-heading h2{font-size:18px}}
+
+
+/* Story Engine — one-column manuscript presentation */
+.story-manuscript-panel,.story-revision-panel{margin-top:15px;padding:22px;border:1px solid rgba(255,255,255,.96);border-radius:16px;background:linear-gradient(145deg,#fff,#e1e3e6);box-shadow:0 12px 30px rgba(37,84,111,.07)}
+.story-manuscript-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-bottom:14px;border-bottom:1px solid #d5dce1}
+.story-manuscript-heading h2,.story-revision-panel h2{margin:6px 0;color:#173f5b;font:850 19px Manrope}
+.story-manuscript-heading p,.story-revision-panel p{margin:0;color:#668397;font-size:10px;line-height:1.7}
+.story-manuscript-text{max-width:850px;margin:0 auto;padding:22px 4px 8px;color:#263e4d;font-size:14px;line-height:2}
+.story-manuscript-text p{margin:0 0 16px}
+.story-revision-panel{display:grid;grid-template-columns:1fr;gap:12px}
+.story-revision-panel textarea{width:100%;padding:12px;border:1px solid #cbdde7;border-radius:9px;background:#fff;color:#214b67;font:500 12px/1.7 "DM Sans";resize:vertical}
+.story-revision-panel textarea:focus{outline:2px solid rgba(54,139,184,.25);border-color:#75afd0}
+.story-revision-panel>.button-primary{justify-self:start}
+@media(max-width:720px){.story-manuscript-panel,.story-revision-panel{padding:15px}.story-manuscript-heading{align-items:flex-start;flex-direction:column}.story-manuscript-text{padding:16px 1px 4px;font-size:13px;line-height:1.9}}
