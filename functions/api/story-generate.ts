@@ -119,7 +119,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       "\n\nPertahankan fase tetap sesuai fungsi dan pasangan tekniknya. Jangan menambah VO produksi, visual direction, storyboard, sound, subtitle, editing atau rendering. Keluarkan JSON valid saja berbentuk {\"section\":{\"script\":\"...\",\"narrative\":\"...\",\"transition\":\"...\",\"subBeats\":[{\"label\":\"...\"}]}}.";
   }
   try {
-    const maxTokens = mode === "generate" ? Math.min(MAX_OUTPUT_TOKENS, Math.max(1400, Math.ceil(totalSeconds * 3.1))) : mode === "revise-script" ? 2600 : 1400;
+    const maxTokens = mode === "generate" ? Math.min(MAX_OUTPUT_TOKENS, Math.max(2200, Math.ceil(totalSeconds * 4.5))) : mode === "revise-script" ? 2600 : 1400;
     let result = await env.AI.run(MODEL, {
       messages: [
         { role: "system", content: "Anda adalah penulis naskah profesional. Hasil harus jelas, konkret, natural, mudah dipahami penonton Indonesia, dan terasa sebagai satu cerita utuh. Patuhi kontrak naratif internal tanpa menyebut metode atau label fase dalam teks naskah. Hindari kalimat abstrak, pengulangan, jargon, dan pesan moral generik. Jangan membuat fakta." },
