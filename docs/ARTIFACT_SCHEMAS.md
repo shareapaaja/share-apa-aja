@@ -56,30 +56,37 @@ Rules:
 
 ## 3. Story content
 
+The 60-second Story Engine uses five fixed framework phases. Phase boundaries are contractual; script wording may be revised, but the phase timing must total 60 seconds unless the user explicitly selects another duration profile.
+
 ```json
 {
   "premise": "string",
   "audience_promise": "string",
-  "hooks": [
-    {"id": "hook_01", "text": "string", "rationale": "string"}
-  ],
+  "initial_value": "negative | neutral | positive",
+  "object_of_desire": "string",
   "beats": [
-    {"id": "beat_01", "label": "hook", "purpose": "string", "start_seconds": 0, "end_seconds": 4}
+    {"id": "beat_01", "phase": "hook_inciting_incident", "label": "The Hook & Inciting Incident", "start_seconds": 0, "end_seconds": 5, "snyder_beat": "Opening Image", "mckee_beat": "Inciting Incident", "purpose": "string", "initial_value": "string"}
   ],
+  "progressive_complications": ["string"],
+  "expectation_reality_gap": {"expectation": "string", "reality": "string", "all_is_lost_moment": "string"},
+  "final_image": "string",
+  "value_shift": {"from": "string", "to": "string", "meaning": "string"},
   "script_segments": [
-    {
-      "id": "segment_01",
-      "beat_id": "beat_01",
-      "spoken_text": "string",
-      "on_screen_text": "string",
-      "delivery_note": "string",
-      "estimated_seconds": 4
-    }
+    {"id": "segment_01", "beat_id": "beat_01", "spoken_text": "string", "on_screen_text": "string", "delivery_note": "string", "estimated_seconds": 5}
   ],
   "payoff": "string",
   "estimated_total_seconds": 60
 }
 ```
+
+Required phase windows:
+- `hook_inciting_incident`: 0–5 seconds.
+- `relatable_setup_desire`: 5–15 seconds.
+- `fun_games_complications`: 15–35 seconds.
+- `all_is_lost_gap`: 35–50 seconds.
+- `final_image_value_shift`: 50–60 seconds.
+
+The Story Engine must not force a plot twist when the selected idea does not support one. The gap may be a factual revelation, failed expectation, consequence, or meaningful contrast, provided it is grounded in the selected idea and its sources.
 
 ## 4. Direction content
 
