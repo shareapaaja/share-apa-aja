@@ -93,6 +93,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       "\n- Pembagian durasi adaptif sesuai kompleksitas; boleh membuat 1-6 subfase di dalam setiap fase. Jumlah subfase dan durasi internal fleksibel, tetapi total durasi harus " + totalSeconds + " detik." +
       "\n- Setiap fase wajib berisi naskah yang benar-benar ditulis, bukan outline kosong. Buat cerita utuh, saling sebab-akibat, enak didengar saat dibacakan, dengan dialog/narasi yang alami bila relevan." +
       "\n- Fase 1 membuka dengan gambaran/kalimat yang kuat dan pemicu masalah. Fase 2 membangun simpati dan tujuan. Fase 3 memberi perkembangan dan komplikasi yang meningkat. Fase 4 menghadirkan titik terendah serta gap ekspektasi-realitas. Fase 5 mengontraskan pembukaan dan memberi value shift/payoff yang memuaskan." +
+      "\n- Tulis sebagai satu naskah utuh yang mengalir, bukan lima esai terpisah. Antarbagian harus tersambung secara sebab-akibat; jangan tampilkan judul fase, label teknik, atau uraian metode di teks naskah." +
+      "\n- Bangun Open Loop secara alami: tanam pertanyaan kuat sejak pembukaan, pertahankan rasa penasaran dengan petunjuk atau pertanyaan lanjutan, dan bayar pertanyaan utama pada penutup. Jangan membuat misteri palsu." +
+      "\n- Tokoh, tujuan, taruhan, tindakan, dan konsekuensi harus konkret. Setiap komplikasi berkembang dari pilihan atau kejadian sebelumnya; titik terendah harus terasa earned; payoff harus menjawab konflik utama." +
       "\n- Akhir setiap fase harus mengalir ke fase berikutnya; akhir cerita harus menjawab atau membayar janji pembukaan." +
       "\n- Jangan mengarang fakta, angka, kutipan, sumber, atau peristiwa. Jika ide membutuhkan fakta yang belum disediakan, gunakan bahasa hati-hati dan cantumkan peringatan pada warnings." +
       "\n- Ruang lingkup hanya penulisan naskah. Jangan menulis arahan VO produksi, pilihan suara, storyboard, shot list, visual production direction, musik, sound effect, subtitle, editing, atau rendering." +
@@ -118,7 +121,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const maxTokens = mode === "generate" ? Math.min(MAX_OUTPUT_TOKENS, Math.max(1400, Math.ceil(totalSeconds * 3.1))) : mode === "revise-script" ? 2600 : 1400;
     const result = await env.AI.run(MODEL, {
       messages: [
-        { role: "system", content: "Anda adalah penulis naskah profesional dan editor cerita. Patuhi kontrak struktur dengan ketat. Tulis dalam bahasa Indonesia yang hidup, jelas, natural, tidak bertele-tele, dan sesuai target durasi. Jangan membuat klaim faktual tanpa dasar." },
+        { role: "system", content: "Anda adalah penulis naskah profesional dan editor cerita. Patuhi kontrak naratif internal dengan ketat, tetapi jangan pernah menyebut nama metode, teknik, fase, atau struktur dalam naskah yang dibaca penonton. Hasil harus terasa sebagai satu cerita utuh yang mengalir, dengan tokoh, tujuan, konflik sebab-akibat, perubahan emosi, rasa penasaran yang terjaga, dan payoff yang memuaskan. Tulis dalam bahasa Indonesia yang hidup, jelas, natural, tidak bertele-tele, dan sesuai target durasi. Jangan membuat klaim faktual tanpa dasar." },
         { role: "user", content: userPrompt },
       ],
       response_format: { type: "json_object" },
