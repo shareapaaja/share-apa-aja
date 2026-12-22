@@ -48,9 +48,9 @@ Engines must return structured output with:
 - The five phases must appear in every script, in order, and total estimated timing must match the requested duration within a declared tolerance.
 - A shorter duration requires tighter writing, not deletion of a phase. A longer duration allows deeper development, not filler.
 
-**Output:** title, premise, audience promise, initial value/problem, object of desire, all five ordered phases with Snyder/McKee beat labels, adaptive time ranges, narrative development, complete spoken script text, transition to the next phase, final image, value shift, payoff, estimated total duration, source/evidence references where factual claims are used, and warnings for unsupported facts.
+**Output:** title, premise, audience promise, one complete flowing script column, estimated total duration, source/evidence references where factual claims are used, and warnings for unsupported facts. Internal phase records and narrative checks are never exposed as separate UI columns, headings, labels, or explanations to end users.
 
-**Must:** generate a complete coherent script automatically from the selected idea; preserve its evidence and scope; connect all five phases causally; make the ending answer the opening; support phase-level or whole-script revisions; preserve all untouched approved sections; require user approval before handoff.
+**Must:** generate a complete coherent script automatically from the selected idea; preserve its evidence and scope; connect all five phases causally; make the ending answer the opening; support whole-script revisions; require user approval before handoff. The UI presents only one continuous manuscript column. Internal frameworks, phase names, beat labels, prompts, and structural breakdowns remain confidential implementation details.
 
 **Must not:** ask the user to fill empty phase forms; invent research facts; force an artificial twist; reorder or remove a phase; create VO/visual/sound/editing deliverables; or claim AI generation when no model provider is connected. Preview-only sample content must be explicitly labeled as a local example, not live AI output.
 
@@ -114,7 +114,7 @@ A failed gate blocks final approval but should explain the issue and point to th
 - Provider: Cloudflare Workers AI, invoked only from the Pages Function `/api/story-generate`; browser code never receives provider credentials.
 - Preview model: `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, requested in JSON mode and validated server-side before returning the draft.
 - The server enforces the immutable five-phase Snyder + McKee sequence and normalizes the five phase durations to the requested total. The model may add internal sub-beats only within their parent phase.
-- Phase-level AI revision receives the current script context and returns only the target phase; the client replaces that phase while preserving all untouched phase records.
+- Whole-script AI revision receives the current complete manuscript and returns one revised continuous script. The user-facing UI never displays phase cards, framework names, beat labels, internal sub-beats, or technique explanations.
 - No application-level daily request counter or fixed request cap. The endpoint may be called repeatedly; actual availability and any provider-side usage limits are governed by the Cloudflare account and Workers AI service.
 - The Workers AI binding is configured under Wrangler `env.preview` only. No binding is added to `env.production`; production branch and deployment remain unchanged.
 - Cloudflare provider-side allocation, rate limits, and billing remain applicable. Removing the application request cap does not guarantee unlimited provider capacity or authorize a paid plan/upgrade. Check account usage and billing settings before any paid usage.
