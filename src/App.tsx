@@ -241,13 +241,17 @@ function buildPreviewDraft(idea: Idea, totalSeconds: number): StoryDraft {
       "Dari titik terendah, bangun pemahaman baru yang mengubah nilai cerita.",
       "Cerita selesai dengan payoff yang menjawab pertanyaan pembuka."
     ];
-    const subBeatCount = Math.max(1, Math.min(6, Math.ceil(duration / 20)));\n    const baseSubBeatDuration = Math.floor(duration / subBeatCount);\n    const subBeats = Array.from({ length: subBeatCount }, (_, subIndex) => ({ id: phase.id + "-sub-" + (subIndex + 1), label: subBeatCount === 1 ? "Alur utama" : ["Pengenalan", "Pengembangan", "Pendalaman", "Komplikasi", "Puncak", "Penghubung"][subIndex], duration: subIndex === subBeatCount - 1 ? duration - baseSubBeatDuration * (subBeatCount - 1) : baseSubBeatDuration }));\n    return { id: phase.id, title: phase.title, duration, script: scripts[index], narrative: narratives[index], transition: transitions[index], subBeats };
+    const subBeatCount = Math.max(1, Math.min(6, Math.ceil(duration / 20)));
+    const baseSubBeatDuration = Math.floor(duration / subBeatCount);
+    const subBeats = Array.from({ length: subBeatCount }, (_, subIndex) => ({ id: phase.id + "-sub-" + (subIndex + 1), label: subBeatCount === 1 ? "Alur utama" : ["Pengenalan", "Pengembangan", "Pendalaman", "Komplikasi", "Puncak", "Penghubung"][subIndex], duration: subIndex === subBeatCount - 1 ? duration - baseSubBeatDuration * (subBeatCount - 1) : baseSubBeatDuration }));
+    return { id: phase.id, title: phase.title, duration, script: scripts[index], narrative: narratives[index], transition: transitions[index], subBeats };
   });
   return { sections, totalSeconds: safeDuration };
 }
 
 function StoryEngine({ idea, onBack, onHome }: { idea: Idea; onBack: () => void; onHome: () => void }) {
-  const [duration, setDuration] = useState("120");\n  const [customSeconds, setCustomSeconds] = useState(120);
+  const [duration, setDuration] = useState("120");
+  const [customSeconds, setCustomSeconds] = useState(120);
   const [draft, setDraft] = useState<StoryDraft>(() => buildPreviewDraft(idea, 120));
   const [editingPhase, setEditingPhase] = useState<string | null>(null);
   const [revisionText, setRevisionText] = useState("");
