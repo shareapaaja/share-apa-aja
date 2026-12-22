@@ -130,7 +130,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       top_p: 0.9,
     });
     let parsed = extractModelJson(result);
-    if (mode === "generate" && getSections(parsed).filter(Boolean).length !== 5) {
+    if (mode === "generate" && (getSections(parsed).length !== 5 || getSections(parsed).some((section) => !section || clean(section.script, 12000).length < 35))) {
       const retryPrompt = userPrompt + "\n\nPERBAIKAN WAJIB: respons sebelumnya tidak menghasilkan lima objek fase. Tulis ulang dari awal dan keluarkan tepat lima objek dalam array sections. Gunakan id phase-1 sampai phase-5 sesuai urutan. Jangan menggabungkan atau menghilangkan fase. Isi script tiap fase dengan naskah konkret, bukan outline. Keluarkan JSON saja.";
       result = await env.AI.run(MODEL, {
         messages: [
