@@ -65,7 +65,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     if (raw.length > 30000) return json({ error: "Permintaan terlalu besar." }, 413);
     body = JSON.parse(raw);
   } catch { return json({ error: "Format permintaan tidak valid." }, 400); }
-  const mode = body?.mode === "revise-phase" ? "revise-phase" : "generate";
+  const mode = body?.mode === "revise-phase" ? "revise-phase" : body?.mode === "revise-script" ? "revise-script" : "generate";
   const idea = body?.idea || {};
   const ideaTitle = clean(idea.title, 300);
   if (!ideaTitle) return json({ error: "Ide cerita belum dipilih." }, 400);
@@ -79,9 +79,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   };
   const totalSeconds = Math.round(Number(body.durationSeconds) || 120);
   if (mode === "generate" && (totalSeconds < 15 || totalSeconds > 900)) return json({ error: "Durasi harus antara 15 dan 900 detik." }, 400);
-  if (mode === "revise-phase" && (!validCurrentDraft(body.currentDraft) || !PHASES.some((phase) => phase.id === body.targetPhaseId))) return json({ error: "Data revisi tidak lengkap atau urutan fase tidak valid." }, 400);
+  if (mode !== "generate" && !validCurrentDraft(body.currentDraft)) return json({ error: "Data naskah revisi tidak lengkap atau urutan fase tidak valid." }, 400);
+  if (mode === "revise-phase" && !PHASES.some((phase) => phase.id === body.targetPhaseId)) return json({ error: "Fase revisi tidak valid." }, 400);
+  if (mode === "revise-script" && clean(body.currentScript, 24000).length < 35) return json({ error: "Naskah lengkap belum tersedia." }, 400);
   const revisionInstruction = clean(body.revisionInstruction, 1200);
-  if (mode === "revise-phase" && revisionInstruction.length < 5) return json({ error: "Instruksi revisi terlalu singkat." }, 400);
+  if (mode !== "generate" && revisionInstruction.length < 5) return json({ error: "Instruksi revisi terlalu singkat." }, 400);
   const phaseContract = PHASES.map((phase, index) => (index + 1) + ". " + phase.title + "\n- Blake Snyder: " + phase.snyder + "\n- Robert McKee: " + phase.mckee + "\n- Fungsi wajib: " + phase.fn).join("\n");
   let userPrompt: string;
   if (mode === "generate") {
@@ -95,6 +97,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       "\n- Jangan mengarang fakta, angka, kutipan, sumber, atau peristiwa. Jika ide membutuhkan fakta yang belum disediakan, gunakan bahasa hati-hati dan cantumkan peringatan pada warnings." +
       "\n- Ruang lingkup hanya penulisan naskah. Jangan menulis arahan VO produksi, pilihan suara, storyboard, shot list, visual production direction, musik, sound effect, subtitle, editing, atau rendering." +
       "\n- Keluarkan JSON valid saja dengan bentuk: {\"title\":\"...\",\"premise\":\"...\",\"audiencePromise\":\"...\",\"totalSeconds\":" + totalSeconds + ",\"sections\":[{\"id\":\"phase-1\",\"duration\":12,\"script\":\"naskah lengkap fase ini\",\"narrative\":\"fungsi dan perkembangan cerita\",\"transition\":\"jembatan ke fase berikutnya\",\"subBeats\":[{\"label\":\"...\"}]}],\"warnings\":[\"...\"]}. Isi sections dengan tepat lima objek phase-1 sampai phase-5. Durasi kelima fase harus berjumlah " + totalSeconds + ".";
+  } else if (mode === "revise-script") {
+    userPrompt = "Revisi naskah cerita LENGKAP berikut berdasarkan instruksi pengguna. Kembalikan satu cerita utuh yang mengalir dari awal sampai akhir, bukan lima bagian berjudul, bukan outline, dan jangan menampilkan nama metode atau teknik penulisan. Pertahankan kesinambungan sebab-akibat, tokoh, tujuan, konflik, perkembangan emosi, rasa penasaran, serta payoff.\n\nIDE: " + JSON.stringify(ideaContext) +
+      "\nDURASI TARGET: " + totalSeconds + " detik.\nNASKAH SAAT INI:\n" + clean(body.currentScript, 24000) +
+      "\nINSTRUKSI PENGGUNA: " + revisionInstruction +
+      "\n\nRuang lingkup hanya penulisan naskah. Jangan menulis arahan produksi VO, storyboard, shot list, visual, musik, sound effect, subtitle, editing, atau rendering. Keluarkan JSON valid saja berbentuk {\\"script\\":\\"naskah lengkap hasil revisi\\"}.";
   } else {
     const index = PHASES.findIndex((phase) => phase.id === body.targetPhaseId);
     const currentSection = body.currentDraft.sections[index];
@@ -108,7 +115,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       "\n\nPertahankan fase tetap sesuai fungsi dan pasangan tekniknya. Jangan menambah VO produksi, visual direction, storyboard, sound, subtitle, editing atau rendering. Keluarkan JSON valid saja berbentuk {\"section\":{\"script\":\"...\",\"narrative\":\"...\",\"transition\":\"...\",\"subBeats\":[{\"label\":\"...\"}]}}.";
   }
   try {
-    const maxTokens = mode === "generate" ? Math.min(MAX_OUTPUT_TOKENS, Math.max(1400, Math.ceil(totalSeconds * 3.1))) : 1400;
+    const maxTokens = mode === "generate" ? Math.min(MAX_OUTPUT_TOKENS, Math.max(1400, Math.ceil(totalSeconds * 3.1))) : mode === "revise-script" ? 2600 : 1400;
     const result = await env.AI.run(MODEL, {
       messages: [
         { role: "system", content: "Anda adalah penulis naskah profesional dan editor cerita. Patuhi kontrak struktur dengan ketat. Tulis dalam bahasa Indonesia yang hidup, jelas, natural, tidak bertele-tele, dan sesuai target durasi. Jangan membuat klaim faktual tanpa dasar." },
@@ -134,6 +141,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         },
         model: MODEL,
       });
+    }
+    if (mode === "revise-script") {
+      const script = clean(parsed.script, 24000);
+      if (script.length < 35) throw new Error("Hasil revisi naskah AI belum lengkap.");
+      return json({ script, model: MODEL });
     }
     const index = PHASES.findIndex((phase) => phase.id === body.targetPhaseId);
     const revised = parsed.section || parsed;
