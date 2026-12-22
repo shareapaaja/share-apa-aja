@@ -30,10 +30,16 @@ Engines must return structured output with:
 ## Engine contracts
 
 ### 1. Story Engine
-**Input:** brief, audience, platform, duration, constraints.  
-**Output:** premise, audience promise, hook options, beat outline, script, spoken words, on-screen text, estimated timing, payoff.  
-**Must:** establish a meaningful hook and deliver on it; maintain causal logic; avoid unsupported factual claims.  
-**Must not:** invent research facts or silently change the brief.
+**Input:** selected Idea Discovery artifact, brief, audience, platform, duration, constraints.  
+**Primary framework:** five-phase 60-second structure combining Blake Snyder and Robert McKee:
+1. `00:00–00:05` — The Hook & Inciting Incident: Snyder Opening Image; McKee Inciting Incident establishes the initial value/problem.
+2. `00:05–00:15` — Relatable Setup & Desire: Snyder Save the Cat; McKee Object of Desire defines a clear goal.
+3. `00:15–00:35` — Fun & Games + Complications: Snyder Fun & Games; McKee Progressive Complications escalate attempts and obstacles.
+4. `00:35–00:50` — All Is Lost + The Gap: Snyder All Is Lost; McKee The Gap exposes expectation versus reality.
+5. `00:50–00:60` — Final Image & Value Shift: Snyder Final Image contrasts with the opening; McKee Value Shift changes the story value toward a solution or deliberately chosen ending.
+**Output:** premise, audience promise, hook, initial/final value, five timed beats, desire/objective, progressive complications, expectation-reality gap, final image, value shift, script segments, spoken words, on-screen text, estimated timing and payoff.  
+**Must:** preserve the selected idea evidence and scope; connect all five phases causally; make the ending answer the opening; keep the value shift explicit; avoid unsupported factual claims. A twist is not mandatory if the source idea does not support one.  
+**Must not:** invent research facts, force an artificial twist, or silently change the brief.
 
 ### 2. Direction Engine
 **Input:** approved story/script and visual constraints.  
