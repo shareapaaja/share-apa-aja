@@ -146,3 +146,25 @@ AI Story Engine drafts are persisted in browser IndexedDB under the Share Apa Aj
 - Persistence is local to the current browser profile and device; it is not cloud sync and does not require a server database or authentication.
 - Clearing site data/browser storage or using a different browser/device can remove or hide the local records. The UI must communicate this limitation.
 - A visible save state reports saving, saved, or failed persistence. Do not claim a script is saved if IndexedDB write fails.
+
+
+## 3. AI Director Engine — Scene Breakdown Contract
+
+**Input:** approved Narration Engine script (120-second VO), idea/source context, and five-phase story structure.
+
+**Purpose:** translate the approved narration into a psychologically intentional scene breakdown for the Storyboard Engine. The Director decides what the audience should feel, understand, anticipate, and notice; it does not design the final image or camera execution.
+
+**Mandatory framework:** combine Alfred Hitchcock's information control, suspense, juxtaposition, and evidence-led visual storytelling with Steven Spielberg's eye-trace, human scale, emotional attention, and pacing control.
+
+**Three non-negotiable adjustments:**
+1. **Zero-Edit Rule:** every scene's VO excerpt must be a contiguous, verbatim substring of the Phase 2 narration. Preserve spelling, punctuation, capitalization, whitespace, and order. Concatenating all excerpts with no inserted separator must reproduce the original script byte-for-byte. Server-side validation blocks output when this invariant fails.
+2. **Engine boundary:** Director may define psychological intent, suspense/information strategy, contrast, audience focus, eye-trace, human scale, and pacing. It must not specify camera/lens/framing/movement techniques or detailed image composition. Those belong to the Cinematographer and Storyboard Artist contracts respectively.
+3. **Mid-video retention:** a 120-second script is divided into 18–24 scenes. Phase 3 (Fun & Games + Complications) must be broken into dynamic visual beats rather than one long block. Data/complication beats may move quickly; emotional turns and reveals may be held when justified.
+
+**Per-scene output:** sequential scene number; source phase (1–5); estimated duration; exact VO excerpt; Director's Intent; Hitchcock/Spielberg visual strategy; one primary attention focus for vertical 9:16 eye-trace; and pacing (`Cepat`, `Sedang`, `Melambat`, `Jeda Tahan`).
+
+**Timing and validation:** scene durations must total exactly 120 seconds; all five phases must be represented in non-decreasing order; scene count must be 18–24. The Director must not invent evidence, people, events, props, or visual facts not supported by the narration/source. Suspense may delay a visual reveal but must not mislead or hide material evidence manipulatively.
+
+**Output boundary:** the Director output is a structured handoff to Phase 4. It does not generate storyboard frames, shot composition, camera/lens directions, VO performance/recording, music, SFX, editing, or rendered media.
+
+**Preview implementation:** `/api/director-generate` uses the preview Workers AI binding. The endpoint rejects non-120-second input and validates scene count, phase order, timing total, required fields, pacing enum, and exact VO reconstruction. A failed Zero-Edit validation is returned as an error; no altered narration is accepted as valid.
