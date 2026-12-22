@@ -260,7 +260,6 @@ function StoryEngine({ idea, onBack, onHome }: { idea: Idea; onBack: () => void;
   const [isGenerating, setIsGenerating] = useState(false);
   const [aiGenerated, setAiGenerated] = useState(false);
   const [aiError, setAiError] = useState("");
-  const [aiRemainingCalls, setAiRemainingCalls] = useState<number | null>(null);
 
   async function generateStory() {
     const seconds = duration === "custom" ? customSeconds : Number(duration);
@@ -274,11 +273,10 @@ function StoryEngine({ idea, onBack, onHome }: { idea: Idea; onBack: () => void;
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ mode: "generate", idea, durationSeconds: seconds }),
       });
-      const payload = await response.json() as { draft?: StoryDraft; error?: string; remainingPreviewRequests?: number };
+      const payload = await response.json() as { draft?: StoryDraft; error?: string };
       if (!response.ok || !payload.draft) throw new Error(payload.error || "AI belum berhasil membuat naskah. Coba lagi.");
       setDraft(payload.draft);
       setAiGenerated(true);
-      setAiRemainingCalls(typeof payload.remainingPreviewRequests === "number" ? payload.remainingPreviewRequests : null);
       setEditingPhase(null);
     } catch (error) {
       setAiError(error instanceof Error ? error.message : "Tidak dapat menghubungi AI Story Engine.");
@@ -304,7 +302,7 @@ function StoryEngine({ idea, onBack, onHome }: { idea: Idea; onBack: () => void;
           revisionInstruction: aiRevisionInstruction,
         }),
       });
-      const payload = await response.json() as { section?: StorySection; error?: string; remainingPreviewRequests?: number };
+      const payload = await response.json() as { section?: StorySection; error?: string };
       if (!response.ok || !payload.section) throw new Error(payload.error || "AI belum berhasil merevisi fase ini.");
       setDraft((current) => ({
         ...current,
@@ -349,7 +347,7 @@ function StoryEngine({ idea, onBack, onHome }: { idea: Idea; onBack: () => void;
       <section className="story-framework-note"><div><span className="eyebrow">KERANGKA NARATIF WAJIB</span><h2>Lima fase. Urutan tidak boleh berubah.</h2><p>Setiap fase menjalankan pasangan teknik Blake Snyder dan Robert McKee. AI boleh menambah subfase dan mengatur durasi secara adaptif, tetapi tidak boleh menghapus, menukar, atau mengganti fungsi fase.</p></div><div className="framework-legend"><span><i className="legend-snyder" /> Blake Snyder</span><span><i className="legend-mckee" /> Robert McKee</span></div></section>
       <section className="story-duration-control"><div><label htmlFor="story-duration-input">Target durasi video</label><p>Default 120 detik. AI akan membagi durasi sesuai kebutuhan cerita, maksimal 15 menit pada Preview.</p></div><div className="story-duration-options"><select id="story-duration-input" value={duration} onChange={(event) => setDuration(event.target.value)}><option value="30">30 detik</option><option value="60">60 detik</option><option value="90">90 detik</option><option value="120">120 detik (default)</option><option value="180">3 menit</option><option value="300">5 menit</option><option value="custom">Durasi khusus</option></select>{duration === "custom" && <input aria-label="Durasi khusus dalam detik" type="number" min="15" max="900" value={customSeconds} onChange={(event) => setCustomSeconds(Math.max(15, Math.min(900, Number(event.target.value) || 15)))} />}<button className="button-primary" onClick={generateStory} disabled={isGenerating}>{isGenerating ? "AI sedang menulis..." : aiGenerated ? "Generate ulang dengan AI ↻" : "Generate naskah dengan AI ✦"}</button></div></section>
       {!aiGenerated && <section className="story-preview-notice"><div><strong>Contoh lokal — belum menjadi naskah AI</strong><p>Tekan tombol Generate naskah dengan AI untuk membuat naskah sungguhan. Contoh awal ini hanya membantu memeriksa tampilan lima fase.</p></div></section>}
-      {aiGenerated && <section className="story-preview-notice story-ai-success"><div><strong>Naskah berhasil dibuat oleh AI</strong><p>Model: Cloudflare Workers AI · {aiRemainingCalls === null ? "Kuota Preview aktif" : "Sisa permintaan Preview hari ini: " + aiRemainingCalls + " dari 8"}. Hasil tetap berupa draft sampai kamu menyetujuinya.</p></div></section>}
+      {aiGenerated && <section className="story-preview-notice story-ai-success"><div><strong>Naskah berhasil dibuat oleh AI</strong><p>Model: Cloudflare Workers AI. Kamu dapat generate ulang atau merevisi fase selama layanan AI tersedia. Hasil tetap berupa draft sampai kamu menyetujuinya.</p></div></section>}
       {aiError && <section className="story-ai-error" role="alert"><strong>AI Story Engine:</strong> {aiError}</section>}
       {draft.title && <section className="story-draft-heading"><span className="eyebrow">JUDUL NASKAH</span><h2>{draft.title}</h2>{draft.premise && <p>{draft.premise}</p>}{draft.audiencePromise && <small>Janji untuk penonton: {draft.audiencePromise}</small>}</section>}
       {draft.warnings && draft.warnings.length > 0 && <section className="story-ai-warning"><strong>Catatan verifikasi fakta</strong>{draft.warnings.map((warning, index) => <p key={index}>{warning}</p>)}</section>}
