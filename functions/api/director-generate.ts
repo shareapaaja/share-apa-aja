@@ -3,6 +3,11 @@ interface Env {
 }
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const PACING = new Set(["Cepat", "Sedang", "Melambat", "Jeda Tahan"]);
+function getWordRange(seconds: number): { min: number; max: number } {
+  const presets: Record<number, [number, number]> = { 30:[65,80],45:[95,115],60:[125,155],90:[190,230],120:[260,310],150:[325,385],180:[390,465],240:[520,620],300:[650,775] };
+  const range = presets[seconds] || [Math.floor(seconds * 130 / 60), Math.ceil(seconds * 155 / 60)];
+  return { min: range[0], max: range[1] };
+}
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
 }
@@ -14,7 +19,7 @@ function parseJson(result: any): any {
   try { return JSON.parse(text); }
   catch { const first = text.indexOf("{"), last = text.lastIndexOf("}"); if (first >= 0 && last > first) return JSON.parse(text.slice(first, last + 1)); throw new Error("Format hasil AI tidak valid."); }
 }
-function validateScenes(value: any, source: string): { scenes: any[]; error?: string } {
+function validateScenes(value: any, source: string, totalSeconds: number): { scenes: any[]; error?: string } {
   if (!Array.isArray(value) || value.length < 18 || value.length > 24) return { scenes: [], error: "Director harus menghasilkan 18–24 scene." };
   const scenes = value.map((scene: any, index: number) => ({
     sceneNumber: Number(scene?.sceneNumber), phase: Number(scene?.phase), durationSeconds: Number(scene?.durationSeconds),
@@ -24,7 +29,7 @@ function validateScenes(value: any, source: string): { scenes: any[]; error?: st
   if (scenes.some((scene: any, index: number) => scene.sceneNumber !== index + 1 || !Number.isInteger(scene.phase) || scene.phase < 1 || scene.phase > 5 || !Number.isInteger(scene.durationSeconds) || scene.durationSeconds < 1 || !scene.voText || !scene.intent || !scene.visualStrategy || !scene.focus || !PACING.has(scene.pacing))) return { scenes: [], error: "Struktur scene belum lengkap atau urutannya tidak valid." };
   if (scenes.some((scene: any, index: number) => index > 0 && scene.phase < scenes[index - 1].phase)) return { scenes: [], error: "Urutan babak pada scene tidak konsisten." };
   if (new Set(scenes.map((scene: any) => scene.phase)).size !== 5) return { scenes: [], error: "Seluruh lima babak naskah harus terwakili." };
-  if (scenes.reduce((sum: number, scene: any) => sum + scene.durationSeconds, 0) !== 120) return { scenes: [], error: "Total durasi scene harus tepat 120 detik." };
+  if (scenes.reduce((sum: number, scene: any) => sum + scene.durationSeconds, 0) !== totalSeconds) return { scenes: [], error: `Total durasi scene harus tepat ${totalSeconds} detik.` };
   if (scenes.map((scene: any) => scene.voText).join("") !== source) return { scenes: [], error: "Zero-Edit Rule gagal: potongan VO tidak identik dengan naskah sumber. Silakan generate ulang." };
   return { scenes };
 }
@@ -39,10 +44,11 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const durationSeconds = Number(body?.durationSeconds);
   const ideaTitle = clean(body?.ideaTitle, 300);
   if (!script.trim() || script.length > 22000) return json({ error: "Naskah VO wajib tersedia dan maksimal 22.000 karakter." }, 400);
-  if (durationSeconds !== 120) return json({ error: "AI Director Engine versi awal menerima naskah berdurasi 120 detik." }, 400);
+  if (!Number.isInteger(durationSeconds) || durationSeconds < 15 || durationSeconds > 900) return json({ error: "Durasi harus berupa bilangan bulat antara 15 dan 900 detik." }, 400);
   const words = script.trim().split(/\s+/).filter(Boolean).length;
-  if (words < 180 || words > 420) return json({ error: "Panjang naskah tidak sesuai untuk breakdown 120 detik. Periksa kembali naskah Fase 2." }, 400);
-  const prompt = `BERTINDAK SEBAGAI SUTRADARA VIDEO PENDEK PROFESIONAL. Gabungkan pendekatan Alfred Hitchcock (pengaturan informasi, suspense, juxtaposition, show-don't-tell) dan Steven Spielberg (eye-trace, human scale, pengarahan emosi, pacing). Buat Scene Breakdown untuk panduan Storyboard Artist Fase 4 dari naskah VO 120 detik berikut.
+  const wordRange = getWordRange(durationSeconds);
+  if (words < wordRange.min * 0.8 || words > wordRange.max * 1.25) return json({ error: `Panjang naskah (${words} kata) tidak sesuai dengan target ${durationSeconds} detik. Kisaran acuan ${wordRange.min}–${wordRange.max} kata.` }, 400);
+  const prompt = `BERTINDAK SEBAGAI SUTRADARA VIDEO PENDEK PROFESIONAL. Gabungkan pendekatan Alfred Hitchcock (pengaturan informasi, suspense, juxtaposition, show-don't-tell) dan Steven Spielberg (eye-trace, human scale, pengarahan emosi, pacing). Buat Scene Breakdown untuk panduan Storyboard Artist Fase 4 dari naskah VO berdurasi ${durationSeconds} detik. Target panjang narasi acuan ${wordRange.min}–${wordRange.max} kata.
 IDE/JUDUL: ${ideaTitle || "Tidak diberikan"}
 
 TIGA PENYESUAIAN SPESIFIK WAJIB:
@@ -66,11 +72,11 @@ PRINSIP HITCHCOCK:
 PRINSIP SPIELBERG:
 - Tentukan satu titik fokus perhatian utama untuk setiap scene agar eye-trace mengalir pada layar vertikal 9:16.
 - Dekatkan isu besar ke pengalaman/simbol manusia yang akrab, tanpa menciptakan tokoh atau kejadian palsu.
-- Gunakan pacing Cepat, Sedang, Melambat, atau Jeda Tahan. Data/komplikasi bisa 2–3 detik; momen emosional/kejutan boleh lebih lama. Total durasi tetap 120 detik.
+- Gunakan pacing Cepat, Sedang, Melambat, atau Jeda Tahan. Data/komplikasi bisa 2–3 detik; momen emosional/kejutan boleh lebih lama. Total durasi harus tepat ${durationSeconds} detik.
 
 OUTPUT WAJIB JSON VALID SAJA dengan bentuk:
 {"scenes":[{"sceneNumber":1,"phase":1,"durationSeconds":4,"voText":"potongan naskah PERSIS","intent":"tujuan psikologis penonton","visualStrategy":"strategi Hitchcock/Spielberg yang relevan","focus":"satu fokus perhatian/eye-trace utama pada layar 9:16","pacing":"Cepat"}]}
-Buat 18–24 objek scene. sceneNumber harus berurutan 1..N. phase harus 1..5 dan tidak boleh mundur. Semua lima babak wajib terwakili. Jumlah durationSeconds harus tepat 120. Jangan sertakan markdown, komentar, pengantar, atau properti lain.
+Buat 18–24 objek scene. sceneNumber harus berurutan 1..N. phase harus 1..5 dan tidak boleh mundur. Semua lima babak wajib terwakili. Jumlah durationSeconds harus tepat ${durationSeconds}. Jangan sertakan markdown, komentar, pengantar, atau properti lain.
 NASKAH VO SUMBER (JANGAN DIUBAH):
 <VO_SCRIPT>
 ${script}
@@ -78,8 +84,8 @@ ${script}
   try {
     const result = await env.AI.run(MODEL, { messages: [{ role: "system", content: "Kamu adalah AI Director Engine yang patuh pada kontrak output. Integritas teks sumber lebih penting daripada kreativitas. Jangan pernah menulis ulang VO." }, { role: "user", content: prompt }], max_tokens: 7000, temperature: 0.25, response_format: { type: "json_object" } });
     const parsed = parseJson(result);
-    const checked = validateScenes(parsed?.scenes, script);
+    const checked = validateScenes(parsed?.scenes, script, durationSeconds);
     if (checked.error) return json({ error: checked.error, retryable: true }, 422);
-    return json({ scenes: checked.scenes, integrityVerified: true, totalSeconds: 120, sceneCount: checked.scenes.length, sourceWordCount: words });
+    return json({ scenes: checked.scenes, integrityVerified: true, totalSeconds: durationSeconds, sceneCount: checked.scenes.length, sourceWordCount: words });
   } catch (error) { return json({ error: error instanceof Error ? error.message : "Director Engine gagal memproses naskah." }, 502); }
 };
