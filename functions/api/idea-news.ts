@@ -95,7 +95,10 @@ export async function onRequestGet({request}:{request:Request}):Promise<Response
  const failedSources=results.flatMap((result,index)=>result.status==="rejected"?[selectedFeeds[index].source]:[]);
  const candidates=good.flatMap(x=>x.value.items).map(item=>{
   const match=relevance(item,category);
-  const ageHours=Number.isFinite(Date.parse(item.publishedAt))?Math.max(0,(Date.now()-Date.parse(item.publishedAt))/3600000):Infinity;
+  const trust=publisherTrust(item.source);
+  const completeness=Math.min(3,Math.floor((item.summary||"").length/180));
+  const parsedDate=Date.parse(item.publishedAt);
+  const ageHours=Number.isFinite(parsedDate)?Math.max(0,(Date.now()-parsedDate)/3600000):Infinity;
   const freshness=Number.isFinite(ageHours)?Math.max(0,Math.round(12-Math.min(12,ageHours/24))):0;
   return {...item,relevanceScore:match.score,matchedTerms:match.matches,freshnessScore:freshness,publisherScore:trust,completenessScore:completeness,rankingScore:match.score*10+freshness+trust*2+completeness,relevant:match.relevant};
  }).filter(item=>item.relevant);
