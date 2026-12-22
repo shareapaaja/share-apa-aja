@@ -199,7 +199,7 @@ const storyPhases = [
 ];
 
 type StorySection = { id: string; title: string; duration: number; script: string; narrative: string; transition: string; subBeats: Array<{ id: string; label: string; duration: number }> };
-type StoryDraft = { sections: StorySection[]; totalSeconds: number };
+type StoryDraft = { sections: StorySection[]; totalSeconds: number; title?: string; premise?: string; audiencePromise?: string; warnings?: string[] };
 
 function formatTime(seconds: number) {
   const mm = Math.floor(seconds / 60).toString().padStart(2, "0");
@@ -255,23 +255,84 @@ function StoryEngine({ idea, onBack, onHome }: { idea: Idea; onBack: () => void;
   const [draft, setDraft] = useState<StoryDraft>(() => buildPreviewDraft(idea, 120));
   const [editingPhase, setEditingPhase] = useState<string | null>(null);
   const [revisionText, setRevisionText] = useState("");
+  const [aiRevisionInstruction, setAiRevisionInstruction] = useState("");
   const [approved, setApproved] = useState(false);
-  const [showPreviewNotice, setShowPreviewNotice] = useState(true);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [aiGenerated, setAiGenerated] = useState(false);
+  const [aiError, setAiError] = useState("");
+  const [aiRemainingCalls, setAiRemainingCalls] = useState<number | null>(null);
 
-  function regeneratePreview() {
+  async function generateStory() {
     const seconds = duration === "custom" ? customSeconds : Number(duration);
-    if (!Number.isFinite(seconds) || seconds < 15 || seconds > 900) return;
-    setDraft(buildPreviewDraft(idea, seconds));
+    if (!Number.isFinite(seconds) || seconds < 15 || seconds > 900 || isGenerating) return;
+    setIsGenerating(true);
+    setAiError("");
     setApproved(false);
-    setEditingPhase(null);
+    try {
+      const response = await fetch("/api/story-generate", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ mode: "generate", idea, durationSeconds: seconds }),
+      });
+      const payload = await response.json() as { draft?: StoryDraft; error?: string; remainingPreviewRequests?: number };
+      if (!response.ok || !payload.draft) throw new Error(payload.error || "AI belum berhasil membuat naskah. Coba lagi.");
+      setDraft(payload.draft);
+      setAiGenerated(true);
+      setAiRemainingCalls(typeof payload.remainingPreviewRequests === "number" ? payload.remainingPreviewRequests : null);
+      setEditingPhase(null);
+    } catch (error) {
+      setAiError(error instanceof Error ? error.message : "Tidak dapat menghubungi AI Story Engine.");
+    } finally {
+      setIsGenerating(false);
+    }
   }
+
+  async function requestAIRevision(phaseId: string) {
+    if (!aiRevisionInstruction.trim() || isGenerating) return;
+    setIsGenerating(true);
+    setAiError("");
+    try {
+      const response = await fetch("/api/story-generate", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          mode: "revise-phase",
+          idea,
+          durationSeconds: draft.totalSeconds,
+          currentDraft: draft,
+          targetPhaseId: phaseId,
+          revisionInstruction: aiRevisionInstruction,
+        }),
+      });
+      const payload = await response.json() as { section?: StorySection; error?: string; remainingPreviewRequests?: number };
+      if (!response.ok || !payload.section) throw new Error(payload.error || "AI belum berhasil merevisi fase ini.");
+      setDraft((current) => ({
+        ...current,
+        sections: current.sections.map((section) => section.id === phaseId ? payload.section as StorySection : section),
+      }));
+      setAiGenerated(true);
+      setAiRemainingCalls(typeof payload.remainingPreviewRequests === "number" ? payload.remainingPreviewRequests : null);
+      setAiRevisionInstruction("");
+      setEditingPhase(null);
+      setApproved(false);
+    } catch (error) {
+      setAiError(error instanceof Error ? error.message : "Tidak dapat menghubungi AI Story Engine.");
+    } finally {
+      setIsGenerating(false);
+    }
+  }
+
   function startRevision(section: StorySection) {
     setEditingPhase(section.id);
     setRevisionText(section.script);
+    setAiRevisionInstruction("");
   }
   function saveRevision() {
     if (!editingPhase || !revisionText.trim()) return;
-    setDraft((current) => ({ ...current, sections: current.sections.map((section) => section.id === editingPhase ? { ...section, script: revisionText.trim() } : section) }));
+    setDraft((current) => ({
+      ...current,
+      sections: current.sections.map((section) => section.id === editingPhase ? { ...section, script: revisionText.trim() } : section),
+    }));
     setApproved(false);
     setEditingPhase(null);
     setRevisionText("");
@@ -283,12 +344,16 @@ function StoryEngine({ idea, onBack, onHome }: { idea: Idea; onBack: () => void;
     <header className="workspace-topbar"><div className="wrap workspace-topbar-inner"><Brand onClick={onHome} /><div className="workspace-top-actions"><span className="preview-pill"><i /> PREVIEW MODE</span><button className="back-home" onClick={onBack}>← Kembali ke ide</button></div></div></header>
     <main className="wrap story-main">
       <div className="breadcrumb"><button onClick={onHome}>Beranda</button><span>/</span><button onClick={onBack}>01 · Idea Discovery</button><span>/</span><strong>02 · AI Story Engine</strong></div>
-      <section className="story-intro"><div><span className="eyebrow">PHASE 02 · AI STORY ENGINE</span><h1>Naskah cerita<br /><em>dibangun dari ide.</em></h1><p>Story Engine berfokus pada penulisan naskah. Lima fase Snyder + McKee selalu dipertahankan; pembagian waktu menyesuaikan target durasi.</p></div><div className="story-duration"><strong>{Math.floor(draft.totalSeconds / 60) > 0 ? Math.floor(draft.totalSeconds / 60) + "m" : draft.totalSeconds + "s"}</strong><span>TARGET</span><small>5 FASE WAJIB</small></div></section>
+      <section className="story-intro"><div><span className="eyebrow">PHASE 02 · AI STORY ENGINE</span><h1>Naskah cerita<br /><em>dibangun dari ide.</em></h1><p>AI menulis naskah lengkap dengan lima fase Snyder + McKee. Durasi dan subfase dibagi adaptif, tanpa mengubah urutan framework.</p></div><div className="story-duration"><strong>{Math.floor(draft.totalSeconds / 60) > 0 ? Math.floor(draft.totalSeconds / 60) + "m" : draft.totalSeconds + "s"}</strong><span>TARGET</span><small>5 FASE WAJIB</small></div></section>
       <section className="story-source-card"><div><span className="eyebrow">IDE TERPILIH DARI IDEA DISCOVERY</span><h2>{idea.title}</h2><p>{idea.summary}</p><div className="story-source-meta"><span>{idea.hashtag || idea.category}</span><span>Skor tren {idea.score}/100</span>{idea.trendPeriod && <span>Data {idea.trendPeriod}</span>}</div></div><div className="story-source-hook"><small>HOOK DARI IDE TERPILIH</small><strong>{idea.hook}</strong></div></section>
-      <section className="story-framework-note"><div><span className="eyebrow">KERANGKA NARATIF WAJIB</span><h2>Lima fase. Urutan tidak boleh berubah.</h2><p>Setiap fase wajib menjalankan pasangan teknik Blake Snyder dan Robert McKee. AI boleh membagi isi internal menjadi subbagian sesuai kompleksitas cerita, tetapi tidak boleh menghapus, menukar, atau mengganti fungsi fase.</p></div><div className="framework-legend"><span><i className="legend-snyder" /> Blake Snyder</span><span><i className="legend-mckee" /> Robert McKee</span></div></section>
-      <section className="story-duration-control"><div><label htmlFor="story-duration-input">Target durasi video</label><p>Default 120 detik. Pilih durasi lain; estimasi tiap fase dihitung ulang secara proporsional.</p></div><div className="story-duration-options"><select id="story-duration-input" value={duration} onChange={(event) => setDuration(event.target.value)}><option value="30">30 detik</option><option value="60">60 detik</option><option value="90">90 detik</option><option value="120">120 detik (default)</option><option value="180">3 menit</option><option value="300">5 menit</option><option value="custom">Durasi khusus</option></select>{duration === "custom" && <input aria-label="Durasi khusus dalam detik" type="number" min="15" max="900" value={customSeconds} onChange={(event) => setCustomSeconds(Math.max(15, Math.min(900, Number(event.target.value) || 15)))} /> }<button className="button-primary" onClick={regeneratePreview}>Terapkan durasi ↻</button></div></section>
-      {showPreviewNotice && <section className="story-preview-notice"><div><strong>Mode Preview — contoh naskah otomatis</strong><p>Generator AI belum tersambung ke model AI. Teks yang tampil adalah contoh lokal untuk memeriksa struktur, bukan hasil generasi AI atau naskah final.</p></div><button aria-label="Tutup pemberitahuan" onClick={() => setShowPreviewNotice(false)}>×</button></section>}
-      <div className="story-progress"><div><span className="eyebrow">DRAFT NASKAH</span><strong>{completedPhases}/5 fase memiliki naskah contoh</strong></div><div className="story-progress-track"><i style={{ width: (completedPhases * 20) + "%" }} /></div></div>
+      <section className="story-framework-note"><div><span className="eyebrow">KERANGKA NARATIF WAJIB</span><h2>Lima fase. Urutan tidak boleh berubah.</h2><p>Setiap fase menjalankan pasangan teknik Blake Snyder dan Robert McKee. AI boleh menambah subfase dan mengatur durasi secara adaptif, tetapi tidak boleh menghapus, menukar, atau mengganti fungsi fase.</p></div><div className="framework-legend"><span><i className="legend-snyder" /> Blake Snyder</span><span><i className="legend-mckee" /> Robert McKee</span></div></section>
+      <section className="story-duration-control"><div><label htmlFor="story-duration-input">Target durasi video</label><p>Default 120 detik. AI akan membagi durasi sesuai kebutuhan cerita, maksimal 15 menit pada Preview.</p></div><div className="story-duration-options"><select id="story-duration-input" value={duration} onChange={(event) => setDuration(event.target.value)}><option value="30">30 detik</option><option value="60">60 detik</option><option value="90">90 detik</option><option value="120">120 detik (default)</option><option value="180">3 menit</option><option value="300">5 menit</option><option value="custom">Durasi khusus</option></select>{duration === "custom" && <input aria-label="Durasi khusus dalam detik" type="number" min="15" max="900" value={customSeconds} onChange={(event) => setCustomSeconds(Math.max(15, Math.min(900, Number(event.target.value) || 15)))} />}<button className="button-primary" onClick={generateStory} disabled={isGenerating}>{isGenerating ? "AI sedang menulis..." : aiGenerated ? "Generate ulang dengan AI ↻" : "Generate naskah dengan AI ✦"}</button></div></section>
+      {!aiGenerated && <section className="story-preview-notice"><div><strong>Contoh lokal — belum menjadi naskah AI</strong><p>Tekan tombol Generate naskah dengan AI untuk membuat naskah sungguhan. Contoh awal ini hanya membantu memeriksa tampilan lima fase.</p></div></section>}
+      {aiGenerated && <section className="story-preview-notice story-ai-success"><div><strong>Naskah berhasil dibuat oleh AI</strong><p>Model: Cloudflare Workers AI · {aiRemainingCalls === null ? "Kuota Preview aktif" : "Sisa permintaan Preview hari ini: " + aiRemainingCalls + " dari 8"}. Hasil tetap berupa draft sampai kamu menyetujuinya.</p></div></section>}
+      {aiError && <section className="story-ai-error" role="alert"><strong>AI Story Engine:</strong> {aiError}</section>}
+      {draft.title && <section className="story-draft-heading"><span className="eyebrow">JUDUL NASKAH</span><h2>{draft.title}</h2>{draft.premise && <p>{draft.premise}</p>}{draft.audiencePromise && <small>Janji untuk penonton: {draft.audiencePromise}</small>}</section>}
+      {draft.warnings && draft.warnings.length > 0 && <section className="story-ai-warning"><strong>Catatan verifikasi fakta</strong>{draft.warnings.map((warning, index) => <p key={index}>{warning}</p>)}</section>}
+      <div className="story-progress"><div><span className="eyebrow">DRAFT NASKAH</span><strong>{completedPhases}/5 fase {aiGenerated ? "dihasilkan AI" : "memiliki contoh lokal"}</strong></div><div className="story-progress-track"><i style={{ width: (completedPhases * 20) + "%" }} /></div></div>
       <section className="story-phase-list">
         {draft.sections.map((section, index) => {
           const phase = storyPhases[index];
@@ -299,11 +364,11 @@ function StoryEngine({ idea, onBack, onHome }: { idea: Idea; onBack: () => void;
             <div className="story-method-grid"><div className="story-method snyder-method"><span>BLAKE SNYDER</span><strong>{phase.snyder}</strong><p>{phase.snyderRole}</p></div><div className="story-method mckee-method"><span>ROBERT McKEE</span><strong>{phase.mckee}</strong><p>{phase.mckeeRole}</p></div></div>
             <div className="story-generated-content"><div><span className="eyebrow">FUNGSI DALAM CERITA</span><p>{phase.purpose}</p><p>{section.narrative}</p><div className="story-subbeat-list"><strong>Pembagian internal adaptif</strong>{section.subBeats.map((subBeat, subIndex) => <span key={subBeat.id}>Subfase {subIndex + 1}: {subBeat.label} · {subBeat.duration} detik</span>)}</div></div><div className="story-script-block"><span className="eyebrow">NASKAH / NARASI</span><p>{section.script}</p></div><div className="story-transition"><strong>Transisi ke fase berikutnya</strong><p>{section.transition}</p></div></div>
             <div className="story-phase-actions"><span>Estimasi {section.duration} detik</span><button className="back-home" onClick={() => startRevision(section)}>Revisi fase ini ✎</button></div>
-            {editingPhase === section.id && <div className="story-revision-editor"><label htmlFor={"revision-" + section.id}>Revisi naskah fase {index + 1}</label><textarea id={"revision-" + section.id} rows={5} value={revisionText} onChange={(event) => setRevisionText(event.target.value)} /><div><button className="back-home" onClick={() => setEditingPhase(null)}>Batal</button><button className="button-primary" onClick={saveRevision}>Simpan revisi</button></div></div>}
+            {editingPhase === section.id && <div className="story-revision-editor"><label htmlFor={"revision-" + section.id}>Edit naskah fase {index + 1} secara manual</label><textarea id={"revision-" + section.id} rows={5} value={revisionText} onChange={(event) => setRevisionText(event.target.value)} /><div><button className="back-home" onClick={() => setEditingPhase(null)}>Batal</button><button className="button-primary" onClick={saveRevision}>Simpan edit manual</button></div><label htmlFor={"ai-revision-" + section.id}>Atau minta AI merevisi fase ini</label><textarea id={"ai-revision-" + section.id} rows={3} value={aiRevisionInstruction} onChange={(event) => setAiRevisionInstruction(event.target.value)} placeholder="Contoh: buat konflik lebih kuat, dialog lebih natural, dan akhir fase lebih menggantung." /><div><button className="button-primary" onClick={() => requestAIRevision(section.id)} disabled={isGenerating || aiRevisionInstruction.trim().length < 5}>{isGenerating ? "AI sedang merevisi..." : "Revisi dengan AI ✦"}</button></div></div>}
           </article>;
         })}
       </section>
-      <section className="story-engine-footer"><div><span className="eyebrow">REVIEW & APPROVAL</span><h2>{approved ? "Naskah disetujui pada sesi ini" : "Tinjau naskah sebelum lanjut"}</h2><p>Persetujuan ini hanya status lokal Preview dan belum mengirim naskah ke AI berikutnya. Semua revisi di sini hanya mengubah fase yang dipilih.</p></div><div className="story-approval-actions"><button className="back-home" onClick={() => setApproved(false)}>Tandai perlu revisi</button><button className="button-primary" onClick={() => setApproved(true)}>Setujui naskah ✓</button></div></section>
+      <section className="story-engine-footer"><div><span className="eyebrow">REVIEW & APPROVAL</span><h2>{approved ? "Naskah disetujui pada sesi ini" : "Tinjau naskah sebelum lanjut"}</h2><p>Persetujuan ini masih tersimpan di sesi Preview dan belum mengirim naskah ke AI berikutnya. Revisi satu fase tidak mengubah fase lain.</p></div><div className="story-approval-actions"><button className="back-home" onClick={() => setApproved(false)}>Tandai perlu revisi</button><button className="button-primary" onClick={() => setApproved(true)}>Setujui naskah ✓</button></div></section>
       <p className="story-scope-note">Ruang lingkup Story Engine: penulisan naskah saja. VO, visual produksi, storyboard, sound, editing, dan rendering ditangani tahap AI berikutnya.</p>
     </main>
   </div>;
