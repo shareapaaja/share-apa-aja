@@ -191,39 +191,116 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, savedIdea }: { onHome: 
 
 
 const storyPhases = [
-  { id: "phase-1", title: "The Hook & Inciting Incident", time: "00:00–00:05", start: 0, end: 5, snyder: "Opening Image", snyderRole: "Visual pembuka yang langsung menarik perhatian.", mckee: "Inciting Incident", mckeeRole: "Menetapkan nilai awal cerita, biasanya masalah atau kondisi negatif.", prompts: ["Visual atau kalimat pembuka", "Masalah yang mengganggu keseimbangan awal"] },
-  { id: "phase-2", title: "Relatable Setup & Desire", time: "00:05–00:15", start: 5, end: 15, snyder: "Save the Cat", snyderRole: "Membangun simpati dan hubungan dengan penonton.", mckee: "Object of Desire", mckeeRole: "Menetapkan tujuan jelas yang ingin dicapai tokoh atau subjek.", prompts: ["Hal yang membuat penonton merasa dekat", "Tujuan spesifik yang ingin dicapai"] },
-  { id: "phase-3", title: "Fun & Games + Complications", time: "00:15–00:35", start: 15, end: 35, snyder: "Fun & Games", snyderRole: "Menyajikan janji utama cerita dengan tempo visual yang hidup.", mckee: "Progressive Complications", mckeeRole: "Upaya awal terasa menjanjikan, lalu hambatan meningkat secara bertahap.", prompts: ["Upaya atau proses pertama", "Komplikasi yang membuat tujuan makin sulit"] },
-  { id: "phase-4", title: "All Is Lost + The Gap", time: "00:35–00:50", start: 35, end: 50, snyder: "All Is Lost", snyderRole: "Titik terendah, kegagalan, atau kejutan yang mengubah arah cerita.", mckee: "The Gap", mckeeRole: "Memperlihatkan jurang antara ekspektasi dan kenyataan.", prompts: ["Momen titik terendah atau kejutan", "Perbedaan tajam antara yang diharapkan dan kenyataan"] },
-  { id: "phase-5", title: "Final Image & Value Shift", time: "00:50–01:00", start: 50, end: 60, snyder: "Final Image", snyderRole: "Visual akhir yang sengaja dikontraskan dengan visual pembuka.", mckee: "Value Shift", mckeeRole: "Perubahan nilai cerita menuju kondisi baru yang lebih positif atau solusi.", prompts: ["Visual akhir yang kontras dengan pembuka", "Perubahan nilai atau solusi yang diperoleh"] },
+  { id: "phase-1", title: "The Hook & Inciting Incident", snyder: "Opening Image", snyderRole: "Visual atau gambaran pembuka yang menarik perhatian.", mckee: "Inciting Incident", mckeeRole: "Menetapkan nilai awal dan pemicu masalah cerita.", weight: 10, purpose: "Buka dengan daya tarik kuat dan gangguan yang memulai cerita." },
+  { id: "phase-2", title: "Relatable Setup & Desire", snyder: "Save the Cat", snyderRole: "Membangun simpati dan kedekatan penonton.", mckee: "Object of Desire", mckeeRole: "Menetapkan tujuan jelas yang ingin dicapai.", weight: 20, purpose: "Bangun konteks yang relatable dan jelaskan tujuan tokoh." },
+  { id: "phase-3", title: "Fun & Games + Complications", snyder: "Fun & Games", snyderRole: "Menghadirkan janji cerita dengan tempo dinamis.", mckee: "Progressive Complications", mckeeRole: "Mengembangkan upaya dan komplikasi secara bertahap.", weight: 40, purpose: "Tunjukkan upaya, perkembangan, dan hambatan yang meningkat." },
+  { id: "phase-4", title: "All Is Lost + The Gap", snyder: "All Is Lost", snyderRole: "Menghadirkan titik terendah atau kejutan yang bermakna.", mckee: "The Gap", mckeeRole: "Memperlihatkan celah antara ekspektasi dan kenyataan.", weight: 15, purpose: "Hadapkan harapan dengan kenyataan dan munculkan titik terendah." },
+  { id: "phase-5", title: "Final Image & Value Shift", snyder: "Final Image", snyderRole: "Menghadirkan kontras yang terasa dengan pembukaan.", mckee: "Value Shift", mckeeRole: "Menunjukkan perubahan nilai menuju solusi atau akhir yang dipilih.", weight: 15, purpose: "Tutup dengan perubahan nilai dan payoff yang menjawab pembukaan." },
 ];
-function StoryEngine({ idea, onBack, onHome }: { idea: Idea; onBack: () => void; onHome: () => void }) {
-  const [notes, setNotes] = useState<Record<string, string>>({
-    "phase-1-0": idea.hook, "phase-1-1": "", "phase-2-0": "", "phase-2-1": "",
-    "phase-3-0": "", "phase-3-1": "", "phase-4-0": "", "phase-4-1": "",
-    "phase-5-0": "", "phase-5-1": "",
+
+type StorySection = { id: string; title: string; duration: number; script: string; narrative: string; transition: string };
+type StoryDraft = { sections: StorySection[]; totalSeconds: number };
+
+function formatTime(seconds: number) {
+  const mm = Math.floor(seconds / 60).toString().padStart(2, "0");
+  const ss = Math.floor(seconds % 60).toString().padStart(2, "0");
+  return mm + ":" + ss;
+}
+
+function buildPreviewDraft(idea: Idea, totalSeconds: number): StoryDraft {
+  const safeDuration = Math.max(15, Math.min(900, Math.round(totalSeconds || 120)));
+  const weights = storyPhases.map((phase) => phase.weight);
+  const totalWeight = weights.reduce((sum, value) => sum + value, 0);
+  let elapsed = 0;
+  const sections = storyPhases.map((phase, index) => {
+    const duration = index === storyPhases.length - 1
+      ? safeDuration - elapsed
+      : Math.max(1, Math.round(safeDuration * phase.weight / totalWeight));
+    elapsed += duration;
+    const subject = idea.title;
+    const hook = idea.hook || subject;
+    const summary = idea.summary || subject;
+    const scripts = [
+      hook + " Tapi ada satu hal yang sering luput ketika kita membahas " + subject.toLocaleLowerCase("id-ID") + ".",
+      "Bayangkan kalau kamu berada di situasi ini. " + summary + " Wajar kalau kita ingin memahami apa yang sebenarnya terjadi dan bagaimana menemukan jawabannya.",
+      "Awalnya, semuanya terlihat sederhana. Kita mencoba memahami persoalannya dari satu sisi, lalu menemukan petunjuk berikutnya. Namun, setiap jawaban justru membuka pertanyaan baru. Di sinilah cerita mulai berkembang: apa yang tampak mudah ternyata punya lapisan yang lebih rumit.",
+      "Kita mungkin berharap jawabannya sesederhana itu. Kenyataannya, ada bagian yang tidak sesuai dugaan. Jika kita hanya berpegang pada asumsi awal, inti persoalannya justru bisa terlewat.",
+      "Pada akhirnya, kita melihat persoalan ini dengan sudut pandang yang berbeda. Bukan sekadar mengingat informasi di awal, tetapi memahami mengapa hal tersebut penting. Dan itulah perubahan yang perlu dibawa pulang dari cerita ini."
+    ];
+    const narratives = [
+      "Mulai dari gambaran paling kuat yang relevan dengan ide, lalu hadirkan pemicu yang mengubah kondisi awal.",
+      "Hubungkan persoalan dengan pengalaman atau rasa ingin tahu penonton. Tetapkan satu tujuan cerita yang spesifik.",
+      "Kembangkan proses secara bertahap. Setiap upaya harus memberi informasi baru, terasa menjanjikan, lalu menghadirkan komplikasi yang masuk akal.",
+      "Tunjukkan momen ketika harapan awal tidak terpenuhi. Perjelas perbedaan antara dugaan dan kenyataan tanpa membuat kejutan palsu.",
+      "Berikan penyelesaian atau refleksi yang benar-benar lahir dari konflik. Akhiri dengan gambaran yang kontras terhadap pembukaan."
+    ];
+    const transitions = [
+      "Dari pemicu masalah, bawa penonton memahami mengapa hal ini dekat dengan mereka.",
+      "Setelah tujuan jelas, mulai uji upaya pertama dan kembangkan komplikasinya.",
+      "Rangkaian upaya mengarah pada satu kenyataan yang mematahkan ekspektasi.",
+      "Dari titik terendah, bangun pemahaman baru yang mengubah nilai cerita.",
+      "Cerita selesai dengan payoff yang menjawab pertanyaan pembuka."
+    ];
+    return { id: phase.id, title: phase.title, duration, script: scripts[index], narrative: narratives[index], transition: transitions[index] };
   });
-  const [openingValue, setOpeningValue] = useState("Negatif / masalah");
-  const [endingValue, setEndingValue] = useState("Positif / solusi");
-  const filledCount = Object.values(notes).filter((value) => value.trim().length > 0).length;
-  function updateNote(key: string, value: string) { setNotes((current) => ({ ...current, [key]: value })); }
+  return { sections, totalSeconds: safeDuration };
+}
+
+function StoryEngine({ idea, onBack, onHome }: { idea: Idea; onBack: () => void; onHome: () => void }) {
+  const [duration, setDuration] = useState("120");
+  const [draft, setDraft] = useState<StoryDraft>(() => buildPreviewDraft(idea, 120));
+  const [editingPhase, setEditingPhase] = useState<string | null>(null);
+  const [revisionText, setRevisionText] = useState("");
+  const [approved, setApproved] = useState(false);
+  const [showPreviewNotice, setShowPreviewNotice] = useState(true);
+
+  function regeneratePreview() {
+    const seconds = Number(duration);
+    if (!Number.isFinite(seconds) || seconds < 15 || seconds > 900) return;
+    setDraft(buildPreviewDraft(idea, seconds));
+    setApproved(false);
+    setEditingPhase(null);
+  }
+  function startRevision(section: StorySection) {
+    setEditingPhase(section.id);
+    setRevisionText(section.script);
+  }
+  function saveRevision() {
+    if (!editingPhase || !revisionText.trim()) return;
+    setDraft((current) => ({ ...current, sections: current.sections.map((section) => section.id === editingPhase ? { ...section, script: revisionText.trim() } : section) }));
+    setApproved(false);
+    setEditingPhase(null);
+    setRevisionText("");
+  }
+  const completedPhases = draft.sections.filter((section) => section.script.trim().length > 0).length;
+  let cursor = 0;
+
   return <div className="workspace-page story-engine-page">
     <header className="workspace-topbar"><div className="wrap workspace-topbar-inner"><Brand onClick={onHome} /><div className="workspace-top-actions"><span className="preview-pill"><i /> PREVIEW MODE</span><button className="back-home" onClick={onBack}>← Kembali ke ide</button></div></div></header>
     <main className="wrap story-main">
       <div className="breadcrumb"><button onClick={onHome}>Beranda</button><span>/</span><button onClick={onBack}>01 · Idea Discovery</button><span>/</span><strong>02 · AI Story Engine</strong></div>
-      <section className="story-intro"><div><span className="eyebrow">PHASE 02 · AI STORY ENGINE</span><h1>Bangun cerita<br /><em>dengan struktur yang kuat.</em></h1><p>Blueprint cerita 60 detik menggunakan kombinasi struktur Blake Snyder dan konflik bermakna Robert McKee.</p></div><div className="story-duration"><strong>60</strong><span>DETIK</span><small>5 FASE CERITA</small></div></section>
+      <section className="story-intro"><div><span className="eyebrow">PHASE 02 · AI STORY ENGINE</span><h1>Naskah cerita<br /><em>dibangun dari ide.</em></h1><p>Story Engine berfokus pada penulisan naskah. Lima fase Snyder + McKee selalu dipertahankan; pembagian waktu menyesuaikan target durasi.</p></div><div className="story-duration"><strong>{Math.floor(draft.totalSeconds / 60) > 0 ? Math.floor(draft.totalSeconds / 60) + "m" : draft.totalSeconds + "s"}</strong><span>TARGET</span><small>5 FASE WAJIB</small></div></section>
       <section className="story-source-card"><div><span className="eyebrow">IDE TERPILIH DARI IDEA DISCOVERY</span><h2>{idea.title}</h2><p>{idea.summary}</p><div className="story-source-meta"><span>{idea.hashtag || idea.category}</span><span>Skor tren {idea.score}/100</span>{idea.trendPeriod && <span>Data {idea.trendPeriod}</span>}</div></div><div className="story-source-hook"><small>HOOK DARI IDE TERPILIH</small><strong>{idea.hook}</strong></div></section>
-      <section className="story-framework-note"><div><span className="eyebrow">DUAL STORY FRAMEWORK</span><h2>Struktur Snyder. Kedalaman McKee.</h2><p>Snyder mengatur bentuk dan ritme. McKee memastikan tujuan, konflik, jurang ekspektasi, dan perubahan nilai terasa jelas.</p></div><div className="framework-legend"><span><i className="legend-snyder" /> Blake Snyder</span><span><i className="legend-mckee" /> Robert McKee</span></div></section>
-      <section className="story-value-arc"><div><label htmlFor="opening-value">Nilai awal cerita</label><select id="opening-value" value={openingValue} onChange={(event) => setOpeningValue(event.target.value)}><option>Negatif / masalah</option><option>Netral / belum diketahui</option><option>Positif / kondisi baik</option></select></div><span className="value-arrow">→</span><div><label htmlFor="ending-value">Nilai akhir cerita</label><select id="ending-value" value={endingValue} onChange={(event) => setEndingValue(event.target.value)}><option>Positif / solusi</option><option>Negatif / konsekuensi</option><option>Ambigu / refleksi</option></select></div><p>Value Shift: <strong>{openingValue}</strong> menjadi <strong>{endingValue}</strong>.</p></section>
-      <div className="story-progress"><div><span className="eyebrow">STORY BLUEPRINT WORKSPACE</span><strong>{filledCount}/10 bagian terisi</strong></div><div className="story-progress-track"><i style={{ width: (filledCount * 10) + "%" }} /></div></div>
+      <section className="story-framework-note"><div><span className="eyebrow">KERANGKA NARATIF WAJIB</span><h2>Lima fase. Urutan tidak boleh berubah.</h2><p>Setiap fase wajib menjalankan pasangan teknik Blake Snyder dan Robert McKee. AI boleh membagi isi internal menjadi subbagian sesuai kompleksitas cerita, tetapi tidak boleh menghapus, menukar, atau mengganti fungsi fase.</p></div><div className="framework-legend"><span><i className="legend-snyder" /> Blake Snyder</span><span><i className="legend-mckee" /> Robert McKee</span></div></section>
+      <section className="story-duration-control"><div><label htmlFor="story-duration-input">Target durasi video</label><p>Default 120 detik. Pilih durasi lain; estimasi tiap fase dihitung ulang secara proporsional.</p></div><div className="story-duration-options"><select id="story-duration-input" value={duration} onChange={(event) => setDuration(event.target.value)}><option value="30">30 detik</option><option value="60">60 detik</option><option value="90">90 detik</option><option value="120">120 detik (default)</option><option value="180">3 menit</option><option value="300">5 menit</option><option value="custom">Durasi khusus</option></select>{duration === "custom" && <input aria-label="Durasi khusus dalam detik" type="number" min="15" max="900" value={draft.totalSeconds} onChange={(event) => setDraft((current) => ({ ...current, totalSeconds: Math.max(15, Math.min(900, Number(event.target.value) || 15)) }))} /> }<button className="button-primary" onClick={regeneratePreview}>Terapkan durasi ↻</button></div></section>
+      {showPreviewNotice && <section className="story-preview-notice"><div><strong>Mode Preview — contoh naskah otomatis</strong><p>Generator AI belum tersambung ke model AI. Teks yang tampil adalah contoh lokal untuk memeriksa struktur, bukan hasil generasi AI atau naskah final.</p></div><button aria-label="Tutup pemberitahuan" onClick={() => setShowPreviewNotice(false)}>×</button></section>}
+      <div className="story-progress"><div><span className="eyebrow">DRAFT NASKAH</span><strong>{completedPhases}/5 fase memiliki naskah contoh</strong></div><div className="story-progress-track"><i style={{ width: (completedPhases * 20) + "%" }} /></div></div>
       <section className="story-phase-list">
-        {storyPhases.map((phase, index) => <article className="story-phase-card" key={phase.id}>
-          <div className="story-phase-head"><span className="story-phase-number">0{index + 1}</span><div><span className="eyebrow">FASE {index + 1} · {phase.time}</span><h2>{phase.title}</h2></div><span className="story-phase-duration">{phase.end - phase.start} DETIK</span></div>
-          <div className="story-method-grid"><div className="story-method snyder-method"><span>BLAKE SNYDER</span><strong>{phase.snyder}</strong><p>{phase.snyderRole}</p></div><div className="story-method mckee-method"><span>ROBERT McKEE</span><strong>{phase.mckee}</strong><p>{phase.mckeeRole}</p></div></div>
-          <div className="story-input-grid">{phase.prompts.map((prompt, promptIndex) => { const key = phase.id + "-" + promptIndex; return <label className="story-input-field" key={key}><span>{prompt}</span><textarea value={notes[key] || ""} onChange={(event) => updateNote(key, event.target.value)} placeholder={promptIndex === 0 && index === 0 ? "Hook dari ide terpilih sudah dimasukkan. Silakan kembangkan..." : "Tulis rancangan untuk: " + prompt.toLocaleLowerCase("id-ID") + "..."} rows={3} /></label>; })}</div>
-        </article>)}
+        {draft.sections.map((section, index) => {
+          const phase = storyPhases[index];
+          const start = cursor;
+          cursor += section.duration;
+          return <article className="story-phase-card" key={phase.id}>
+            <div className="story-phase-head"><span className="story-phase-number">0{index + 1}</span><div><span className="eyebrow">FASE {index + 1} · {formatTime(start)}–{formatTime(cursor)}</span><h2>{phase.title}</h2></div><span className="story-phase-duration">{section.duration} DETIK</span></div>
+            <div className="story-method-grid"><div className="story-method snyder-method"><span>BLAKE SNYDER</span><strong>{phase.snyder}</strong><p>{phase.snyderRole}</p></div><div className="story-method mckee-method"><span>ROBERT McKEE</span><strong>{phase.mckee}</strong><p>{phase.mckeeRole}</p></div></div>
+            <div className="story-generated-content"><div><span className="eyebrow">FUNGSI DALAM CERITA</span><p>{phase.purpose}</p><p>{section.narrative}</p></div><div className="story-script-block"><span className="eyebrow">NASKAH / NARASI</span><p>{section.script}</p></div><div className="story-transition"><strong>Transisi ke fase berikutnya</strong><p>{section.transition}</p></div></div>
+            <div className="story-phase-actions"><span>Estimasi {section.duration} detik</span><button className="back-home" onClick={() => startRevision(section)}>Revisi fase ini ✎</button></div>
+            {editingPhase === section.id && <div className="story-revision-editor"><label htmlFor={"revision-" + section.id}>Revisi naskah fase {index + 1}</label><textarea id={"revision-" + section.id} rows={5} value={revisionText} onChange={(event) => setRevisionText(event.target.value)} /><div><button className="back-home" onClick={() => setEditingPhase(null)}>Batal</button><button className="button-primary" onClick={saveRevision}>Simpan revisi</button></div></div>}
+          </article>;
+        })}
       </section>
-      <section className="story-engine-footer"><div><span className="eyebrow">STATUS WORKSPACE</span><h2>Blueprint awal siap dikembangkan</h2><p>Ini adalah kerangka kerja Preview. Catatan belum dikirim ke model AI, belum disimpan ke server, dan belum menjadi naskah final.</p></div><button className="back-home" onClick={onBack}>← Kembali dan pilih ide lain</button></section>
+      <section className="story-engine-footer"><div><span className="eyebrow">REVIEW & APPROVAL</span><h2>{approved ? "Naskah disetujui pada sesi ini" : "Tinjau naskah sebelum lanjut"}</h2><p>Persetujuan ini hanya status lokal Preview dan belum mengirim naskah ke AI berikutnya. Semua revisi di sini hanya mengubah fase yang dipilih.</p></div><div className="story-approval-actions"><button className="back-home" onClick={() => setApproved(false)}>Tandai perlu revisi</button><button className="button-primary" onClick={() => setApproved(true)}>Setujui naskah ✓</button></div></section>
+      <p className="story-scope-note">Ruang lingkup Story Engine: penulisan naskah saja. VO, visual produksi, storyboard, sound, editing, dan rendering ditangani tahap AI berikutnya.</p>
     </main>
   </div>;
 }
@@ -238,3 +315,4 @@ export default function App() {
   if (page === "story" && savedIdea) return <StoryEngine idea={savedIdea} onBack={() => { setPage("ideas"); window.scrollTo({ top: 0, behavior: "smooth" }); }} onHome={goHome} />;
   return <IdeaDiscovery onHome={goHome} onSaveIdea={setSavedIdea} onContinue={continueToStory} savedIdea={savedIdea} />;
 }
+
