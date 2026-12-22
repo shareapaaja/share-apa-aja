@@ -23,21 +23,37 @@ const COMMON_FEEDS: Feed[] = [
   {source:"Kompas.com",url:"https://nasional.kompas.com/rss",broad:true},
 ];
 const KEYWORDS: Record<string,string[]> = {
-  edukasi:["pendidikan","sekolah","guru","siswa","belajar","kampus","riset","penelitian","edukasi","kurikulum","ujian","rapor","raport","beasiswa"],
-  teknologi:["teknologi","digital","internet","aplikasi","gadget","ponsel","ai","inovasi","startup","software","robot","komputer","siber"],
-  sains:["sains","ilmiah","riset","penelitian","ilmuwan","antariksa","astronomi","brin","nasa","fisika","kimia","biologi","eksperimen"],
-  sejarah:["sejarah","arkeologi","museum","warisan","budaya","kerajaan","sejarah indonesia","peradaban","fosil"],
-  alam:["lingkungan","iklim","hutan","laut","bumi","cuaca","sampah","konservasi","bencana","polusi","pemanasan global","satwa liar"],
-  hewan:["hewan","satwa","fauna","habitat","konservasi","spesies","mamalia","burung","ikan","reptil","kucing","anjing"],
-  kesehatan:["kesehatan","medis","dokter","rumah sakit","penyakit","gizi","nutrisi","kesehatan mental","vaksin","obat"],
-  finansial:["ekonomi","keuangan","rupiah","bank","bisnis","pasar","investasi","inflasi","saham","kripto","crypto","bitcoin","pajak","perbankan"],
-  gaming:["game","gim","gaming","esports","e-sport","mobile legends","mlbb","pubg","free fire","roblox","minecraft","playstation"],
-  olahraga:["olahraga","sepak bola","sepakbola","liga","timnas","atlet","pertandingan","turnamen","bulutangkis","basket","tenis","formula 1","f1"],
-  budaya:["budaya","tradisi","seni","film","musik","bahasa","festival","warisan","tari","teater","pameran","selebritas"],
-  kuliner:["kuliner","makanan","masakan","restoran","pangan","resep","chef","minuman","kopi","jajanan"],
-  travel:["wisata","pariwisata","liburan","destinasi","hotel","perjalanan","turis","penerbangan","bandara","pendakian"],
-  misteri:["misteri","arkeologi","penemuan","fenomena","sejarah","penyelidikan","legenda","teka-teki","belum terpecahkan","urban legend"],
+  edukasi:["pendidikan","sekolah","guru","siswa","belajar","kampus","riset pendidikan","penelitian pendidikan","edukasi","kurikulum","ujian","rapor","raport","beasiswa","pelajar","mahasiswa"],
+  teknologi:["teknologi","digital","internet","aplikasi","gadget","ponsel","kecerdasan buatan","artificial intelligence","inovasi digital","startup","software","robot","komputer","siber","perangkat"],
+  sains:["sains","ilmiah","riset","penelitian","ilmuwan","antariksa","astronomi","nasa","fisika","kimia","biologi","eksperimen","penemuan ilmiah","laboratorium"],
+  sejarah:["sejarah","arkeologi","museum","warisan sejarah","kerajaan","peradaban","fosil","situs purbakala","artefak","sejarah indonesia"],
+  alam:["lingkungan","iklim","hutan","laut","bumi","cuaca","sampah","konservasi","bencana alam","polusi","pemanasan global","ekosistem","keanekaragaman hayati"],
+  hewan:["hewan","satwa","fauna","habitat","konservasi satwa","spesies","mamalia","burung","ikan","reptil","kucing","anjing","satwa liar"],
+  kesehatan:["kesehatan","medis","dokter","rumah sakit","penyakit","gizi","nutrisi","kesehatan mental","vaksin","obat","pasien","pengobatan"],
+  finansial:["ekonomi","keuangan","rupiah","bank","bisnis","pasar keuangan","investasi","inflasi","saham","kripto","crypto","bitcoin","pajak","perbankan","suku bunga"],
+  gaming:["game","gim","gaming","esports","e-sport","mobile legends","mlbb","pubg","free fire","roblox","minecraft","playstation","game online"],
+  olahraga:["olahraga","sepak bola","sepakbola","liga","timnas","atlet","pertandingan","turnamen","bulutangkis","basket","tenis","formula 1","f1","kompetisi olahraga"],
+  budaya:["budaya","tradisi","seni","film","musik","bahasa","festival","warisan budaya","tari","teater","pameran","selebritas","hiburan"],
+  kuliner:["kuliner","makanan","masakan","restoran","pangan","resep","chef","minuman","kopi","jajanan","hidangan"],
+  travel:["wisata","pariwisata","liburan","destinasi","hotel","perjalanan","turis","penerbangan","bandara","pendakian","tempat wisata"],
+  misteri:["misteri","fenomena misterius","belum terpecahkan","penyelidikan","legenda","teka-teki","urban legend","anomali","fenomena aneh"],
 };
+function normalizeText(value: string): string {
+  return value.toLocaleLowerCase("id-ID").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^\p{L}\p{N}]+/gu," ").replace(/\s+/g," ").trim();
+}
+function termMatches(text: string, term: string): boolean {
+  const normalizedText = " " + normalizeText(text) + " ";
+  const normalizedTerm = normalizeText(term);
+  return normalizedText.includes(" " + normalizedTerm + " ");
+}
+function relevance(item: {title:string;summary:string}, category: string) {
+  const terms = KEYWORDS[category] || [];
+  const titleHits = terms.filter(term => termMatches(item.title, term));
+  const summaryHits = terms.filter(term => termMatches(item.summary, term));
+  const score = titleHits.length * 5 + summaryHits.length * 2;
+  const relevant = titleHits.length > 0 || summaryHits.length >= 2;
+  return { relevant, score, matches: [...new Set([...titleHits, ...summaryHits])].slice(0,5) };
+}
 function decode(value:string):string {
  return value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,"$1").replace(/<[^>]*>/g," ")
  .replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&lt;/g,"<").replace(/&gt;/g,">")
@@ -71,12 +87,20 @@ export async function onRequestGet({request}:{request:Request}):Promise<Response
  const good=results.filter((x): x is PromiseFulfilledResult<{source:string;items:ReturnType<typeof parseFeed>}> => x.status==="fulfilled");
  const succeededSources=[...new Set(good.map(result=>result.value.source))];
  const failedSources=results.flatMap((result,index)=>result.status==="rejected"?[selectedFeeds[index].source]:[]);
- const seen=new Set<string>(), keywords=KEYWORDS[category]||[];
- const news=good.flatMap(x=>x.value.items).filter(item=>{
-  const key=item.url.toLowerCase().replace(/[#?].*$/,""); if(seen.has(key))return false; seen.add(key);
-  const text=(item.title+" "+item.summary).toLocaleLowerCase("id-ID");
-  return !item.broad||keywords.some(word=>text.includes(word));
- }).sort((a,b)=>(Date.parse(b.publishedAt)||0)-(Date.parse(a.publishedAt)||0)).slice(0,30);
+ const candidates=good.flatMap(x=>x.value.items).map(item=>{
+  const match=relevance(item,category);
+  const ageHours=Number.isFinite(Date.parse(item.publishedAt))?Math.max(0,(Date.now()-Date.parse(item.publishedAt))/3600000):Infinity;
+  const freshness=Number.isFinite(ageHours)?Math.max(0,Math.round(12-Math.min(12,ageHours/24))):0;
+  return {...item,relevanceScore:match.score,matchedTerms:match.matches,freshnessScore:freshness,relevant:match.relevant};
+ }).filter(item=>item.relevant);
+ const seenUrls=new Set<string>(),seenTitles=new Set<string>();
+ const unique=candidates.filter(item=>{
+  const canonical=item.url.toLowerCase().replace(/[#?].*$/,"");
+  const title=normalizeText(item.title);
+  if(seenUrls.has(canonical)||seenTitles.has(title))return false;
+  seenUrls.add(canonical);seenTitles.add(title);return true;
+ }).sort((a,b)=>(b.relevanceScore*10+b.freshnessScore)-(a.relevanceScore*10+a.freshnessScore)||(Date.parse(b.publishedAt)||0)-(Date.parse(a.publishedAt)||0));
+ const news=unique.slice(0,7);
  if(!good.length)return Response.json({category,fetchedAt,sourcesAttempted:selectedFeeds.length,sourcesSucceeded:[],failedSources,newsCount:0,news:[],error:"Semua sumber berita sedang tidak dapat diakses."},{status:502,headers:{"Cache-Control":"no-store"}});
- return Response.json({category,fetchedAt,sourcesAttempted:selectedFeeds.length,sourcesSucceeded:succeededSources,failedSources,newsCount:news.length,news},{headers:{"Cache-Control":"public, max-age=300"}});
+ return Response.json({category,fetchedAt,sourcesAttempted:selectedFeeds.length,sourcesSucceeded:succeededSources,failedSources,newsCount:news.length,maxResults:7,ranking:"category-relevance+freshness",news},{headers:{"Cache-Control":"public, max-age=300"}});
 }
