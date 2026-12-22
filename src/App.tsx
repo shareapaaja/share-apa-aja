@@ -198,7 +198,7 @@ const storyPhases = [
   { id: "phase-5", title: "Final Image & Value Shift", snyder: "Final Image", snyderRole: "Menghadirkan kontras yang terasa dengan pembukaan.", mckee: "Value Shift", mckeeRole: "Menunjukkan perubahan nilai menuju solusi atau akhir yang dipilih.", weight: 15, purpose: "Tutup dengan perubahan nilai dan payoff yang menjawab pembukaan." },
 ];
 
-type StorySection = { id: string; title: string; duration: number; script: string; narrative: string; transition: string };
+type StorySection = { id: string; title: string; duration: number; script: string; narrative: string; transition: string; subBeats: Array<{ id: string; label: string; duration: number }> };
 type StoryDraft = { sections: StorySection[]; totalSeconds: number };
 
 function formatTime(seconds: number) {
@@ -241,13 +241,13 @@ function buildPreviewDraft(idea: Idea, totalSeconds: number): StoryDraft {
       "Dari titik terendah, bangun pemahaman baru yang mengubah nilai cerita.",
       "Cerita selesai dengan payoff yang menjawab pertanyaan pembuka."
     ];
-    return { id: phase.id, title: phase.title, duration, script: scripts[index], narrative: narratives[index], transition: transitions[index] };
+    const subBeatCount = Math.max(1, Math.min(6, Math.ceil(duration / 20)));\n    const baseSubBeatDuration = Math.floor(duration / subBeatCount);\n    const subBeats = Array.from({ length: subBeatCount }, (_, subIndex) => ({ id: phase.id + "-sub-" + (subIndex + 1), label: subBeatCount === 1 ? "Alur utama" : ["Pengenalan", "Pengembangan", "Pendalaman", "Komplikasi", "Puncak", "Penghubung"][subIndex], duration: subIndex === subBeatCount - 1 ? duration - baseSubBeatDuration * (subBeatCount - 1) : baseSubBeatDuration }));\n    return { id: phase.id, title: phase.title, duration, script: scripts[index], narrative: narratives[index], transition: transitions[index], subBeats };
   });
   return { sections, totalSeconds: safeDuration };
 }
 
 function StoryEngine({ idea, onBack, onHome }: { idea: Idea; onBack: () => void; onHome: () => void }) {
-  const [duration, setDuration] = useState("120");
+  const [duration, setDuration] = useState("120");\n  const [customSeconds, setCustomSeconds] = useState(120);
   const [draft, setDraft] = useState<StoryDraft>(() => buildPreviewDraft(idea, 120));
   const [editingPhase, setEditingPhase] = useState<string | null>(null);
   const [revisionText, setRevisionText] = useState("");
@@ -255,7 +255,7 @@ function StoryEngine({ idea, onBack, onHome }: { idea: Idea; onBack: () => void;
   const [showPreviewNotice, setShowPreviewNotice] = useState(true);
 
   function regeneratePreview() {
-    const seconds = Number(duration);
+    const seconds = duration === "custom" ? customSeconds : Number(duration);
     if (!Number.isFinite(seconds) || seconds < 15 || seconds > 900) return;
     setDraft(buildPreviewDraft(idea, seconds));
     setApproved(false);
@@ -282,7 +282,7 @@ function StoryEngine({ idea, onBack, onHome }: { idea: Idea; onBack: () => void;
       <section className="story-intro"><div><span className="eyebrow">PHASE 02 · AI STORY ENGINE</span><h1>Naskah cerita<br /><em>dibangun dari ide.</em></h1><p>Story Engine berfokus pada penulisan naskah. Lima fase Snyder + McKee selalu dipertahankan; pembagian waktu menyesuaikan target durasi.</p></div><div className="story-duration"><strong>{Math.floor(draft.totalSeconds / 60) > 0 ? Math.floor(draft.totalSeconds / 60) + "m" : draft.totalSeconds + "s"}</strong><span>TARGET</span><small>5 FASE WAJIB</small></div></section>
       <section className="story-source-card"><div><span className="eyebrow">IDE TERPILIH DARI IDEA DISCOVERY</span><h2>{idea.title}</h2><p>{idea.summary}</p><div className="story-source-meta"><span>{idea.hashtag || idea.category}</span><span>Skor tren {idea.score}/100</span>{idea.trendPeriod && <span>Data {idea.trendPeriod}</span>}</div></div><div className="story-source-hook"><small>HOOK DARI IDE TERPILIH</small><strong>{idea.hook}</strong></div></section>
       <section className="story-framework-note"><div><span className="eyebrow">KERANGKA NARATIF WAJIB</span><h2>Lima fase. Urutan tidak boleh berubah.</h2><p>Setiap fase wajib menjalankan pasangan teknik Blake Snyder dan Robert McKee. AI boleh membagi isi internal menjadi subbagian sesuai kompleksitas cerita, tetapi tidak boleh menghapus, menukar, atau mengganti fungsi fase.</p></div><div className="framework-legend"><span><i className="legend-snyder" /> Blake Snyder</span><span><i className="legend-mckee" /> Robert McKee</span></div></section>
-      <section className="story-duration-control"><div><label htmlFor="story-duration-input">Target durasi video</label><p>Default 120 detik. Pilih durasi lain; estimasi tiap fase dihitung ulang secara proporsional.</p></div><div className="story-duration-options"><select id="story-duration-input" value={duration} onChange={(event) => setDuration(event.target.value)}><option value="30">30 detik</option><option value="60">60 detik</option><option value="90">90 detik</option><option value="120">120 detik (default)</option><option value="180">3 menit</option><option value="300">5 menit</option><option value="custom">Durasi khusus</option></select>{duration === "custom" && <input aria-label="Durasi khusus dalam detik" type="number" min="15" max="900" value={draft.totalSeconds} onChange={(event) => setDraft((current) => ({ ...current, totalSeconds: Math.max(15, Math.min(900, Number(event.target.value) || 15)) }))} /> }<button className="button-primary" onClick={regeneratePreview}>Terapkan durasi ↻</button></div></section>
+      <section className="story-duration-control"><div><label htmlFor="story-duration-input">Target durasi video</label><p>Default 120 detik. Pilih durasi lain; estimasi tiap fase dihitung ulang secara proporsional.</p></div><div className="story-duration-options"><select id="story-duration-input" value={duration} onChange={(event) => setDuration(event.target.value)}><option value="30">30 detik</option><option value="60">60 detik</option><option value="90">90 detik</option><option value="120">120 detik (default)</option><option value="180">3 menit</option><option value="300">5 menit</option><option value="custom">Durasi khusus</option></select>{duration === "custom" && <input aria-label="Durasi khusus dalam detik" type="number" min="15" max="900" value={customSeconds} onChange={(event) => setCustomSeconds(Math.max(15, Math.min(900, Number(event.target.value) || 15)))} /> }<button className="button-primary" onClick={regeneratePreview}>Terapkan durasi ↻</button></div></section>
       {showPreviewNotice && <section className="story-preview-notice"><div><strong>Mode Preview — contoh naskah otomatis</strong><p>Generator AI belum tersambung ke model AI. Teks yang tampil adalah contoh lokal untuk memeriksa struktur, bukan hasil generasi AI atau naskah final.</p></div><button aria-label="Tutup pemberitahuan" onClick={() => setShowPreviewNotice(false)}>×</button></section>}
       <div className="story-progress"><div><span className="eyebrow">DRAFT NASKAH</span><strong>{completedPhases}/5 fase memiliki naskah contoh</strong></div><div className="story-progress-track"><i style={{ width: (completedPhases * 20) + "%" }} /></div></div>
       <section className="story-phase-list">
@@ -293,7 +293,7 @@ function StoryEngine({ idea, onBack, onHome }: { idea: Idea; onBack: () => void;
           return <article className="story-phase-card" key={phase.id}>
             <div className="story-phase-head"><span className="story-phase-number">0{index + 1}</span><div><span className="eyebrow">FASE {index + 1} · {formatTime(start)}–{formatTime(cursor)}</span><h2>{phase.title}</h2></div><span className="story-phase-duration">{section.duration} DETIK</span></div>
             <div className="story-method-grid"><div className="story-method snyder-method"><span>BLAKE SNYDER</span><strong>{phase.snyder}</strong><p>{phase.snyderRole}</p></div><div className="story-method mckee-method"><span>ROBERT McKEE</span><strong>{phase.mckee}</strong><p>{phase.mckeeRole}</p></div></div>
-            <div className="story-generated-content"><div><span className="eyebrow">FUNGSI DALAM CERITA</span><p>{phase.purpose}</p><p>{section.narrative}</p></div><div className="story-script-block"><span className="eyebrow">NASKAH / NARASI</span><p>{section.script}</p></div><div className="story-transition"><strong>Transisi ke fase berikutnya</strong><p>{section.transition}</p></div></div>
+            <div className="story-generated-content"><div><span className="eyebrow">FUNGSI DALAM CERITA</span><p>{phase.purpose}</p><p>{section.narrative}</p><div className="story-subbeat-list"><strong>Pembagian internal adaptif</strong>{section.subBeats.map((subBeat, subIndex) => <span key={subBeat.id}>Subfase {subIndex + 1}: {subBeat.label} · {subBeat.duration} detik</span>)}</div></div><div className="story-script-block"><span className="eyebrow">NASKAH / NARASI</span><p>{section.script}</p></div><div className="story-transition"><strong>Transisi ke fase berikutnya</strong><p>{section.transition}</p></div></div>
             <div className="story-phase-actions"><span>Estimasi {section.duration} detik</span><button className="back-home" onClick={() => startRevision(section)}>Revisi fase ini ✎</button></div>
             {editingPhase === section.id && <div className="story-revision-editor"><label htmlFor={"revision-" + section.id}>Revisi naskah fase {index + 1}</label><textarea id={"revision-" + section.id} rows={5} value={revisionText} onChange={(event) => setRevisionText(event.target.value)} /><div><button className="back-home" onClick={() => setEditingPhase(null)}>Batal</button><button className="button-primary" onClick={saveRevision}>Simpan revisi</button></div></div>}
           </article>;
