@@ -2,7 +2,7 @@ interface Env {
   AI?: { run: (model: string, input: Record<string, unknown>) => Promise<{ response?: string; [key: string]: unknown }> };
 }
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
-const MAX_OUTPUT_TOKENS = 4096;
+const MAX_OUTPUT_TOKENS = 5000;
 const PHASES = [
   { id: "phase-1", title: "The Hook & Inciting Incident", snyder: "Opening Image", mckee: "Inciting Incident", fn: "Opening Image menarik perhatian; Inciting Incident menetapkan nilai awal dan pemicu masalah." },
   { id: "phase-2", title: "Relatable Setup & Desire", snyder: "Save the Cat", mckee: "Object of Desire", fn: "Save the Cat membangun simpati; Object of Desire menetapkan tujuan yang jelas." },
@@ -15,6 +15,18 @@ function json(data: unknown, status = 200): Response {
 }
 function clean(value: unknown, max: number): string {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
+}
+function getWordRange(seconds: number): { min: number; max: number; target: number } {
+  const presets: Record<number, [number, number]> = {
+    30: [65, 80], 45: [95, 115], 60: [125, 155], 90: [190, 230],
+    120: [260, 310], 150: [325, 385], 180: [390, 465],
+    240: [520, 620], 300: [650, 775],
+  };
+  const range = presets[seconds] || [Math.floor(seconds * 130 / 60), Math.ceil(seconds * 155 / 60)];
+  return { min: range[0], max: range[1], target: Math.round((range[0] + range[1]) / 2) };
+}
+function countWords(value: string): number {
+  return value.trim().split(/\s+/).filter(Boolean).length;
 }
 function validCurrentDraft(value: any): boolean {
   return !!value && Array.isArray(value.sections) && value.sections.length === 5 &&
@@ -72,6 +84,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   if (!ideaTitle) return json({ error: "Ide cerita belum dipilih." }, 400);
   const ideaContext = {
     title: ideaTitle, hook: clean(idea.hook, 1000), summary: clean(idea.summary, 2400),
+    sourceType: clean(idea.sourceType, 30),
     category: clean(idea.category, 100), hashtag: clean(idea.hashtag, 120),
     trendScore: Number.isFinite(Number(idea.score)) ? Number(idea.score) : null,
     source: clean(idea.source, 300), sourceUrl: clean(idea.sourceUrl, 800),
@@ -85,23 +98,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   if (mode === "revise-script" && clean(body.currentScript, 24000).length < 35) return json({ error: "Naskah lengkap belum tersedia." }, 400);
   const revisionInstruction = clean(body.revisionInstruction, 1200);
   if (mode !== "generate" && revisionInstruction.length < 5) return json({ error: "Instruksi revisi terlalu singkat." }, 400);
-  const phaseContract = PHASES.map((phase, index) => (index + 1) + ". " + phase.title + "\n- Blake Snyder: " + phase.snyder + "\n- Robert McKee: " + phase.mckee + "\n- Fungsi wajib: " + phase.fn).join("\n");
+  const wordRange = getWordRange(totalSeconds);
+  const phaseWeights = [0.125, 0.167, 0.375, 0.208, 0.125];
+  const phaseContract = PHASES.map((phase, index) => {
+    const low = Math.round(wordRange.min * phaseWeights[index]);
+    const high = Math.round(wordRange.max * phaseWeights[index]);
+    return (index + 1) + ". " + phase.title + "\n- Blake Snyder: " + phase.snyder + "\n- Robert McKee: " + phase.mckee + "\n- Fungsi wajib: " + phase.fn + "\n- Alokasi kata indikatif: " + low + "–" + high + " kata.";
+  }).join("\n");
   let userPrompt: string;
   if (mode === "generate") {
-    userPrompt = "Buat naskah cerita lengkap berbahasa Indonesia berdasarkan ide terpilih berikut. Target durasi tepat " + totalSeconds + " detik.\n\nIDE:\n" + JSON.stringify(ideaContext) +
-      "\n\nKERANGKA WAJIB (tidak boleh diubah urutan, dihilangkan, atau diganti):\n" + phaseContract +
-      "\n\nATURAN PENULISAN:\n- Hasilkan tepat lima fase utama sesuai urutan di atas. Tiap fase harus menjalankan kedua teknik dan fungsi naratifnya." +
-      "\n- Pembagian durasi adaptif sesuai kompleksitas; boleh membuat 1-6 subfase di dalam setiap fase. Jumlah subfase dan durasi internal fleksibel, tetapi total durasi harus " + totalSeconds + " detik." +
-      "\n- Setiap fase wajib berisi naskah yang benar-benar ditulis, bukan outline kosong. Buat cerita utuh, saling sebab-akibat, enak didengar saat dibacakan, dengan dialog/narasi yang alami bila relevan.\n- Target panjang sekitar " + Math.min(1600, Math.max(45, Math.round(totalSeconds * 2.2))) + " kata total untuk durasi ini; jangan terlalu singkat atau bertele-tele.\n- Gunakan bahasa Indonesia sehari-hari yang jelas. Hindari abstraksi, jargon, kalimat motivasi generik, dan frasa kabur tanpa contoh konkret.\n- Untuk topik berita/explainer, gunakan satu contoh kehidupan sehari-hari yang spesifik sebagai benang merah. Tandai contoh rekaan sebagai ilustrasi hipotetis." +
-      "\n- Fase 1 membuka dengan gambaran/kalimat yang kuat dan pemicu masalah. Fase 2 membangun simpati dan tujuan. Fase 3 memberi perkembangan dan komplikasi yang meningkat. Fase 4 menghadirkan titik terendah serta gap ekspektasi-realitas. Fase 5 mengontraskan pembukaan dan memberi value shift/payoff yang memuaskan." +
-      "\n- Tulis sebagai satu naskah utuh yang mengalir, bukan lima esai terpisah. Antarbagian harus tersambung secara sebab-akibat; jangan tampilkan judul fase, label teknik, atau uraian metode di teks naskah." +
-      "\n- Bangun Open Loop secara alami: tanam pertanyaan kuat sejak pembukaan, pertahankan rasa penasaran dengan petunjuk atau pertanyaan lanjutan, dan bayar pertanyaan utama pada penutup. Jangan membuat misteri palsu." +
-      "\n- Tokoh/figur atau sudut pandang utama, tujuan, taruhan, tindakan, dan konsekuensi harus konkret. Untuk explainer, gunakan satu orang atau situasi sehari-hari sebagai benang merah. Jangan mengklaim contoh hipotetis sebagai kejadian nyata. Setiap komplikasi berkembang dari pilihan atau kejadian sebelumnya; titik terendah harus terasa earned; payoff harus menjawab konflik utama." +
-      "\n- Akhir setiap fase harus mengalir ke fase berikutnya; akhir cerita harus menjawab atau membayar janji pembukaan." +
-      "\n- Jangan mengarang fakta, angka, kutipan, sumber, atau peristiwa. Jika ide membutuhkan fakta yang belum disediakan, gunakan bahasa hati-hati dan cantumkan peringatan pada warnings." +
-      "\n- Ruang lingkup hanya penulisan naskah. Jangan menulis arahan VO produksi, pilihan suara, storyboard, shot list, visual production direction, musik, sound effect, subtitle, editing, atau rendering." +
-      "\n- Keluarkan JSON valid saja dengan bentuk: {\"title\":\"...\",\"premise\":\"...\",\"audiencePromise\":\"...\",\"totalSeconds\":" + totalSeconds + ",\"sections\":[{\"id\":\"phase-1\",\"duration\":12,\"script\":\"naskah lengkap fase ini\",\"narrative\":\"fungsi dan perkembangan cerita\",\"transition\":\"jembatan ke fase berikutnya\",\"subBeats\":[{\"label\":\"...\"}]}],\"warnings\":[\"...\"]}. Isi sections dengan tepat lima objek phase-1 sampai phase-5. Durasi kelima fase harus berjumlah " + totalSeconds + ".";
-  } else if (mode === "revise-script") {
+    const isNews = ideaContext.sourceType === "news" || !!ideaContext.evidenceUrl;
+    userPrompt = "Buat naskah narasi TikTok berbahasa Indonesia berdasarkan ide dan informasi sumber yang diberikan. Target durasi tepat " + totalSeconds + " detik. Target panjang " + wordRange.min + "–" + wordRange.max + " kata (sasaran sekitar " + wordRange.target + " kata).\n\nIDE DAN KONTEKS SUMBER:\n" + JSON.stringify(ideaContext) +
+      "\n\nKERANGKA LIMA FASE WAJIB (urutan dan fungsi tidak boleh diubah):\n" + phaseContract +
+      "\n\nATURAN AUDIENS DAN GAYA BAHASA:\n- Target audiens pengguna TikTok Indonesia. Gunakan kalimat pendek, punchy, jelas, mudah dipahami sekali dengar, dan ritme narasi dinamis.\n- Analisis emosi topik terlebih dahulu: serius/kritis untuk kebijakan atau kriminal, antusias untuk teknologi/prestasi, empatik untuk tragedi, ringan tetapi kritis untuk isu viral, dan informatif untuk ekonomi. Jangan gunakan nada sensasional yang tidak pantas.\n- Gunakan kata ganti \"kamu\" secara alami saat dampak topik memang relevan bagi audiens; jangan memaksakannya di setiap kalimat.\n- Jangan membuka dengan salam, basa-basi, atau frasa generik seperti Halo guys.\n- Hasil akhir harus berupa satu narasi utuh yang mengalir, tanpa subjudul, label babak, nama teknik, instruksi visual, atau penjelasan metode.\n- Jika topik adalah berita, prioritaskan fakta inti, kronologi, pernyataan pihak terkait, dan dampak yang benar-benar didukung konteks. Jika bukan berita, gunakan gaya explainer/storytelling tanpa berpura-pura bahwa topik tersebut adalah peristiwa berita.\n\nATURAN LIMA FASE:\n- Fase 1: buka dengan fakta/anomali/keputusan paling kuat atau gambaran pembuka yang relevan. Tetapkan pemicu perubahan dan tanam satu pertanyaan Open Loop yang spesifik. Hook harus konkret, bukan pertanyaan generik.\n- Fase 2: bangun empati/keterhubungan dengan audiens, beri konteks minimum, dan tetapkan satu hal utama yang ingin diketahui penonton. Gunakan contoh sehari-hari hanya jika membantu; contoh rekaan wajib jelas sebagai ilustrasi hipotetis dan tidak boleh disajikan sebagai fakta.\n- Fase 3: jelaskan kronologi, data, atau latar belakang secara runtut. Tampilkan respons/langkah pihak terkait bila tersedia. Setiap perkembangan harus menambah informasi atau menaikkan taruhan; jangan mengulang.\n- Fase 4: tunjukkan titik balik dan gap antara ekspektasi dengan kenyataan. Untuk berita ringan/prestasi/penemuan, jangan memaksakan tragedi atau bencana: gunakan keterbatasan, risiko, hambatan, atau pertanyaan yang belum terjawab dan benar-benar relevan. Jangan menciptakan All Is Lost palsu.\n- Fase 5: bayar Open Loop yang ditanam di awal, jawab pertanyaan utama, tampilkan perubahan pemahaman/nilai, dan tutup dengan kesimpulan tajam atau pertanyaan diskusi yang alami. Jangan mengemis like/follow.\n- Open Loop wajib dibayar. Jangan menanam misteri palsu, menahan fakta penting secara manipulatif, atau menjanjikan jawaban yang tidak tersedia di sumber.\n- Lima fase harus tersambung secara sebab-akibat dan terasa sebagai satu cerita. Lima fase internal tidak boleh muncul sebagai lima paragraf/kolom terpisah yang diberi label.\n\nAKURASI DAN INTEGRITAS FAKTA:\n- Gunakan hanya fakta yang benar-benar tersedia dalam konteks input. URL sumber adalah referensi, bukan bukti bahwa isi halaman sudah dibaca. Jangan mengaku telah memeriksa artikel jika teks artikelnya tidak diberikan.\n- Jangan mengarang angka, kutipan, tanggal, kronologi, identitas, motif, respons publik, dampak, atau perkembangan terbaru. Bedakan fakta, klaim narasumber, analisis, dan ilustrasi hipotetis.\n- Jika informasi tidak cukup untuk mendukung klaim atau payoff tertentu, jangan menebak. Masukkan kebutuhan verifikasi ke warnings dan gunakan narasi yang berhati-hati.\n- Jangan menambahkan dialog fiktif atau membuat orang nyata mengucapkan sesuatu yang tidak ada di sumber.\n\nPANJANG DAN TEMPO:\n- Target total " + wordRange.min + "–" + wordRange.max + " kata. Alokasi kata per fase adalah panduan proporsional yang tercantum di atas. Jaga durasi pada " + totalSeconds + " detik.\n- Durasi pendek berarti memadatkan kalimat dan memilih satu konflik utama, bukan menghapus fase. Durasi panjang berarti menambah konteks, bukti, perkembangan, dan komplikasi yang relevan, bukan filler.\n- Jangan memaksakan jumlah kata dengan pengulangan. Jika sumber tidak cukup, prioritaskan akurasi dan tambahkan warning.\n\nRUANG LINGKUP:\n- Tugas ini hanya menulis naskah. Jangan membuat produksi VO, memilih suara, storyboard, shot list, arahan visual, gambar/video, musik, SFX, subtitle, editing, atau rendering.\n\nQUALITY CONTROL INTERNAL SEBELUM OUTPUT:\nPeriksa dan perbaiki secara internal: kekuatan hook; relevansi dampak audiens; kejelasan tujuan/pertanyaan utama; eskalasi sebab-akibat; perubahan emosi/pemahaman; titik balik yang faktual; Open Loop yang benar-benar terbayar; payoff yang tidak mengulang; bahasa alami saat dibacakan; akurasi fakta; dan kesesuaian durasi. Jangan tampilkan checklist atau skor QC kepada penonton.\n\nKELUARAN JSON VALID SAJA dengan bentuk: {\"title\":\"...\",\"premise\":\"...\",\"audiencePromise\":\"...\",\"totalSeconds\":" + totalSeconds + ",\"sections\":[{\"id\":\"phase-1\",\"duration\":15,\"script\":\"teks narasi fase ini\",\"narrative\":\"fungsi internal\",\"transition\":\"jembatan internal\",\"subBeats\":[{\"label\":\"...\"}]}],\"warnings\":[\"...\"]}. sections wajib tepat lima objek berurutan phase-1 sampai phase-5. Total duration kelima fase harus tepat " + totalSeconds + " detik. Field narrative dan transition hanya metadata internal, bukan bagian dari naskah yang dibaca penonton.";  } else if (mode === "revise-script") {
     userPrompt = "Revisi naskah cerita LENGKAP berikut berdasarkan instruksi pengguna. Kembalikan satu cerita utuh yang mengalir dari awal sampai akhir, bukan lima bagian berjudul, bukan outline, dan jangan menampilkan nama metode atau teknik penulisan. Pertahankan kesinambungan sebab-akibat, tokoh/contoh utama, tujuan, konflik, perkembangan emosi, rasa penasaran, serta payoff. Kembalikan juga lima bagian internal berurutan, dengan naskah tiap fase dipisah agar dapat diteruskan ke proses berikutnya. Format JSON wajib memuat script dan sections array berisi tepat lima objek berurutan dengan id phase-1 sampai phase-5; setiap objek memiliki script, duration, narrative, transition, dan subBeats.\n\nIDE: " + JSON.stringify(ideaContext) +
       "\nDURASI TARGET: " + totalSeconds + " detik.\nNASKAH SAAT INI:\n" + clean(body.currentScript, 24000) +
       "\nINSTRUKSI PENGGUNA: " + revisionInstruction +
@@ -119,10 +128,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       "\n\nPertahankan fase tetap sesuai fungsi dan pasangan tekniknya. Jangan menambah VO produksi, visual direction, storyboard, sound, subtitle, editing atau rendering. Keluarkan JSON valid saja berbentuk {\"section\":{\"script\":\"...\",\"narrative\":\"...\",\"transition\":\"...\",\"subBeats\":[{\"label\":\"...\"}]}}.";
   }
   try {
-    const maxTokens = mode === "generate" ? Math.min(MAX_OUTPUT_TOKENS, Math.max(2200, Math.ceil(totalSeconds * 4.5))) : mode === "revise-script" ? 2600 : 1400;
+    const maxTokens = mode === "generate" ? Math.min(MAX_OUTPUT_TOKENS, Math.max(1800, Math.ceil(totalSeconds * 5.5))) : mode === "revise-script" ? 3200 : 1600;
     let result = await env.AI.run(MODEL, {
       messages: [
-        { role: "system", content: "Anda adalah penulis naskah profesional. Hasil harus jelas, konkret, natural, mudah dipahami penonton Indonesia, dan terasa sebagai satu cerita utuh. Patuhi kontrak naratif internal tanpa menyebut metode atau label fase dalam teks naskah. Hindari kalimat abstrak, pengulangan, jargon, dan pesan moral generik. Jangan membuat fakta." },
+        { role: "system", content: "Anda adalah penulis naskah berita dan explainer TikTok profesional untuk audiens Indonesia. Tulis bahasa lisan yang natural, singkat, jelas, dinamis, dan faktual. Patuhi lima fungsi fase internal secara berurutan, gunakan Open Loop yang dibayar, konflik sebab-akibat, perubahan pemahaman, dan payoff. Jangan tampilkan label fase atau nama teknik. Jangan menciptakan fakta, angka, kutipan, dialog, kronologi, atau dampak yang tidak ada di input. URL bukan bukti bahwa isi halaman telah dibaca. Untuk topik yang tidak memiliki tragedi, jangan menciptakan titik terendah palsu. Jangan mengulang kalimat untuk mengejar jumlah kata." },
         { role: "user", content: userPrompt },
       ],
       response_format: { type: "json_object" },
@@ -155,7 +164,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           premise: clean(parsed.premise, 1200),
           audiencePromise: clean(parsed.audiencePromise, 800),
           sections, totalSeconds,
-          warnings: Array.isArray(parsed.warnings) ? parsed.warnings.map((item: unknown) => clean(item, 500)).filter(Boolean).slice(0, 8) : [],
+          wordCount: countWords(sections.map((section) => section.script).join(" ")),
+          wordTarget: { min: wordRange.min, max: wordRange.max, target: wordRange.target },
+          warnings: [...(Array.isArray(parsed.warnings) ? parsed.warnings.map((item: unknown) => clean(item, 500)).filter(Boolean).slice(0, 7) : []), ...(countWords(sections.map((section) => section.script).join(" ")) < wordRange.min * 0.8 ? ["Naskah lebih pendek dari target durasi; pertimbangkan memperluas konteks hanya jika sumber mendukung."] : countWords(sections.map((section) => section.script).join(" ")) > wordRange.max * 1.25 ? ["Naskah lebih panjang dari target durasi; pertimbangkan pemadatan tanpa menghapus lima fungsi cerita."] : [])].slice(0, 8),
         },
         model: MODEL,
       });
