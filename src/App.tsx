@@ -400,7 +400,8 @@ function DirectorEngine({ script, duration, idea, onBack, onHome }: { script: st
 export default function App() {
   const [page, setPage] = useState<Page>("home");
   const [savedIdea, setSavedIdea] = useState<Idea | null>(null);
-  const [selectedScript, setSelectedScript] = useState<ScriptRecord | null>(null);\n  const [directorSource, setDirectorSource] = useState<{ script: string; duration: number; idea: Idea } | null>(null);
+  const [selectedScript, setSelectedScript] = useState<ScriptRecord | null>(null);
+  const [directorSource, setDirectorSource] = useState<{ script: string; duration: number; idea: Idea } | null>(null);
   function startDiscovery() { setPage("ideas"); window.scrollTo({ top: 0, behavior: "smooth" }); }
   function openLibrary() { setPage("library"); window.scrollTo({ top: 0, behavior: "smooth" }); }
   function chooseIdea(idea: Idea) { setSavedIdea(idea); setSelectedScript(null); }
@@ -408,7 +409,8 @@ export default function App() {
   function openSavedScript(record: ScriptRecord) { setSelectedScript(record); setSavedIdea(record.idea as Idea); setPage("story"); window.scrollTo({ top: 0, behavior: "smooth" }); }
   function goHome() { setPage("home"); window.scrollTo({ top: 0, behavior: "smooth" }); }
   if (page === "home") return <HomePage onStart={startDiscovery} onLibrary={openLibrary} />;
-  if (page === "library") return <ScriptLibrary onHome={goHome} onOpen={openSavedScript} />;\n  if (page === "director" && directorSource) return <DirectorEngine script={directorSource.script} duration={directorSource.duration} idea={directorSource.idea} onBack={() => setPage("story")} onHome={goHome} />;
+  if (page === "library") return <ScriptLibrary onHome={goHome} onOpen={openSavedScript} />;
+  if (page === "director" && directorSource) return <DirectorEngine script={directorSource.script} duration={directorSource.duration} idea={directorSource.idea} onBack={() => setPage("story")} onHome={goHome} />;
   if (page === "story" && savedIdea) return <StoryEngine key={selectedScript?.id || savedIdea.id} idea={savedIdea} initialRecord={selectedScript} onBack={() => { setPage("ideas"); window.scrollTo({ top: 0, behavior: "smooth" }); }} onHome={goHome} onLibrary={openLibrary} onDirector={(script, duration) => { setDirectorSource({ script, duration, idea: savedIdea }); setPage("director"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />;
   return <IdeaDiscovery onHome={goHome} onSaveIdea={chooseIdea} onContinue={continueToStory} onLibrary={openLibrary} savedIdea={savedIdea} />;
 }
