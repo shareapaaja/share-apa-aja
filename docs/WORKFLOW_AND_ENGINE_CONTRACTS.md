@@ -127,3 +127,13 @@ A failed gate blocks final approval but should explain the issue and point to th
 - The Workers AI binding is configured under Wrangler `env.preview` only. No binding is added to `env.production`; production branch and deployment remain unchanged.
 - Cloudflare provider-side allocation, rate limits, and billing remain applicable. Removing the application request cap does not guarantee unlimited provider capacity or authorize a paid plan/upgrade. Check account usage and billing settings before any paid usage.
 - The Preview does not persist scripts to a database. Drafts and approvals remain in the current browser session until a persistence workflow is separately designed and approved.
+
+
+## Idea Discovery — Education-first catalog
+
+The Idea Discovery catalog is organized around 12 knowledge domains: Science & Experiments, Space & Universe, History & Civilization, Psychology & Human Behavior, Health & the Human Body, Technology & AI, Animals & Wildlife, Nature & Environment, Economics & Financial Literacy, Culture & Social Life, Inventions & Engineering, and Geography & the World.
+
+- Categories are knowledge domains, not broad entertainment verticals. Gaming, sports, travel, and food are no longer top-level catalog categories; they may appear only when a specific story has a defensible educational angle within one of the 12 domains.
+- News discovery uses category-specific feeds plus the shared multi-publisher sources, then applies category relevance filtering, source credibility, freshness, summary completeness, and deduplication. Return at most seven relevant articles; never pad the list with unrelated content.
+- TikTok trends remain a separate evidence stream. A hashtag must match the selected knowledge domain and pass the existing minimum trend score of 60/100. News popularity must never be presented as TikTok virality.
+- Category changes must be applied consistently to the UI, news endpoint, trend endpoint, and validation allowlists.
