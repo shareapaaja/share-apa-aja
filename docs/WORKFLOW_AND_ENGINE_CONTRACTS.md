@@ -137,3 +137,12 @@ The Idea Discovery catalog is organized around 12 knowledge domains: Science & E
 - News discovery uses category-specific feeds plus the shared multi-publisher sources, then applies category relevance filtering, source credibility, freshness, summary completeness, and deduplication. Return at most seven relevant articles; never pad the list with unrelated content.
 - TikTok trends remain a separate evidence stream. A hashtag must match the selected knowledge domain and pass the existing minimum trend score of 60/100. News popularity must never be presented as TikTok virality.
 - Category changes must be applied consistently to the UI, news endpoint, trend endpoint, and validation allowlists.
+
+
+## Local script persistence and history
+
+AI Story Engine drafts are persisted in browser IndexedDB under the Share Apa Aja local database. A script record stores the source idea, complete structured five-phase draft, full-script override when present, target duration, approval status, creation/update timestamps, and up to 50 script versions. Successful AI generation, AI revision, manual edit, and approval changes trigger automatic persistence. The Script Library lists saved scripts, supports reopening and continuing a draft, restoring an earlier version, and deleting a script with confirmation.
+
+- Persistence is local to the current browser profile and device; it is not cloud sync and does not require a server database or authentication.
+- Clearing site data/browser storage or using a different browser/device can remove or hide the local records. The UI must communicate this limitation.
+- A visible save state reports saving, saved, or failed persistence. Do not claim a script is saved if IndexedDB write fails.

@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { deleteScript, listScripts, saveScript, type ScriptRecord, type ScriptVersion } from "./lib/script-storage";
 
-type Page = "home" | "ideas" | "story";
+type Page = "home" | "ideas" | "story" | "library";
 type Category = { slug: string; name: string; icon: string; description: string; coverage: string };
 type Idea = { id: string; title: string; hook: string; summary: string; format: string; score: number; reason: string; category: string; sourceType?: "trend" | "news"; publishedAt?: string; source?: string; sourceUrl?: string; evidenceUrl?: string; hashtag?: string; posts?: number; views?: number; rank?: number; trendPeriod?: string; checkedAt?: string; strongTrend?: boolean; contextSource?: string; contextUrl?: string; subcategories?: string[] };
 
@@ -32,14 +33,14 @@ function Brand({ onClick }: { onClick: () => void }) {
   </button>;
 }
 
-function HomePage({ onStart }: { onStart: () => void }) {
+function HomePage({ onStart, onLibrary }: { onStart: () => void; onLibrary: () => void }) {
   return <main className="home-page">
     <header className="home-nav wrap">
       <Brand onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} />
       <nav aria-label="Navigasi utama">
         <a href="#beranda">Beranda</a><a href="#alur">Cara Kerja</a><a href="#studio">Studio</a>
       </nav>
-      <button className="nav-cta" onClick={onStart}>Mulai Cari Ide <span>↗</span></button>
+      <div className="home-nav-actions"><button className="back-home" onClick={onLibrary}>Riwayat Naskah</button><button className="nav-cta" onClick={onStart}>Mulai Cari Ide <span>↗</span></button></div>
     </header>
 
     <section className="hero wrap" id="beranda">
@@ -88,7 +89,7 @@ function HomePage({ onStart }: { onStart: () => void }) {
   </main>;
 }
 
-function IdeaDiscovery({ onHome, onSaveIdea, onContinue, savedIdea }: { onHome: () => void; onSaveIdea: (idea: Idea) => void; onContinue: () => void; savedIdea: Idea | null }) {
+function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }: { onHome: () => void; onSaveIdea: (idea: Idea) => void; onContinue: () => void; onLibrary: () => void; savedIdea: Idea | null }) {
   const [categoryQuery, setCategoryQuery] = useState("");
   const [topicQuery, setTopicQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
@@ -151,7 +152,7 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, savedIdea }: { onHome: 
   }
 
   return <div className="workspace-page">
-    <header className="workspace-topbar"><div className="wrap workspace-topbar-inner"><Brand onClick={onHome} /><div className="workspace-top-actions"><span className="preview-pill"><i /> PREVIEW MODE</span><button className="back-home" onClick={onHome}>← Beranda</button></div></div></header>
+    <header className="workspace-topbar"><div className="wrap workspace-topbar-inner"><Brand onClick={onHome} /><div className="workspace-top-actions"><span className="preview-pill"><i /> PREVIEW MODE</span><button className="back-home" onClick={onLibrary}>Riwayat Naskah</button><button className="back-home" onClick={onHome}>← Beranda</button></div></div></header>
     <main className="wrap discovery-main">
       <div className="breadcrumb"><button onClick={onHome}>Beranda</button><span>/</span><strong>01 · Idea Discovery</strong></div>
       <section className="discovery-intro"><div><span className="eyebrow">PHASE 01 · IDEA DISCOVERY</span><h1>Mulai dari ide<br /><em>yang punya cerita.</em></h1><p>Pilih bidang pengetahuan, tentukan fokus topik, lalu temukan beberapa arah cerita untuk dikembangkan menjadi konten video pendek.</p></div><div className="intro-mark">01<span>IDEA</span></div></section>
@@ -187,6 +188,34 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, savedIdea }: { onHome: 
   </div>;
 }
 
+
+function ScriptLibrary({ onHome, onOpen }: { onHome: () => void; onOpen: (record: ScriptRecord) => void }) {
+  const [records, setRecords] = useState<ScriptRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  async function refresh() {
+    setLoading(true); setError("");
+    try { setRecords(await listScripts()); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "Riwayat naskah tidak dapat dibaca."); }
+    finally { setLoading(false); }
+  }
+  useEffect(() => { void refresh(); }, []);
+  async function remove(record: ScriptRecord) {
+    if (!window.confirm(`Hapus naskah “${record.title}” beserta seluruh versinya dari browser ini?`)) return;
+    try { await deleteScript(record.id); setRecords((current) => current.filter((item) => item.id !== record.id)); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "Naskah gagal dihapus."); }
+  }
+  return <div className="workspace-page">
+    <header className="workspace-topbar"><div className="wrap workspace-topbar-inner"><Brand onClick={onHome} /><div className="workspace-top-actions"><span className="preview-pill"><i /> PENYIMPANAN LOKAL</span><button className="back-home" onClick={onHome}>← Beranda</button></div></div></header>
+    <main className="wrap library-main">
+      <div className="breadcrumb"><button onClick={onHome}>Beranda</button><span>/</span><strong>Riwayat Naskah</strong></div>
+      <section className="library-intro"><div><span className="eyebrow">MY SCRIPT LIBRARY</span><h1>Semua cerita,<br /><em>tersimpan rapi.</em></h1><p>Naskah yang sudah dibuat dan direvisi tersimpan di browser ini. Buka kembali untuk melanjutkan, atau lihat versi sebelumnya.</p></div><div className="library-count"><strong>{records.length}</strong><span>NASKAH</span></div></section>
+      {error && <div className="story-ai-error" role="alert">{error}</div>}
+      {loading ? <div className="empty-state">Memuat riwayat naskah...</div> : records.length === 0 ? <div className="library-empty"><span>▤</span><h2>Belum ada naskah tersimpan</h2><p>Setelah kamu membuat naskah dengan AI Story Engine, naskah akan muncul di sini secara otomatis.</p><button className="button-primary" onClick={onHome}>Mulai dari Beranda →</button></div> : <section className="library-list">{records.map((record) => <article className="library-card" key={record.id}><div className="library-card-top"><span className="eyebrow">{record.idea?.category || "STORY ENGINE"}</span><span className={record.approved ? "library-status approved" : "library-status"}>{record.approved ? "Disetujui" : "Draft"}</span></div><h2>{record.title || record.idea?.title || "Naskah tanpa judul"}</h2><p>{record.idea?.title || "Ide tidak tersedia"}</p><div className="library-meta"><span>{Math.floor(record.durationSeconds / 60) > 0 ? `${Math.floor(record.durationSeconds / 60)}m ${record.durationSeconds % 60}s` : `${record.durationSeconds}s`}</span><span>{record.versions.length} versi</span><span>Diperbarui {new Date(record.updatedAt).toLocaleString("id-ID")}</span></div><div className="library-actions"><button className="button-primary" onClick={() => onOpen(record)}>Buka & lanjutkan →</button><button className="back-home" onClick={() => void remove(record)}>Hapus</button></div></article>)}</section>}
+      <p className="library-note">Catatan: riwayat tersimpan hanya pada browser dan perangkat ini. Menghapus data situs/browser dapat menghapus salinan lokal. Fitur sinkronisasi cloud lintas perangkat belum diaktifkan.</p>
+    </main>
+  </div>;
+}
 
 const previewSectionWeights = [10, 20, 40, 15, 15];
 
@@ -235,19 +264,47 @@ function buildPreviewDraft(idea: Idea, totalSeconds: number): StoryDraft {
   return { sections, totalSeconds: safeDuration };
 }
 
-function StoryEngine({ idea, onBack, onHome }: { idea: Idea; onBack: () => void; onHome: () => void }) {
-  const [duration, setDuration] = useState("120");
-  const [customSeconds, setCustomSeconds] = useState(120);
-  const [draft, setDraft] = useState<StoryDraft>(() => buildPreviewDraft(idea, 120));
-  const [scriptOverride, setScriptOverride] = useState<string | null>(null);
+function StoryEngine({ idea, initialRecord, onBack, onHome, onLibrary }: { idea: Idea; initialRecord: ScriptRecord | null; onBack: () => void; onHome: () => void; onLibrary: () => void }) {
+  const [duration, setDuration] = useState(initialRecord ? String(initialRecord.durationSeconds) : "120");
+  const [customSeconds, setCustomSeconds] = useState(initialRecord?.durationSeconds || 120);
+  const [draft, setDraft] = useState<StoryDraft>(() => initialRecord?.draft || buildPreviewDraft(idea, 120));
+  const [scriptOverride, setScriptOverride] = useState<string | null>(initialRecord?.scriptOverride ?? null);
+  const [recordId] = useState(() => initialRecord?.id || crypto.randomUUID());
+  const [createdAt] = useState(() => initialRecord?.createdAt || new Date().toISOString());
+  const [versions, setVersions] = useState<ScriptVersion[]>(() => initialRecord?.versions || []);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">(initialRecord ? "saved" : "idle");
+  const lastVersionSignature = useRef(initialRecord?.versions[initialRecord.versions.length - 1]?.script || "");
   const [isEditing, setIsEditing] = useState(false);
   const [revisionText, setRevisionText] = useState("");
   const [revisionInstruction, setRevisionInstruction] = useState("");
-  const [approved, setApproved] = useState(false);
+  const [approved, setApproved] = useState(initialRecord?.approved || false);
   const [isGenerating, setIsGenerating] = useState(false);
-  const [aiGenerated, setAiGenerated] = useState(false);
+  const [aiGenerated, setAiGenerated] = useState(initialRecord?.aiGenerated || false);
   const [aiError, setAiError] = useState("");
   const fullScript = aiGenerated ? (scriptOverride ?? draft.sections.map((section) => section.script).join("\n\n")) : "";
+
+  useEffect(() => {
+    if (!aiGenerated || !fullScript.trim()) return;
+    const now = new Date().toISOString();
+    let nextVersions = versions;
+    if (lastVersionSignature.current !== fullScript) {
+      const nextVersion: ScriptVersion = { id: crypto.randomUUID(), label: versions.length ? "Revisi naskah" : "Naskah pertama", script: fullScript, draft, createdAt: now };
+      nextVersions = [...versions, nextVersion].slice(-50);
+      lastVersionSignature.current = fullScript;
+      setVersions(nextVersions);
+    }
+    const record: ScriptRecord = { id: recordId, title: draft.title || idea.title, idea, draft, scriptOverride, durationSeconds: draft.totalSeconds, approved, aiGenerated, createdAt, updatedAt: now, versions: nextVersions };
+    setSaveState("saving");
+    void saveScript(record).then(() => setSaveState("saved")).catch(() => setSaveState("error"));
+  }, [idea, draft, scriptOverride, approved, aiGenerated, fullScript, recordId, createdAt, versions]);
+
+  function restoreVersion(version: ScriptVersion) {
+    setDraft(version.draft as StoryDraft);
+    const structuredScript = (version.draft as StoryDraft).sections.map((section) => section.script).join("\n\n");
+    setScriptOverride(version.script === structuredScript ? null : version.script);
+    setApproved(false);
+    setAiGenerated(true);
+  }
 
   async function generateStory() {
     const seconds = duration === "custom" ? customSeconds : Number(duration);
@@ -278,7 +335,7 @@ function StoryEngine({ idea, onBack, onHome }: { idea: Idea; onBack: () => void;
     setScriptOverride(revisionText.trim()); setApproved(false); setIsEditing(false);
   }
   return <div className="workspace-page story-engine-page">
-    <header className="workspace-topbar"><div className="wrap workspace-topbar-inner"><Brand onClick={onHome} /><div className="workspace-top-actions"><span className="preview-pill"><i /> PREVIEW MODE</span><button className="back-home" onClick={onBack}>← Kembali ke ide</button></div></div></header>
+    <header className="workspace-topbar"><div className="wrap workspace-topbar-inner"><Brand onClick={onHome} /><div className="workspace-top-actions"><span className="preview-pill"><i /> PREVIEW MODE</span><button className="back-home" onClick={onLibrary}>Riwayat Naskah</button><button className="back-home" onClick={onBack}>← Kembali ke ide</button></div></div></header>
     <main className="wrap story-main">
       <div className="breadcrumb"><button onClick={onHome}>Beranda</button><span>/</span><button onClick={onBack}>01 · Idea Discovery</button><span>/</span><strong>02 · AI Story Engine</strong></div>
       <section className="story-intro"><div><span className="eyebrow">PHASE 02 · AI STORY ENGINE</span><h1>Naskah cerita<br /><em>dibangun dari ide.</em></h1><p>AI menyusun satu naskah utuh yang mengalir dari pembukaan hingga penutup. Teknik penulisan bekerja di balik layar.</p></div><div className="story-duration"><strong>{Math.floor(draft.totalSeconds / 60) > 0 ? Math.floor(draft.totalSeconds / 60) + "m" : draft.totalSeconds + "s"}</strong><span>TARGET</span><small>DURASI NASKAH</small></div></section>
@@ -290,11 +347,12 @@ function StoryEngine({ idea, onBack, onHome }: { idea: Idea; onBack: () => void;
       
       {aiGenerated && draft.warnings && draft.warnings.length > 0 && <section className="story-ai-warning"><strong>Catatan verifikasi fakta</strong>{draft.warnings.map((warning, index) => <p key={index}>{warning}</p>)}</section>}
       <section className="story-manuscript-panel">
-        <div className="story-manuscript-heading"><div><span className="eyebrow">NASKAH CERITA</span><h2>{aiGenerated && draft.title ? draft.title : "Satu cerita utuh"}</h2><p>{aiGenerated ? "Naskah ditampilkan utuh; lima bagian cerita tersimpan terpisah untuk proses lanjutan." : "Belum ada naskah. Generate untuk mulai menulis."}</p></div><button className="back-home" onClick={startManualEdit} disabled={!aiGenerated || isGenerating}>Edit naskah ✎</button></div>
+        <div className="story-manuscript-heading"><div><span className="eyebrow">NASKAH CERITA</span><h2>{aiGenerated && draft.title ? draft.title : "Satu cerita utuh"}</h2><p>{aiGenerated ? "Naskah dan revisi tersimpan otomatis di Riwayat Naskah." : "Belum ada naskah. Generate untuk mulai menulis."}</p><small className="save-indicator">{saveState === "saving" ? "◌ Menyimpan..." : saveState === "saved" ? "✓ Tersimpan di browser ini" : saveState === "error" ? "⚠ Gagal menyimpan — periksa ruang penyimpanan browser" : "Menunggu naskah dibuat"}</small></div><button className="back-home" onClick={startManualEdit} disabled={!aiGenerated || isGenerating}>Edit naskah ✎</button></div>
         {isEditing ? <div className="story-revision-editor"><label htmlFor="whole-script-edit">Naskah lengkap</label><textarea id="whole-script-edit" rows={18} value={revisionText} onChange={(event) => setRevisionText(event.target.value)} /><div><button className="back-home" onClick={() => setIsEditing(false)}>Batal</button><button className="button-primary" onClick={saveManualEdit} disabled={!revisionText.trim()}>Simpan perubahan</button></div></div> : aiGenerated ? <div className="story-manuscript-text">{fullScript.split(/\n\s*\n/).map((paragraph, index) => <p key={index}>{paragraph}</p>)}</div> : <div className="empty-state">Naskah AI akan muncul di sini setelah proses generate berhasil.</div>}
+        {aiGenerated && <details className="script-version-history"><summary>Riwayat versi ({versions.length})</summary><div className="script-version-list">{[...versions].reverse().map((version, index) => <article className="script-version-item" key={version.id}><div><strong>{version.label}</strong><small>{new Date(version.createdAt).toLocaleString("id-ID")} · Versi {versions.length - index}</small><p>{version.script.slice(0, 180)}{version.script.length > 180 ? "…" : ""}</p></div><button className="back-home" onClick={() => restoreVersion(version)}>Pulihkan versi</button></article>)}</div></details>}
       </section>
       <section className="story-revision-panel"><div><span className="eyebrow">REVISI NASKAH</span><h2>Perkuat keseluruhan cerita</h2><p>Minta AI memperbaiki alur, konflik, emosi, rasa penasaran, atau penutup tanpa menampilkan teknik internal.</p></div><textarea aria-label="Instruksi revisi naskah" rows={3} disabled={!aiGenerated || isGenerating} value={revisionInstruction} onChange={(event) => setRevisionInstruction(event.target.value)} placeholder="Contoh: buat pembukaan lebih mengejutkan, konflik lebih kuat, dan penutup lebih memuaskan." /><button className="button-primary" onClick={reviseWholeScript} disabled={!aiGenerated || isGenerating || revisionInstruction.trim().length < 5}>{isGenerating ? "AI sedang merevisi..." : "Revisi naskah dengan AI ✦"}</button></section>
-      <section className="story-engine-footer"><div><span className="eyebrow">REVIEW & APPROVAL</span><h2>{approved ? "Naskah disetujui pada sesi ini" : "Tinjau naskah sebelum lanjut"}</h2><p>Persetujuan ini masih tersimpan di sesi Preview dan belum mengirim naskah ke AI berikutnya.</p></div><div className="story-approval-actions"><button className="back-home" onClick={() => setApproved(false)}>Tandai perlu revisi</button><button className="button-primary" onClick={() => setApproved(true)} disabled={!aiGenerated || isGenerating}>Setujui naskah ✓</button></div></section>
+      <section className="story-engine-footer"><div><span className="eyebrow">REVIEW & APPROVAL</span><h2>{approved ? "Naskah disetujui" : "Tinjau naskah sebelum lanjut"}</h2><p>Status persetujuan ikut tersimpan otomatis di Riwayat Naskah. Persetujuan belum mengirim naskah ke AI berikutnya.</p></div><div className="story-approval-actions"><button className="back-home" onClick={() => setApproved(false)}>Tandai perlu revisi</button><button className="button-primary" onClick={() => setApproved(true)} disabled={!aiGenerated || isGenerating}>Setujui naskah ✓</button></div></section>
       <p className="story-scope-note">Ruang lingkup Story Engine: penulisan naskah saja. VO, visual produksi, storyboard, sound, editing, dan rendering ditangani tahap AI berikutnya.</p>
     </main>
   </div>;
@@ -303,11 +361,16 @@ function StoryEngine({ idea, onBack, onHome }: { idea: Idea; onBack: () => void;
 export default function App() {
   const [page, setPage] = useState<Page>("home");
   const [savedIdea, setSavedIdea] = useState<Idea | null>(null);
+  const [selectedScript, setSelectedScript] = useState<ScriptRecord | null>(null);
   function startDiscovery() { setPage("ideas"); window.scrollTo({ top: 0, behavior: "smooth" }); }
-  function continueToStory() { if (savedIdea) { setPage("story"); window.scrollTo({ top: 0, behavior: "smooth" }); } }
+  function openLibrary() { setPage("library"); window.scrollTo({ top: 0, behavior: "smooth" }); }
+  function chooseIdea(idea: Idea) { setSavedIdea(idea); setSelectedScript(null); }
+  function continueToStory() { if (savedIdea) { setSelectedScript(null); setPage("story"); window.scrollTo({ top: 0, behavior: "smooth" }); } }
+  function openSavedScript(record: ScriptRecord) { setSelectedScript(record); setSavedIdea(record.idea as Idea); setPage("story"); window.scrollTo({ top: 0, behavior: "smooth" }); }
   function goHome() { setPage("home"); window.scrollTo({ top: 0, behavior: "smooth" }); }
-  if (page === "home") return <HomePage onStart={startDiscovery} />;
-  if (page === "story" && savedIdea) return <StoryEngine idea={savedIdea} onBack={() => { setPage("ideas"); window.scrollTo({ top: 0, behavior: "smooth" }); }} onHome={goHome} />;
-  return <IdeaDiscovery onHome={goHome} onSaveIdea={setSavedIdea} onContinue={continueToStory} savedIdea={savedIdea} />;
+  if (page === "home") return <HomePage onStart={startDiscovery} onLibrary={openLibrary} />;
+  if (page === "library") return <ScriptLibrary onHome={goHome} onOpen={openSavedScript} />;
+  if (page === "story" && savedIdea) return <StoryEngine key={selectedScript?.id || savedIdea.id} idea={savedIdea} initialRecord={selectedScript} onBack={() => { setPage("ideas"); window.scrollTo({ top: 0, behavior: "smooth" }); }} onHome={goHome} onLibrary={openLibrary} />;
+  return <IdeaDiscovery onHome={goHome} onSaveIdea={chooseIdea} onContinue={continueToStory} onLibrary={openLibrary} savedIdea={savedIdea} />;
 }
 
