@@ -108,3 +108,14 @@ Before handoff, verify:
 9. The handoff package references the exact approved versions.
 
 A failed gate blocks final approval but should explain the issue and point to the affected item.
+
+
+### Story Engine AI runtime — Preview implementation
+- Provider: Cloudflare Workers AI, invoked only from the Pages Function `/api/story-generate`; browser code never receives provider credentials.
+- Preview model: `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, requested in JSON mode and validated server-side before returning the draft.
+- The server enforces the immutable five-phase Snyder + McKee sequence and normalizes the five phase durations to the requested total. The model may add internal sub-beats only within their parent phase.
+- Phase-level AI revision receives the current script context and returns only the target phase; the client replaces that phase while preserving all untouched phase records.
+- Preview-only quota guard: Workers KV binding `STORY_AI_LIMITS`, maximum eight AI requests per UTC day across the Preview environment; each request has a bounded output-token limit. If the guard is unavailable, the endpoint fails closed.
+- The Workers AI and KV bindings are configured under Wrangler `env.preview` only. No binding is added to `env.production`; production branch and deployment remain unchanged.
+- Workers AI Free allocation is 10,000 Neurons/day. This Preview uses a request cap as an additional guard; exceeding Cloudflare's free allocation may be billable on a Paid Workers plan, so no plan upgrade or paid service is authorized by this implementation.
+- The Preview does not persist scripts to a database. Drafts and approvals remain in the current browser session until a persistence workflow is separately designed and approved.
