@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { deleteScript, listScripts, saveScript, type ScriptRecord, type ScriptVersion } from "./lib/script-storage";
 
-type Page = "home" | "ideas" | "story" | "library";
+type Page = "home" | "ideas" | "story" | "library" | "director";
 type Category = { slug: string; name: string; icon: string; description: string; coverage: string };
 type Idea = { id: string; title: string; hook: string; summary: string; format: string; score: number; reason: string; category: string; sourceType?: "trend" | "news"; publishedAt?: string; source?: string; sourceUrl?: string; evidenceUrl?: string; hashtag?: string; posts?: number; views?: number; rank?: number; trendPeriod?: string; checkedAt?: string; strongTrend?: boolean; contextSource?: string; contextUrl?: string; subcategories?: string[] };
 
@@ -264,7 +264,7 @@ function buildPreviewDraft(idea: Idea, totalSeconds: number): StoryDraft {
   return { sections, totalSeconds: safeDuration };
 }
 
-function StoryEngine({ idea, initialRecord, onBack, onHome, onLibrary }: { idea: Idea; initialRecord: ScriptRecord | null; onBack: () => void; onHome: () => void; onLibrary: () => void }) {
+function StoryEngine({ idea, initialRecord, onBack, onHome, onLibrary, onDirector }: { idea: Idea; initialRecord: ScriptRecord | null; onBack: () => void; onHome: () => void; onLibrary: () => void; onDirector: (script: string, duration: number) => void }) {
   const [duration, setDuration] = useState(initialRecord ? String(initialRecord.durationSeconds) : "120");
   const [customSeconds, setCustomSeconds] = useState(initialRecord?.durationSeconds || 120);
   const [draft, setDraft] = useState<StoryDraft>(() => initialRecord?.draft || buildPreviewDraft(idea, 120));
@@ -352,8 +352,47 @@ function StoryEngine({ idea, initialRecord, onBack, onHome, onLibrary }: { idea:
         {aiGenerated && <details className="script-version-history"><summary>Riwayat versi ({versions.length})</summary><div className="script-version-list">{[...versions].reverse().map((version, index) => <article className="script-version-item" key={version.id}><div><strong>{version.label}</strong><small>{new Date(version.createdAt).toLocaleString("id-ID")} · Versi {versions.length - index}</small><p>{version.script.slice(0, 180)}{version.script.length > 180 ? "…" : ""}</p></div><button className="back-home" onClick={() => restoreVersion(version)}>Pulihkan versi</button></article>)}</div></details>}
       </section>
       <section className="story-revision-panel"><div><span className="eyebrow">REVISI NASKAH</span><h2>Perkuat keseluruhan cerita</h2><p>Minta AI memperbaiki alur, konflik, emosi, rasa penasaran, atau penutup tanpa menampilkan teknik internal.</p></div><textarea aria-label="Instruksi revisi naskah" rows={3} disabled={!aiGenerated || isGenerating} value={revisionInstruction} onChange={(event) => setRevisionInstruction(event.target.value)} placeholder="Contoh: buat pembukaan lebih mengejutkan, konflik lebih kuat, dan penutup lebih memuaskan." /><button className="button-primary" onClick={reviseWholeScript} disabled={!aiGenerated || isGenerating || revisionInstruction.trim().length < 5}>{isGenerating ? "AI sedang merevisi..." : "Revisi naskah dengan AI ✦"}</button></section>
-      <section className="story-engine-footer"><div><span className="eyebrow">REVIEW & APPROVAL</span><h2>{approved ? "Naskah disetujui" : "Tinjau naskah sebelum lanjut"}</h2><p>Status persetujuan ikut tersimpan otomatis di Riwayat Naskah. Persetujuan belum mengirim naskah ke AI berikutnya.</p></div><div className="story-approval-actions"><button className="back-home" onClick={() => setApproved(false)}>Tandai perlu revisi</button><button className="button-primary" onClick={() => setApproved(true)} disabled={!aiGenerated || isGenerating}>Setujui naskah ✓</button></div></section>
+      <section className="story-engine-footer"><div><span className="eyebrow">REVIEW & APPROVAL</span><h2>{approved ? "Naskah disetujui" : "Tinjau naskah sebelum lanjut"}</h2><p>Status persetujuan ikut tersimpan otomatis di Riwayat Naskah. Persetujuan belum mengirim naskah ke AI berikutnya.</p></div><div className="story-approval-actions"><button className="back-home" onClick={() => setApproved(false)}>Tandai perlu revisi</button><button className="button-primary" onClick={() => setApproved(true)} disabled={!aiGenerated || isGenerating}>Setujui naskah ✓</button><button className="button-primary" onClick={() => onDirector(fullScript, draft.totalSeconds)} disabled={!aiGenerated || !approved || isGenerating || draft.totalSeconds !== 120}>Lanjut ke AI Director Engine →</button></div></section>
       <p className="story-scope-note">Ruang lingkup Story Engine: penulisan naskah saja. VO, visual produksi, storyboard, sound, editing, dan rendering ditangani tahap AI berikutnya.</p>
+    </main>
+  </div>;
+}
+
+
+
+type DirectorScene = { sceneNumber: number; phase: number; durationSeconds: number; voText: string; intent: string; visualStrategy: string; focus: string; pacing: "Cepat" | "Sedang" | "Melambat" | "Jeda Tahan" };
+function DirectorEngine({ script, duration, idea, onBack, onHome }: { script: string; duration: number; idea: Idea; onBack: () => void; onHome: () => void }) {
+  const [scenes, setScenes] = useState<DirectorScene[]>([]);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [error, setError] = useState("");
+  const [integrity, setIntegrity] = useState(false);
+  async function generate() {
+    if (isGenerating || duration !== 120 || !script.trim()) return;
+    setIsGenerating(true); setError(""); setIntegrity(false); setScenes([]);
+    try {
+      const response = await fetch("/api/director-generate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ script, durationSeconds: duration, ideaTitle: idea.title }) });
+      const payload = await response.json() as { scenes?: DirectorScene[]; error?: string; integrityVerified?: boolean };
+      if (!response.ok || !Array.isArray(payload.scenes)) throw new Error(payload.error || "Director Engine belum berhasil menyusun scene breakdown.");
+      setScenes(payload.scenes); setIntegrity(Boolean(payload.integrityVerified));
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Tidak dapat menghubungi AI Director Engine."); }
+    finally { setIsGenerating(false); }
+  }
+  const total = scenes.reduce((sum, scene) => sum + scene.durationSeconds, 0);
+  return <div className="workspace-page director-engine-page">
+    <header className="workspace-topbar"><div className="wrap workspace-topbar-inner"><Brand onClick={onHome} /><div className="workspace-top-actions"><span className="preview-pill"><i /> PREVIEW MODE</span><button className="back-home" onClick={onBack}>← Kembali ke Naskah</button><button className="back-home" onClick={onHome}>Beranda</button></div></div></header>
+    <main className="wrap director-main">
+      <div className="breadcrumb"><button onClick={onHome}>Beranda</button><span>/</span><button onClick={onBack}>02 · Narration Engine</button><span>/</span><strong>03 · AI Director Engine</strong></div>
+      <section className="director-intro"><div><span className="eyebrow">PHASE 03 · AI DIRECTOR ENGINE</span><h1>Atur perhatian.<br /><em>Bangun ketegangan.</em></h1><p>Terjemahkan naskah VO menjadi arahan psikologis dan alur perhatian penonton. Director menentukan apa yang harus dirasakan dan diperhatikan — bukan detail gambar atau teknik kamera.</p></div><div className="director-mark">03<span>DIRECTOR</span></div></section>
+      <section className="director-source-panel"><div className="director-panel-heading"><div><span className="eyebrow">INPUT DARI FASE 02</span><h2>{idea.title}</h2><p>Naskah sumber dikunci. Director hanya boleh membagi teks persis menjadi potongan VO.</p></div><span className="director-duration">120 DETIK</span></div><div className="director-source-meta"><span>Durasi sumber: {duration} detik</span><span>{script.trim().split(/\s+/).filter(Boolean).length} kata</span><span>Zero-Edit Rule aktif</span></div><details className="director-script-preview"><summary>Lihat naskah sumber yang dikunci</summary><p>{script}</p></details></section>
+      <section className="director-framework-grid">
+        <article><span>01</span><h3>Hitchcock</h3><p>Pengaturan informasi, suspense, kontras visual, dan bukti visual yang relevan.</p></article>
+        <article><span>02</span><h3>Spielberg</h3><p>Eye-trace vertikal 9:16, human scale, empati, dan kontrol tempo emosional.</p></article>
+        <article><span>03</span><h3>Batas tugas</h3><p>Tanpa istilah teknis kamera atau detail komposisi. Itu milik fase berikutnya.</p></article>
+      </section>
+      <section className="director-generate-panel"><div><span className="eyebrow">SCENE BREAKDOWN · 120 SECONDS</span><h2>18–24 adegan yang punya tujuan</h2><p>Setiap scene mempertahankan potongan VO asli, tujuan psikologis, strategi perhatian, fokus utama, dan pacing.</p></div><button className="button-primary" onClick={generate} disabled={isGenerating || duration !== 120}>{isGenerating ? "Director sedang menganalisis..." : scenes.length ? "Buat ulang scene breakdown ↻" : "Generate Scene Breakdown ✦"}</button></section>
+      {duration !== 120 && <div className="director-error">Versi Director Engine ini dikunci untuk naskah 120 detik. Sesuaikan durasi di Narration Engine terlebih dahulu.</div>}
+      {error && <div className="director-error" role="alert">{error}</div>}
+      {scenes.length > 0 && <><section className="director-result-heading"><div><span className="eyebrow">HASIL ANALISIS SUTRADARA</span><h2>{scenes.length} scene · {total} detik</h2><p>{integrity ? "✓ Pemeriksaan Zero-Edit Rule lulus: seluruh potongan VO sama persis dan berurutan dengan naskah sumber." : "Pemeriksaan integritas teks belum terkonfirmasi."}</p></div><span className="director-integrity">{integrity ? "TEXT LOCK VERIFIED" : "CHECK REQUIRED"}</span></section><section className="director-scene-list">{scenes.map((scene) => <article className="director-scene-card" key={scene.sceneNumber}><div className="director-scene-top"><strong>SCENE {String(scene.sceneNumber).padStart(2,"0")}</strong><span>Babak {scene.phase}</span><span>{scene.durationSeconds} detik</span></div><div className="director-vo"><small>POTONGAN NARASI VO · TEKS ASLI</small><p>“{scene.voText}”</p></div><div className="director-scene-fields"><div><small>TUJUAN ADEGAN · DIRECTOR'S INTENT</small><p>{scene.intent}</p></div><div><small>STRATEGI VISUAL · HITCHCOCK / SPIELBERG</small><p>{scene.visualStrategy}</p></div><div><small>FOKUS & EYE-TRACE</small><p>{scene.focus}</p></div><div><small>PACING</small><p><b>{scene.pacing}</b></p></div></div></article>)}</section><section className="director-handoff-note"><strong>Siap untuk Fase 04 — Storyboard Engine</strong><p>Output ini menetapkan tujuan psikologis, strategi perhatian, fokus, dan tempo. Detail gambar, komposisi, shot, serta teknik kamera tetap menjadi tanggung jawab engine berikutnya.</p></section></>}
     </main>
   </div>;
 }
@@ -361,7 +400,7 @@ function StoryEngine({ idea, initialRecord, onBack, onHome, onLibrary }: { idea:
 export default function App() {
   const [page, setPage] = useState<Page>("home");
   const [savedIdea, setSavedIdea] = useState<Idea | null>(null);
-  const [selectedScript, setSelectedScript] = useState<ScriptRecord | null>(null);
+  const [selectedScript, setSelectedScript] = useState<ScriptRecord | null>(null);\n  const [directorSource, setDirectorSource] = useState<{ script: string; duration: number; idea: Idea } | null>(null);
   function startDiscovery() { setPage("ideas"); window.scrollTo({ top: 0, behavior: "smooth" }); }
   function openLibrary() { setPage("library"); window.scrollTo({ top: 0, behavior: "smooth" }); }
   function chooseIdea(idea: Idea) { setSavedIdea(idea); setSelectedScript(null); }
@@ -369,8 +408,8 @@ export default function App() {
   function openSavedScript(record: ScriptRecord) { setSelectedScript(record); setSavedIdea(record.idea as Idea); setPage("story"); window.scrollTo({ top: 0, behavior: "smooth" }); }
   function goHome() { setPage("home"); window.scrollTo({ top: 0, behavior: "smooth" }); }
   if (page === "home") return <HomePage onStart={startDiscovery} onLibrary={openLibrary} />;
-  if (page === "library") return <ScriptLibrary onHome={goHome} onOpen={openSavedScript} />;
-  if (page === "story" && savedIdea) return <StoryEngine key={selectedScript?.id || savedIdea.id} idea={savedIdea} initialRecord={selectedScript} onBack={() => { setPage("ideas"); window.scrollTo({ top: 0, behavior: "smooth" }); }} onHome={goHome} onLibrary={openLibrary} />;
+  if (page === "library") return <ScriptLibrary onHome={goHome} onOpen={openSavedScript} />;\n  if (page === "director" && directorSource) return <DirectorEngine script={directorSource.script} duration={directorSource.duration} idea={directorSource.idea} onBack={() => setPage("story")} onHome={goHome} />;
+  if (page === "story" && savedIdea) return <StoryEngine key={selectedScript?.id || savedIdea.id} idea={savedIdea} initialRecord={selectedScript} onBack={() => { setPage("ideas"); window.scrollTo({ top: 0, behavior: "smooth" }); }} onHome={goHome} onLibrary={openLibrary} onDirector={(script, duration) => { setDirectorSource({ script, duration, idea: savedIdea }); setPage("director"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />;
   return <IdeaDiscovery onHome={goHome} onSaveIdea={chooseIdea} onContinue={continueToStory} onLibrary={openLibrary} savedIdea={savedIdea} />;
 }
 
