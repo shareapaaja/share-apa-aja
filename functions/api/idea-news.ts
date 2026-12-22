@@ -66,11 +66,11 @@ export async function onRequestGet({request}:{request:Request}):Promise<Response
  const results=await Promise.allSettled(selectedFeeds.map(async feed=>{
   const response=await fetch(feed.url,{headers:{Accept:"application/rss+xml, application/xml, text/xml"},signal:AbortSignal.timeout(7000)});
   if(!response.ok)throw new Error("Feed returned "+response.status);
-  return parseFeed(await response.text(),feed);
+  return {source:feed.source,items:parseFeed(await response.text(),feed)};
  }));
  const good=results.filter((x):x is PromiseFulfilledResult<ReturnType<typeof parseFeed>>=>x.status==="fulfilled");
  const seen=new Set<string>(), keywords=KEYWORDS[category]||[];
- const news=good.flatMap(x=>x.value).filter(item=>{
+ const news=good.flatMap(x=>x.value.items).filter(item=>{
   const key=item.url.toLowerCase().replace(/[#?].*$/,""); if(seen.has(key))return false; seen.add(key);
   const text=(item.title+" "+item.summary).toLocaleLowerCase("id-ID");
   return !item.broad||keywords.some(word=>text.includes(word));
