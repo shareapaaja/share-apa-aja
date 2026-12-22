@@ -5,28 +5,19 @@ type Category = { slug: string; name: string; icon: string; description: string;
 type Idea = { id: string; title: string; hook: string; summary: string; format: string; score: number; reason: string; category: string; sourceType?: "trend" | "news"; publishedAt?: string; source?: string; sourceUrl?: string; evidenceUrl?: string; hashtag?: string; posts?: number; views?: number; rank?: number; trendPeriod?: string; checkedAt?: string; strongTrend?: boolean; contextSource?: string; contextUrl?: string; subcategories?: string[] };
 
 const categories: Category[] = [
-  { slug: "edukasi", name: "Edukasi", icon: "✳", description: "Pengetahuan, penjelasan, dan hal baru yang mudah dipahami.", coverage: "19 subkategori" },
-  { slug: "teknologi", name: "Teknologi", icon: "⌘", description: "Gadget, AI, aplikasi, internet, dan inovasi digital.", coverage: "Cakupan luas" },
-  { slug: "sains", name: "Sains", icon: "⚗", description: "Fenomena alam, eksperimen, ruang angkasa, dan penemuan.", coverage: "Cakupan luas" },
-  { slug: "sejarah", name: "Sejarah", icon: "⌛", description: "Peristiwa, tokoh, tempat, dan kisah dari masa lalu.", coverage: "Terkurasi" },
-  { slug: "alam", name: "Alam & Lingkungan", icon: "❋", description: "Bumi, cuaca, ekosistem, dan isu lingkungan.", coverage: "Terkurasi" },
-  { slug: "hewan", name: "Hewan", icon: "♧", description: "Satwa, perilaku unik, habitat, dan konservasi.", coverage: "Cakupan luas" },
-  { slug: "kesehatan", name: "Kesehatan", icon: "✚", description: "Kebiasaan sehat dan pengetahuan kesehatan umum.", coverage: "Terkurasi" },
-  { slug: "finansial", name: "Finansial", icon: "◈", description: "Literasi keuangan, ekonomi, dan pengelolaan uang.", coverage: "Terkurasi" },
-  { slug: "gaming", name: "Gaming", icon: "▣", description: "Game, update, strategi, dan budaya gaming.", coverage: "Cakupan luas" },
-  { slug: "olahraga", name: "Olahraga", icon: "◎", description: "Sepak bola, atlet, kompetisi, dan cerita olahraga.", coverage: "Cakupan luas" },
-  { slug: "budaya", name: "Budaya", icon: "❖", description: "Tradisi, bahasa, kebiasaan, dan budaya populer.", coverage: "Terkurasi" },
-  { slug: "kuliner", name: "Kuliner", icon: "♨", description: "Makanan, asal-usul hidangan, dan cerita di balik rasa.", coverage: "Cakupan luas" },
-  { slug: "travel", name: "Travel", icon: "⌖", description: "Destinasi, tempat tersembunyi, dan kisah perjalanan.", coverage: "Terkurasi" },
-  { slug: "misteri", name: "Kisah & Misteri", icon: "◉", description: "Misteri sejarah, fenomena, dan kisah penuh tanda tanya.", coverage: "Terkurasi" },
+  { slug: "sains", name: "Sains & Eksperimen", icon: "⚗", description: "Penemuan ilmiah, eksperimen, biologi, fisika, dan kimia.", coverage: "Ilmu pengetahuan" },
+  { slug: "antariksa", name: "Antariksa & Alam Semesta", icon: "✦", description: "Planet, bintang, galaksi, astronomi, dan eksplorasi ruang angkasa.", coverage: "Astronomi" },
+  { slug: "sejarah", name: "Sejarah & Peradaban", icon: "⌛", description: "Sejarah dunia, kerajaan, tokoh, arkeologi, dan peristiwa penting.", coverage: "Masa lalu" },
+  { slug: "psikologi", name: "Psikologi & Perilaku Manusia", icon: "◉", description: "Cara kerja otak, emosi, kebiasaan, komunikasi, dan perilaku sosial.", coverage: "Manusia" },
+  { slug: "kesehatan", name: "Kesehatan & Tubuh Manusia", icon: "✚", description: "Anatomi, nutrisi, kesehatan, tidur, dan cara tubuh bekerja.", coverage: "Tubuh manusia" },
+  { slug: "teknologi", name: "Teknologi & Kecerdasan Buatan", icon: "⌘", description: "AI, robotika, komputer, internet, inovasi, dan teknologi masa depan.", coverage: "Inovasi" },
+  { slug: "hewan", name: "Hewan & Dunia Satwa", icon: "♧", description: "Fakta hewan, insting, evolusi, habitat, dan perilaku satwa.", coverage: "Dunia satwa" },
+  { slug: "alam", name: "Alam & Lingkungan", icon: "❋", description: "Iklim, bencana alam, laut, ekosistem, dan konservasi.", coverage: "Planet bumi" },
+  { slug: "finansial", name: "Ekonomi & Literasi Keuangan", icon: "◈", description: "Uang, inflasi, investasi, bisnis, dan ekonomi dunia.", coverage: "Ekonomi" },
+  { slug: "budaya", name: "Budaya & Kehidupan Sosial", icon: "❖", description: "Tradisi, bahasa, antropologi, dan fenomena kehidupan masyarakat.", coverage: "Masyarakat" },
+  { slug: "rekayasa", name: "Penemuan & Rekayasa", icon: "⚙", description: "Mesin, konstruksi, transportasi, teknologi terapan, dan cara kerja benda.", coverage: "Cara kerja dunia" },
+  { slug: "geografi", name: "Geografi & Dunia", icon: "⌖", description: "Negara, wilayah, peta, tempat unik, dan fenomena geografis.", coverage: "Bumi & tempat" },
 ];
-
-const educationTopics = [
-  "Sains populer", "Sejarah dunia", "Sejarah Indonesia", "Geografi", "Astronomi", "Teknologi",
-  "Psikologi umum", "Ekonomi dasar", "Literasi keuangan", "Biologi", "Fisika", "Kimia",
-  "Matematika", "Bahasa dan linguistik", "Budaya dunia", "Lingkungan", "Hewan", "Kesehatan umum", "Fakta sehari-hari",
-];
-
 const workflow = [
   { number: "01", icon: "✳", title: "Temukan Ide", text: "Gali topik dan pilih sudut cerita yang paling kuat." },
   { number: "02", icon: "✎", title: "Bangun Cerita", text: "Susun hook, konflik, alur, dan payoff yang jelas." },
@@ -101,7 +92,6 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, savedIdea }: { onHome: 
   const [categoryQuery, setCategoryQuery] = useState("");
   const [topicQuery, setTopicQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
-  const [selectedSubcategory, setSelectedSubcategory] = useState("");
   const [ideas, setIdeas] = useState<Idea[]>([]);
   const [newsIdeas, setNewsIdeas] = useState<Idea[]>([]);
   const [newsError, setNewsError] = useState("");
@@ -118,14 +108,13 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, savedIdea }: { onHome: 
 
   function chooseCategory(category: Category) {
     setSelectedCategory(category);
-    setSelectedSubcategory(category.slug === "edukasi" ? "Fakta sehari-hari" : "");
     setIdeas([]);
     setNewsIdeas([]); setNewsError(""); setNewsSourceStatus("");
     setHasSearched(false);
   }
 
   async function discover() {
-    if (!selectedCategory || isSearching || (selectedCategory.slug === "edukasi" && !selectedSubcategory)) return;
+    if (!selectedCategory || isSearching) return;
     setIsSearching(true); setHasSearched(false); setSourceError(""); setNewsError(""); setNewsSourceStatus(""); setIdeas([]); setNewsIdeas([]);
     const focus = topicQuery.trim().toLocaleLowerCase("id-ID");
     const trendTask = fetch(`/api/idea-trends?category=${encodeURIComponent(selectedCategory.slug)}`, { cache: "no-store" })
@@ -136,7 +125,6 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, savedIdea }: { onHome: 
     if (trendResult.status === "fulfilled") {
       const payload = trendResult.value;
       const matchingIdeas = (payload.ideas || []).filter((item: any) => item.score >= 60)
-        .filter((item: any) => selectedCategory.slug !== "edukasi" || item.subcategories?.includes(selectedSubcategory))
         .filter((item: any) => !focus || (item.title + " " + item.hook + " " + item.summary + " " + item.hashtag).toLocaleLowerCase("id-ID").includes(focus))
         .slice(0, 5).map((item: any) => ({ ...item, sourceType: "trend" as const,
           reason: `Peringkat #${item.rank} · ${Number(item.posts || 0).toLocaleString("id-ID")} unggahan · ${Number(item.views || 0).toLocaleString("id-ID")} tayangan · periode ${item.trendPeriod}` }));
@@ -166,22 +154,21 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, savedIdea }: { onHome: 
     <header className="workspace-topbar"><div className="wrap workspace-topbar-inner"><Brand onClick={onHome} /><div className="workspace-top-actions"><span className="preview-pill"><i /> PREVIEW MODE</span><button className="back-home" onClick={onHome}>← Beranda</button></div></div></header>
     <main className="wrap discovery-main">
       <div className="breadcrumb"><button onClick={onHome}>Beranda</button><span>/</span><strong>01 · Idea Discovery</strong></div>
-      <section className="discovery-intro"><div><span className="eyebrow">PHASE 01 · IDEA DISCOVERY</span><h1>Mulai dari ide<br /><em>yang punya cerita.</em></h1><p>Pilih kategori, tentukan fokus topik, lalu temukan beberapa arah cerita untuk dikembangkan menjadi konten video pendek.</p></div><div className="intro-mark">01<span>IDEA</span></div></section>
+      <section className="discovery-intro"><div><span className="eyebrow">PHASE 01 · IDEA DISCOVERY</span><h1>Mulai dari ide<br /><em>yang punya cerita.</em></h1><p>Pilih bidang pengetahuan, tentukan fokus topik, lalu temukan beberapa arah cerita untuk dikembangkan menjadi konten video pendek.</p></div><div className="intro-mark">01<span>IDEA</span></div></section>
 
       <section className="discovery-panel">
-        <div className="panel-heading"><div><span className="eyebrow">STEP 01 / CHOOSE A CATEGORY</span><h2>Pilih kategori konten</h2><p>Mulai dari bidang yang kamu minati. Kamu bisa mencari kategori lewat kolom di bawah.</p></div><span className="panel-count">14 KATEGORI</span></div>
+        <div className="panel-heading"><div><span className="eyebrow">STEP 01 / CHOOSE A CATEGORY</span><h2>Pilih bidang edukasi</h2><p>Mulai dari bidang yang kamu minati. Kamu bisa mencari kategori lewat kolom di bawah.</p></div><span className="panel-count">12 KATEGORI EDUKASI</span></div>
         <label className="field-label" htmlFor="category-search">Cari kategori</label>
-        <div className="search-field"><span>⌕</span><input id="category-search" value={categoryQuery} onChange={(e) => setCategoryQuery(e.target.value)} placeholder="Contoh: teknologi, hewan, edukasi..." /><kbd>⌘ K</kbd></div>
+        <div className="search-field"><span>⌕</span><input id="category-search" value={categoryQuery} onChange={(e) => setCategoryQuery(e.target.value)} placeholder="Contoh: antariksa, psikologi, sejarah..." /><kbd>⌘ K</kbd></div>
         <div className="category-grid">{visibleCategories.map((category) => <button key={category.slug} className={selectedCategory?.slug === category.slug ? "category-card selected" : "category-card"} onClick={() => chooseCategory(category)}><span className="category-icon">{category.icon}</span><strong>{category.name}</strong><small>{category.description}</small><em>{category.coverage}</em></button>)}</div>
         {visibleCategories.length === 0 && <div className="empty-state">Kategori tidak ditemukan. Coba kata kunci lain.</div>}
       </section>
 
       {selectedCategory && <section className="selection-panel">
         <div className="selection-title"><div><span className="eyebrow">STEP 02 / REFINE YOUR DIRECTION</span><h2>Perjelas arah pencarian</h2><p>Kategori terpilih: <strong>{selectedCategory.name}</strong></p></div><span className="selected-icon">{selectedCategory.icon}</span></div>
-        {selectedCategory.slug === "edukasi" && <div className="subcategory-area"><div className="subcat-heading"><strong>Subkategori Edukasi</strong><span>{educationTopics.length} pilihan</span></div><div className="subcategory-list">{educationTopics.map((topic) => <button key={topic} className={selectedSubcategory === topic ? "subcat-chip active" : "subcat-chip"} onClick={() => { setSelectedSubcategory(topic); setIdeas([]); setHasSearched(false); }}>{topic}</button>)}</div></div>}
         <label className="field-label" htmlFor="topic-query">Topik khusus <span>Opsional</span></label>
         <div className="search-field topic-field"><span>✳</span><input id="topic-query" value={topicQuery} onChange={(e) => setTopicQuery(e.target.value)} placeholder="Contoh: fakta luar angkasa, sejarah sepak bola..." /><button onClick={() => setTopicQuery("")} disabled={!topicQuery}>Bersihkan</button></div>
-        <div className="discovery-action"><span>{selectedSubcategory && selectedCategory.slug === "edukasi" ? `Fokus: ${selectedSubcategory}` : `Kategori: ${selectedCategory.name}`} · Tren TikTok terverifikasi + berita multi-sumber</span><button className="button-primary" onClick={discover} disabled={isSearching || (selectedCategory.slug === "edukasi" && !selectedSubcategory)}>{isSearching ? "Mencari tren TikTok & berita multi-sumber..." : "Cari Ide ↗"}</button></div>
+        <div className="discovery-action"><span>Fokus: {selectedCategory.name} · Tren TikTok terverifikasi + berita multi-sumber</span><button className="button-primary" onClick={discover} disabled={isSearching}>{isSearching ? "Mencari tren TikTok & berita multi-sumber..." : "Cari Ide ↗"}</button></div>
       </section>}
 
       {isSearching && <div className="search-state"><span className="spinner" /> Mengambil data tren TikTok dan artikel dari berbagai penerbit...</div>}
