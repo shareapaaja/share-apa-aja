@@ -471,3 +471,30 @@ button:focus-visible,a:focus-visible,input:focus-visible{
 .story-input-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}.story-input-field{display:flex;flex-direction:column;gap:7px;color:#315e7a;font-size:9px;font-weight:850}.story-input-field textarea{width:100%;min-height:78px;resize:vertical;padding:10px;border:1px solid #d8e6ee;border-radius:9px;background:#fbfdfe;color:#214b67;font:500 10px/1.6 "DM Sans";outline:none}.story-input-field textarea:focus{border-color:#75afd0;box-shadow:0 0 0 3px rgba(54,139,184,.1)}.story-input-field textarea::placeholder{color:#9aafbd}
 .story-engine-footer{align-items:center;margin-top:16px}.story-engine-footer h2{margin-bottom:5px}.story-engine-footer .back-home{flex-shrink:0}
 @media(max-width:720px){.story-intro{align-items:flex-start}.story-duration{width:84px;height:84px;border-radius:18px}.story-duration strong{font-size:30px}.story-source-card,.story-framework-note{flex-direction:column}.story-source-hook{max-width:none;min-width:0;width:100%}.story-value-arc{align-items:stretch}.story-value-arc>div{min-width:100%}.value-arrow{display:none}.story-method-grid,.story-input-grid{grid-template-columns:1fr}.story-phase-card{padding:15px}.story-progress{align-items:stretch;flex-direction:column}.story-progress-track{width:100%}.story-engine-footer{align-items:flex-start;flex-direction:column}.story-phase-head h2{font-size:14px}}
+
+
+/* AI Story Engine — adaptive script-only workspace */
+.story-duration-control,.story-preview-notice{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-top:14px;padding:18px 20px;border:1px solid rgba(255,255,255,.96);border-radius:15px;background:linear-gradient(145deg,#fff,#d9dce0);box-shadow:0 10px 24px rgba(37,84,111,.07)}
+.story-duration-control label,.story-revision-editor label{display:block;color:#244d68;font-size:11px;font-weight:900}
+.story-duration-control p,.story-preview-notice p{margin:5px 0 0;color:#668397;font-size:10px;line-height:1.6}
+.story-duration-options{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.story-duration-options select,.story-duration-options input{min-height:38px;padding:0 10px;border:1px solid #cbdde7;border-radius:8px;background:#f9fcfe;color:#214b67;font:700 10px "DM Sans"}
+.story-preview-notice{align-items:flex-start;border-color:#e7d5a9;background:linear-gradient(145deg,#fffaf0,#e9dfc8)}
+.story-preview-notice strong{color:#765c27;font-size:11px}
+.story-preview-notice p{color:#786b51}
+.story-preview-notice>button{border:0;background:transparent;color:#765c27;font-size:20px;cursor:pointer}
+.story-generated-content{display:grid;gap:12px;margin-top:15px}
+.story-generated-content>div{padding:13px;border-radius:10px;background:#f5f8fa;border:1px solid #e1eaf0}
+.story-generated-content p{margin:6px 0 0;color:#49677a;font-size:11px;line-height:1.75}
+.story-script-block{background:#fffdf8!important;border-color:#e8ddc7!important}
+.story-script-block p{color:#293f4e;font-size:13px;line-height:1.85}
+.story-transition{background:#f0f8fc!important;border-color:#d4e8f3!important}
+.story-transition strong{color:#28749e;font-size:10px}
+.story-phase-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;color:#668397;font-size:9px;font-weight:800}
+.story-revision-editor{display:grid;gap:10px;margin-top:14px;padding:14px;border:1px solid #b9d7e7;border-radius:11px;background:#eef7fb}
+.story-revision-editor textarea{width:100%;padding:12px;border:1px solid #cbdde7;border-radius:8px;background:#fff;color:#214b67;font:500 12px/1.7 "DM Sans"}
+.story-revision-editor>div,.story-approval-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.story-scope-note{margin:14px 0 0;color:#ead8df;font-size:10px;line-height:1.7;text-align:center}
+.story-engine-footer{flex-wrap:wrap}
+.story-approval-actions{align-items:center}
+@media(max-width:720px){.story-duration-control,.story-preview-notice{align-items:stretch;flex-direction:column}.story-duration-options{align-items:stretch;flex-direction:column}.story-duration-options select,.story-duration-options input,.story-duration-options button{width:100%}.story-phase-actions{align-items:flex-start;flex-direction:column}}
