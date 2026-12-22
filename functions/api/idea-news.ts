@@ -27,7 +27,7 @@ const KEYWORDS: Record<string,string[]> = {
   teknologi:["teknologi","digital","internet","aplikasi","gadget","ponsel","kecerdasan buatan","artificial intelligence","inovasi digital","startup","software","robot","komputer","siber","perangkat"],
   sains:["sains","ilmiah","riset","penelitian","ilmuwan","antariksa","astronomi","nasa","fisika","kimia","biologi","eksperimen","penemuan ilmiah","laboratorium"],
   sejarah:["sejarah","arkeologi","museum","warisan sejarah","kerajaan","peradaban","fosil","situs purbakala","artefak","sejarah indonesia"],
-  alam:["lingkungan","iklim","hutan","laut","bumi","cuaca","sampah","konservasi","bencana alam","polusi","pemanasan global","ekosistem","keanekaragaman hayati"],
+  alam:["lingkungan","iklim","hutan","pencemaran","sampah","konservasi","bencana alam","polusi","pemanasan global","ekosistem","keanekaragaman hayati","perubahan iklim"],
   hewan:["hewan","satwa","fauna","habitat","konservasi satwa","spesies","mamalia","burung","ikan","reptil","kucing","anjing","satwa liar"],
   kesehatan:["kesehatan","medis","dokter","rumah sakit","penyakit","gizi","nutrisi","kesehatan mental","vaksin","obat","pasien","pengobatan"],
   finansial:["ekonomi","keuangan","rupiah","bank","bisnis","pasar keuangan","investasi","inflasi","saham","kripto","crypto","bitcoin","pajak","perbankan","suku bunga"],
@@ -36,7 +36,7 @@ const KEYWORDS: Record<string,string[]> = {
   budaya:["budaya","tradisi","seni","film","musik","bahasa","festival","warisan budaya","tari","teater","pameran","selebritas","hiburan"],
   kuliner:["kuliner","makanan","masakan","restoran","pangan","resep","chef","minuman","kopi","jajanan","hidangan"],
   travel:["wisata","pariwisata","liburan","destinasi","hotel","perjalanan","turis","penerbangan","bandara","pendakian","tempat wisata"],
-  misteri:["misteri","fenomena misterius","belum terpecahkan","penyelidikan","legenda","teka-teki","urban legend","anomali","fenomena aneh"],
+  misteri:["misteri","fenomena misterius","belum terpecahkan","legenda","teka-teki","urban legend","anomali","fenomena aneh","kisah misteri"],
 };
 function normalizeText(value: string): string {
   return value.toLocaleLowerCase("id-ID").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^\p{L}\p{N}]+/gu," ").replace(/\s+/g," ").trim();
@@ -45,6 +45,12 @@ function termMatches(text: string, term: string): boolean {
   const normalizedText = " " + normalizeText(text) + " ";
   const normalizedTerm = normalizeText(term);
   return normalizedText.includes(" " + normalizedTerm + " ");
+}
+function publisherTrust(source: string): number {
+  const name = source.toLocaleLowerCase("id-ID");
+  if (name.includes("antara") || name.includes("bbc") || name.includes("kompas") || name.includes("tempo") || name.includes("cnn")) return 3;
+  if (name.includes("detik")) return 2;
+  return 1;
 }
 function relevance(item: {title:string;summary:string}, category: string) {
   const terms = KEYWORDS[category] || [];
@@ -91,7 +97,7 @@ export async function onRequestGet({request}:{request:Request}):Promise<Response
   const match=relevance(item,category);
   const ageHours=Number.isFinite(Date.parse(item.publishedAt))?Math.max(0,(Date.now()-Date.parse(item.publishedAt))/3600000):Infinity;
   const freshness=Number.isFinite(ageHours)?Math.max(0,Math.round(12-Math.min(12,ageHours/24))):0;
-  return {...item,relevanceScore:match.score,matchedTerms:match.matches,freshnessScore:freshness,relevant:match.relevant};
+  return {...item,relevanceScore:match.score,matchedTerms:match.matches,freshnessScore:freshness,publisherScore:trust,completenessScore:completeness,rankingScore:match.score*10+freshness+trust*2+completeness,relevant:match.relevant};
  }).filter(item=>item.relevant);
  const seenUrls=new Set<string>(),seenTitles=new Set<string>();
  const unique=candidates.filter(item=>{
@@ -99,8 +105,8 @@ export async function onRequestGet({request}:{request:Request}):Promise<Response
   const title=normalizeText(item.title);
   if(seenUrls.has(canonical)||seenTitles.has(title))return false;
   seenUrls.add(canonical);seenTitles.add(title);return true;
- }).sort((a,b)=>(b.relevanceScore*10+b.freshnessScore)-(a.relevanceScore*10+a.freshnessScore)||(Date.parse(b.publishedAt)||0)-(Date.parse(a.publishedAt)||0));
+ }).sort((a,b)=>b.rankingScore-a.rankingScore||(Date.parse(b.publishedAt)||0)-(Date.parse(a.publishedAt)||0));
  const news=unique.slice(0,7);
  if(!good.length)return Response.json({category,fetchedAt,sourcesAttempted:selectedFeeds.length,sourcesSucceeded:[],failedSources,newsCount:0,news:[],error:"Semua sumber berita sedang tidak dapat diakses."},{status:502,headers:{"Cache-Control":"no-store"}});
- return Response.json({category,fetchedAt,sourcesAttempted:selectedFeeds.length,sourcesSucceeded:succeededSources,failedSources,newsCount:news.length,maxResults:7,ranking:"category-relevance+freshness",news},{headers:{"Cache-Control":"public, max-age=300"}});
+ return Response.json({category,fetchedAt,sourcesAttempted:selectedFeeds.length,sourcesSucceeded:succeededSources,failedSources,newsCount:news.length,maxResults:7,ranking:"category-relevance+publisher-trust+freshness+summary-completeness",news},{headers:{"Cache-Control":"public, max-age=300"}});
 }
