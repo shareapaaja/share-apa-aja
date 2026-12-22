@@ -22,6 +22,14 @@ function validCurrentDraft(value: any): boolean {
   return !!value && Array.isArray(value.sections) && value.sections.length === 5 &&
     value.sections.every((section: any, index: number) => section?.id === PHASES[index].id && typeof section.script === "string" && section.script.length > 0);
 }
+function extractModelJson(result: any): any {
+  const response = result?.response;
+  if (typeof response === "string") return JSON.parse(response);
+  if (response && typeof response === "object") return response;
+  const content = result?.choices?.[0]?.message?.content;
+  if (typeof content === "string") return JSON.parse(content);
+  throw new Error("Model tidak mengembalikan JSON yang dapat dibaca.");
+}
 function normalizeSections(rawSections: any[], totalSeconds: number) {
   const weights = rawSections.map((section) => Math.max(1, Number(section?.duration) || 1));
   const totalWeight = weights.reduce((sum, value) => sum + value, 0);
@@ -127,7 +135,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       temperature: 0.72,
       top_p: 0.9,
     });
-    const parsed = JSON.parse(clean(result.response, 50000));
+    const parsed = extractModelJson(result);
     if (mode === "generate") {
       if (!Array.isArray(parsed.sections) || parsed.sections.length !== 5) throw new Error("Model tidak menghasilkan tepat lima fase.");
       const sections = normalizeSections(parsed.sections, totalSeconds);
