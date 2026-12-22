@@ -190,26 +190,20 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, savedIdea }: { onHome: 
 }
 
 
-const storyPhases = [
-  { id: "phase-1", title: "The Hook & Inciting Incident", snyder: "Opening Image", snyderRole: "Visual atau gambaran pembuka yang menarik perhatian.", mckee: "Inciting Incident", mckeeRole: "Menetapkan nilai awal dan pemicu masalah cerita.", weight: 10, purpose: "Buka dengan daya tarik kuat dan gangguan yang memulai cerita." },
-  { id: "phase-2", title: "Relatable Setup & Desire", snyder: "Save the Cat", snyderRole: "Membangun simpati dan kedekatan penonton.", mckee: "Object of Desire", mckeeRole: "Menetapkan tujuan jelas yang ingin dicapai.", weight: 20, purpose: "Bangun konteks yang relatable dan jelaskan tujuan tokoh." },
-  { id: "phase-3", title: "Fun & Games + Complications", snyder: "Fun & Games", snyderRole: "Menghadirkan janji cerita dengan tempo dinamis.", mckee: "Progressive Complications", mckeeRole: "Mengembangkan upaya dan komplikasi secara bertahap.", weight: 40, purpose: "Tunjukkan upaya, perkembangan, dan hambatan yang meningkat." },
-  { id: "phase-4", title: "All Is Lost + The Gap", snyder: "All Is Lost", snyderRole: "Menghadirkan titik terendah atau kejutan yang bermakna.", mckee: "The Gap", mckeeRole: "Memperlihatkan celah antara ekspektasi dan kenyataan.", weight: 15, purpose: "Hadapkan harapan dengan kenyataan dan munculkan titik terendah." },
-  { id: "phase-5", title: "Final Image & Value Shift", snyder: "Final Image", snyderRole: "Menghadirkan kontras yang terasa dengan pembukaan.", mckee: "Value Shift", mckeeRole: "Menunjukkan perubahan nilai menuju solusi atau akhir yang dipilih.", weight: 15, purpose: "Tutup dengan perubahan nilai dan payoff yang menjawab pembukaan." },
-];
+const previewSectionWeights = [10, 20, 40, 15, 15];
 
-type StorySection = { id: string; title: string; duration: number; script: string; narrative: string; transition: string; subBeats: Array<{ id: string; label: string; duration: number }> };
+type StorySection = { id: string; title?: string; duration: number; script: string; narrative: string; transition: string; subBeats: Array<{ id: string; label: string; duration: number }> };
 type StoryDraft = { sections: StorySection[]; totalSeconds: number; title?: string; premise?: string; audiencePromise?: string; warnings?: string[] };
 
 function buildPreviewDraft(idea: Idea, totalSeconds: number): StoryDraft {
   const safeDuration = Math.max(15, Math.min(900, Math.round(totalSeconds || 120)));
-  const weights = storyPhases.map((phase) => phase.weight);
+  const weights = previewSectionWeights;
   const totalWeight = weights.reduce((sum, value) => sum + value, 0);
   let elapsed = 0;
-  const sections = storyPhases.map((phase, index) => {
-    const duration = index === storyPhases.length - 1
+  const sections = previewSectionWeights.map((weight, index) => {
+    const duration = index === previewSectionWeights.length - 1
       ? safeDuration - elapsed
-      : Math.max(1, Math.round(safeDuration * phase.weight / totalWeight));
+      : Math.max(1, Math.round(safeDuration * weight / totalWeight));
     elapsed += duration;
     const subject = idea.title;
     const hook = idea.hook || subject;
@@ -237,8 +231,8 @@ function buildPreviewDraft(idea: Idea, totalSeconds: number): StoryDraft {
     ];
     const subBeatCount = Math.max(1, Math.min(6, Math.ceil(duration / 20)));
     const baseSubBeatDuration = Math.floor(duration / subBeatCount);
-    const subBeats = Array.from({ length: subBeatCount }, (_, subIndex) => ({ id: phase.id + "-sub-" + (subIndex + 1), label: subBeatCount === 1 ? "Alur utama" : ["Pengenalan", "Pengembangan", "Pendalaman", "Komplikasi", "Puncak", "Penghubung"][subIndex], duration: subIndex === subBeatCount - 1 ? duration - baseSubBeatDuration * (subBeatCount - 1) : baseSubBeatDuration }));
-    return { id: phase.id, title: phase.title, duration, script: scripts[index], narrative: narratives[index], transition: transitions[index], subBeats };
+    const subBeats = Array.from({ length: subBeatCount }, (_, subIndex) => ({ id: "phase-" + (index + 1) + "-sub-" + (subIndex + 1), label: subBeatCount === 1 ? "Alur utama" : ["Pengenalan", "Pengembangan", "Pendalaman", "Komplikasi", "Puncak", "Penghubung"][subIndex], duration: subIndex === subBeatCount - 1 ? duration - baseSubBeatDuration * (subBeatCount - 1) : baseSubBeatDuration }));
+    return { id: "phase-" + (index + 1), duration, script: scripts[index], narrative: narratives[index], transition: transitions[index], subBeats };
   });
   return { sections, totalSeconds: safeDuration };
 }
