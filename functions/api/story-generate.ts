@@ -101,7 +101,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       "\n- Ruang lingkup hanya penulisan naskah. Jangan menulis arahan VO produksi, pilihan suara, storyboard, shot list, visual production direction, musik, sound effect, subtitle, editing, atau rendering." +
       "\n- Keluarkan JSON valid saja dengan bentuk: {\"title\":\"...\",\"premise\":\"...\",\"audiencePromise\":\"...\",\"totalSeconds\":" + totalSeconds + ",\"sections\":[{\"id\":\"phase-1\",\"duration\":12,\"script\":\"naskah lengkap fase ini\",\"narrative\":\"fungsi dan perkembangan cerita\",\"transition\":\"jembatan ke fase berikutnya\",\"subBeats\":[{\"label\":\"...\"}]}],\"warnings\":[\"...\"]}. Isi sections dengan tepat lima objek phase-1 sampai phase-5. Durasi kelima fase harus berjumlah " + totalSeconds + ".";
   } else if (mode === "revise-script") {
-    userPrompt = "Revisi naskah cerita LENGKAP berikut berdasarkan instruksi pengguna. Kembalikan satu cerita utuh yang mengalir dari awal sampai akhir, bukan lima bagian berjudul, bukan outline, dan jangan menampilkan nama metode atau teknik penulisan. Pertahankan kesinambungan sebab-akibat, tokoh/contoh utama, tujuan, konflik, perkembangan emosi, rasa penasaran, serta payoff. Kembalikan juga lima bagian internal berurutan, dengan naskah tiap fase dipisah agar dapat diteruskan ke proses berikutnya.\n\nIDE: " + JSON.stringify(ideaContext) +
+    userPrompt = "Revisi naskah cerita LENGKAP berikut berdasarkan instruksi pengguna. Kembalikan satu cerita utuh yang mengalir dari awal sampai akhir, bukan lima bagian berjudul, bukan outline, dan jangan menampilkan nama metode atau teknik penulisan. Pertahankan kesinambungan sebab-akibat, tokoh/contoh utama, tujuan, konflik, perkembangan emosi, rasa penasaran, serta payoff. Kembalikan juga lima bagian internal berurutan, dengan naskah tiap fase dipisah agar dapat diteruskan ke proses berikutnya. Format JSON wajib memuat script dan sections array berisi tepat lima objek berurutan dengan id phase-1 sampai phase-5; setiap objek memiliki script, duration, narrative, transition, dan subBeats.\n\nIDE: " + JSON.stringify(ideaContext) +
       "\nDURASI TARGET: " + totalSeconds + " detik.\nNASKAH SAAT INI:\n" + clean(body.currentScript, 24000) +
       "\nINSTRUKSI PENGGUNA: " + revisionInstruction +
       "\n\nRuang lingkup hanya penulisan naskah. Jangan menulis arahan produksi VO, storyboard, shot list, visual, musik, sound effect, subtitle, editing, atau rendering. Keluarkan JSON valid saja berbentuk {\"script\":\"naskah lengkap hasil revisi\"}.";
@@ -131,7 +131,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     });
     let parsed = extractModelJson(result);
     if (mode === "generate" && getSections(parsed).filter(Boolean).length !== 5) {
-      const retryPrompt = userPrompt + "\\n\\nPERBAIKAN WAJIB: respons sebelumnya tidak menghasilkan lima objek fase. Tulis ulang dari awal dan keluarkan tepat lima objek dalam array sections. Gunakan id phase-1 sampai phase-5 sesuai urutan. Jangan menggabungkan atau menghilangkan fase. Isi script tiap fase dengan naskah konkret, bukan outline. Keluarkan JSON saja.";
+      const retryPrompt = userPrompt + "\n\nPERBAIKAN WAJIB: respons sebelumnya tidak menghasilkan lima objek fase. Tulis ulang dari awal dan keluarkan tepat lima objek dalam array sections. Gunakan id phase-1 sampai phase-5 sesuai urutan. Jangan menggabungkan atau menghilangkan fase. Isi script tiap fase dengan naskah konkret, bukan outline. Keluarkan JSON saja.";
       result = await env.AI.run(MODEL, {
         messages: [
           { role: "system", content: "Perbaiki format dan kelengkapan naskah. Hasilkan tepat lima fase dalam array sections. Bahasa Indonesia jelas dan konkret. Jangan keluarkan teks di luar JSON." },
@@ -164,7 +164,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       if (rawSections.length !== 5 || rawSections.some((section) => !section || typeof section !== "object")) throw new Error("Revisi AI belum mengembalikan lima bagian internal. Coba ulangi revisi.");
       const sections = normalizeSections(rawSections, totalSeconds);
       if (sections.some((section) => section.script.length < 35)) throw new Error("Salah satu bagian hasil revisi terlalu pendek.");
-      const script = sections.map((section) => section.script).join("\\n\\n");
+      const script = sections.map((section) => section.script).join("\n\n");
       return json({ script, sections, totalSeconds, model: MODEL });
     }
     const index = PHASES.findIndex((phase) => phase.id === body.targetPhaseId);
