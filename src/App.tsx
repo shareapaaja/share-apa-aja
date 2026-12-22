@@ -275,9 +275,9 @@ function StoryEngine({ idea, onBack, onHome }: { idea: Idea; onBack: () => void;
     setIsGenerating(true); setAiError(""); setApproved(false);
     try {
       const response = await fetch("/api/story-generate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode: "revise-script", idea, durationSeconds: draft.totalSeconds, currentDraft: draft, currentScript: fullScript, revisionInstruction }) });
-      const payload = await response.json() as { script?: string; error?: string };
-      if (!response.ok || !payload.script) throw new Error(payload.error || "AI belum berhasil merevisi naskah.");
-      setScriptOverride(payload.script); setRevisionInstruction(""); setIsEditing(false);
+      const payload = await response.json() as { script?: string; sections?: StorySection[]; totalSeconds?: number; error?: string };
+      if (!response.ok || !payload.script || !payload.sections || payload.sections.length !== 5) throw new Error(payload.error || "AI belum berhasil merevisi naskah dan struktur fasenya.");
+      setDraft((current) => ({ ...current, sections: payload.sections!, totalSeconds: payload.totalSeconds || current.totalSeconds })); setScriptOverride(null); setRevisionInstruction(""); setIsEditing(false);
     } catch (error) { setAiError(error instanceof Error ? error.message : "Tidak dapat menghubungi AI Story Engine."); }
     finally { setIsGenerating(false); }
   }
