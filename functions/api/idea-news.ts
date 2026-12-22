@@ -68,7 +68,7 @@ export async function onRequestGet({request}:{request:Request}):Promise<Response
   if(!response.ok)throw new Error("Feed returned "+response.status);
   return {source:feed.source,items:parseFeed(await response.text(),feed)};
  }));
- const good=results.filter((x):x is PromiseFulfilledResult<{source:string;items:ReturnType<typeof parseFeed>}>>(x.status==="fulfilled");
+ const good=results.filter((x): x is PromiseFulfilledResult<{source:string;items:ReturnType<typeof parseFeed>}> => x.status==="fulfilled");
  const succeededSources=[...new Set(good.map(result=>result.value.source))];
  const failedSources=results.flatMap((result,index)=>result.status==="rejected"?[selectedFeeds[index].source]:[]);
  const seen=new Set<string>(), keywords=KEYWORDS[category]||[];
