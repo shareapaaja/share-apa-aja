@@ -41,14 +41,22 @@ Engines must return structured output with:
 4. **All Is Lost + The Gap** — Snyder: All Is Lost (meaningful low point or surprise); McKee: The Gap (sharp contrast between expectation and reality).
 5. **Final Image & Value Shift** — Snyder: Final Image (contrasts with the opening); McKee: Value Shift (shows the final change in value toward a solution or intentionally chosen ending).
 
-**Adaptive timing and subdivision:**
+**Adaptive timing, word targets and subdivision:**
 - The target duration is configurable; default is 120 seconds.
+- News TikTok narration uses an indicative spoken pace of 130–155 Indonesian words per minute, with calibrated ranges: 30s 65–80 words; 45s 95–115; 60s 125–155; 90s 190–230; 120s 260–310; 150s 325–385; 180s 390–465; 240s 520–620; 300s 650–775. Other durations scale proportionally.
+- Allocate indicative word budgets across phases at approximately 12.5%, 16.7%, 37.5%, 20.8%, and 12.5%; the model may adapt slightly to the source and pacing.
+- For short durations compress sentences and focus on one central conflict; for longer durations deepen context, evidence and complications rather than adding filler.
+- If source material is insufficient, accuracy takes priority over word count and the engine must flag the limitation.
 - Allocate time across the five mandatory phases according to story complexity and pacing; the sample weight split is not a fixed rule.
 - Add as many internal sub-beats as needed inside a phase, especially for longer stories. Sub-beats never replace, reorder, omit, or change the paired mandatory phase functions.
-- The five phases must appear in every script, in order, and total estimated timing must match the requested duration within a declared tolerance.
+- The five phases must appear in every script, in order, and total estimated timing must match the requested duration.
+- Every script must plant one specific Open Loop in the opening and pay it off near the end. Do not create a false mystery or promise an answer unsupported by the source.
+- For factual/news topics, source URLs are references only: the model must not claim to have read an article unless its contents were supplied. Use only provided facts, distinguish claims from verified facts, and flag missing evidence.
+- The fourth phase must not force a catastrophe: for positive or low-conflict topics, use a genuine limitation, risk, unresolved question, or expectation/reality gap.
+- Internal quality control checks hook strength, audience relevance, clear objective, causal escalation, factual turning point, emotional/value shift, Open Loop payoff, natural spoken language and duration fit.
 - A shorter duration requires tighter writing, not deletion of a phase. A longer duration allows deeper development, not filler.
 
-**Output:** title, premise, audience promise, one complete flowing script column, estimated total duration, source/evidence references where factual claims are used, and warnings for unsupported facts. Internal phase records and narrative checks are never exposed as separate UI columns, headings, labels, or explanations to end users.
+**Output:** title, premise, audience promise, one complete flowing script column, estimated total duration, internal five-phase records, word count/target metadata, source/evidence references where factual claims are used, and warnings for unsupported facts. Internal phase records and narrative checks are never exposed as separate UI columns, headings, labels, or explanations to end users.
 
 **Must:** generate a complete coherent script automatically from the selected idea; preserve its evidence and scope; connect all five phases causally; make the ending answer the opening; support whole-script revisions; require user approval before handoff. The UI presents only one continuous manuscript column. Internal frameworks, phase names, beat labels, prompts, and structural breakdowns remain confidential implementation details.
 
