@@ -243,3 +243,7 @@ Validation rules:
 - Text fields have configurable length limits to prevent oversized model output.
 - Validate enums and reject unknown critical fields unless a compatible schema version explicitly allows them.
 - Do not accept model-provided owner IDs or approval claims as authorization; server assigns actor and approval metadata.
+
+
+## 5. Story Engine runtime response contract
+The Preview endpoint returns a generated draft with exactly five ordered phase records. Each phase contains script text, narrative function, transition, estimated duration and nested sub-beats. A phase revision returns only the revised phase record; the client must preserve all untouched phase IDs and content. The server normalizes timing so all five phase durations sum to the requested target duration.
