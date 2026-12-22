@@ -28,7 +28,8 @@ function extractModelJson(result: any): any {
   if (typeof content === "string") return JSON.parse(content);
   throw new Error("Model tidak mengembalikan JSON yang dapat dibaca.");
 }
-function getSections(parsed: any): any[] { if (Array.isArray(parsed?.sections)) return parsed.sections; if (Array.isArray(parsed?.phases)) return parsed.phases; if (parsed?.sections && typeof parsed.sections === "object") return PHASES.map((phase, index) => parsed.sections[phase.id] || parsed.sections["phase" + (index + 1)] || null); return PHASES.map((phase, index) => parsed?.[phase.id] || parsed?.["phase" + (index + 1)] || null); }\nfunction normalizeSections(rawSections: any[], totalSeconds: number) {
+function getSections(parsed: any): any[] { if (Array.isArray(parsed?.sections)) return parsed.sections; if (Array.isArray(parsed?.phases)) return parsed.phases; if (parsed?.sections && typeof parsed.sections === "object") return PHASES.map((phase, index) => parsed.sections[phase.id] || parsed.sections["phase" + (index + 1)] || null); return PHASES.map((phase, index) => parsed?.[phase.id] || parsed?.["phase" + (index + 1)] || null); }
+function normalizeSections(rawSections: any[], totalSeconds: number) {
   const weights = rawSections.map((section) => Math.max(1, Number(section?.duration) || 1));
   const totalWeight = weights.reduce((sum, value) => sum + value, 0);
   const remainingSeconds = totalSeconds - PHASES.length;
