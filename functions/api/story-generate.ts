@@ -1,9 +1,7 @@
 interface Env {
   AI?: { run: (model: string, input: Record<string, unknown>) => Promise<{ response?: string; [key: string]: unknown }> };
-  STORY_AI_LIMITS?: { get: (key: string) => Promise<string | null>; put: (key: string, value: string, options?: { expirationTtl?: number }) => Promise<void> };
 }
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
-const DAILY_REQUEST_LIMIT = 8;
 const MAX_OUTPUT_TOKENS = 3200;
 const PHASES = [
   { id: "phase-1", title: "The Hook & Inciting Incident", snyder: "Opening Image", mckee: "Inciting Incident", fn: "Opening Image menarik perhatian; Inciting Incident menetapkan nilai awal dan pemicu masalah." },
@@ -55,22 +53,12 @@ function normalizeSections(rawSections: any[], totalSeconds: number) {
     return { id: phase.id, title: phase.title, duration, script: clean(raw.script, 12000), narrative: clean(raw.narrative, 1600), transition: clean(raw.transition, 1000), subBeats };
   });
 }
-async function reserveDailySlot(env: Env): Promise<{ allowed: boolean; remaining: number }> {
-  if (!env.STORY_AI_LIMITS) throw new Error("Preview AI usage guard is not configured.");
-  const day = new Date().toISOString().slice(0, 10);
-  const key = "story-ai-preview:" + day;
-  const current = Number(await env.STORY_AI_LIMITS.get(key) || "0");
-  if (current >= DAILY_REQUEST_LIMIT) return { allowed: false, remaining: 0 };
-  const next = current + 1;
-  await env.STORY_AI_LIMITS.put(key, String(next), { expirationTtl: 172800 });
-  return { allowed: true, remaining: DAILY_REQUEST_LIMIT - next };
-}
+
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
   const origin = request.headers.get("Origin");
   if (origin && new URL(origin).host !== new URL(request.url).host) return json({ error: "Origin tidak diizinkan." }, 403);
   if (!env.AI) return json({ error: "Workers AI belum terhubung pada deployment Preview. Periksa binding AI." }, 503);
-  if (!env.STORY_AI_LIMITS) return json({ error: "Pengaman kuota Preview belum tersedia." }, 503);
   let body: any;
   try {
     const raw = await request.text();
@@ -94,10 +82,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   if (mode === "revise-phase" && (!validCurrentDraft(body.currentDraft) || !PHASES.some((phase) => phase.id === body.targetPhaseId))) return json({ error: "Data revisi tidak lengkap atau urutan fase tidak valid." }, 400);
   const revisionInstruction = clean(body.revisionInstruction, 1200);
   if (mode === "revise-phase" && revisionInstruction.length < 5) return json({ error: "Instruksi revisi terlalu singkat." }, 400);
-  let slot: { allowed: boolean; remaining: number };
-  try { slot = await reserveDailySlot(env); }
-  catch { return json({ error: "Pengaman kuota AI tidak dapat dibaca. Generate dihentikan agar tidak ada pemakaian tanpa batas." }, 503); }
-  if (!slot.allowed) return json({ error: "Batas Preview tercapai: maksimal 8 permintaan AI per hari untuk seluruh deployment Preview. Coba lagi setelah reset UTC." }, 429);
   const phaseContract = PHASES.map((phase, index) => (index + 1) + ". " + phase.title + "\n- Blake Snyder: " + phase.snyder + "\n- Robert McKee: " + phase.mckee + "\n- Fungsi wajib: " + phase.fn).join("\n");
   let userPrompt: string;
   if (mode === "generate") {
@@ -149,7 +133,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           warnings: Array.isArray(parsed.warnings) ? parsed.warnings.map((item: unknown) => clean(item, 500)).filter(Boolean).slice(0, 8) : [],
         },
         model: MODEL,
-        remainingPreviewRequests: slot.remaining,
       });
     }
     const index = PHASES.findIndex((phase) => phase.id === body.targetPhaseId);
@@ -165,7 +148,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     });
     const section = { ...current, script: clean(revised.script, 12000), narrative: clean(revised.narrative, 1600), transition: clean(revised.transition, 1000), subBeats };
     if (section.script.length < 35 || section.narrative.length < 10 || section.transition.length < 8) throw new Error("Hasil revisi AI belum lengkap.");
-    return json({ section, model: MODEL, remainingPreviewRequests: slot.remaining });
+    return json({ section, model: MODEL });
   } catch (error) {
     return json({ error: error instanceof Error ? error.message : "AI gagal menyusun naskah. Coba ulangi." }, 502);
   }
