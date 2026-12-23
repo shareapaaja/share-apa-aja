@@ -394,7 +394,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   });
   const candidates = [
     { url: primaryUrl, title, publisher: clean(idea.source, 200) || "Sumber berita pilihan", publishedAt: clean(idea.publishedAt, 100) },
-    { url: contextUrl, title: clean(idea.title, 300), publisher: clean(idea.contextSource, 200) || "Sumber kontekstual", publishedAt: "" },
+    ...(idea.sourceType === "api" ? [] : [{ url: contextUrl, title: clean(idea.title, 300), publisher: clean(idea.contextSource, 200) || "Sumber kontekstual", publishedAt: "" }]),
     ...feedItems.slice(0, 6),
     ...searchItems.slice(0, 6).map((item) => ({ url: item.url, title: item.title, publisher: item.publisher, publishedAt: item.publishedAt })),
   ].filter((item) => item.url);
@@ -490,7 +490,7 @@ FORMAT OUTPUT JSON VALID SAJA:
  "research":{"status":"sufficient","sources":[{"title":"judul artikel","publisher":"penerbit","url":"URL","publishedAt":"tanggal atau tidak tersedia","evidenceLevel":"Fakta utama | Konteks | Klaim"}],"crossCheckSummary":"ringkasan perbandingan sumber"},
  "warnings":["keterbatasan yang masih ada"]
 }
-Pilih bestHookIndex 0–2. Gunakan hanya sumber yang benar-benar diberikan. Jangan mengulang fakta yang sama pada semua bagian. RAW SEED WAJIB: Sebelum Creative Brief, hasilkan tepat satu fakta inti yang didukung sumber yang dibaca, satu sudut pandang edukasi, dan satu sudut pandang motivasi. Cantumkan minimal satu bukti berupa penerbit, URL, dan klaim spesifik yang benar-benar didukung isi sumber. Jika tidak ada fakta yang cukup kuat, hentikan dan beri warnings; jangan mengarang Raw Seed. Raw Seed adalah bahan mentah untuk Fase 2, bukan narasi atau naskah.\nCreative Brief harus padat, berupa poin kerja editorial, bukan tulisan untuk dibacakan.`;
+Pilih bestHookIndex 0–2. Gunakan hanya sumber yang benar-benar diberikan. Jangan mengulang fakta yang sama pada semua bagian. RAW SEED WAJIB: Sebelum Creative Brief, hasilkan tepat satu fakta inti yang didukung sumber yang dibaca, satu sudut pandang edukasi, dan satu sudut pandang motivasi. Cantumkan minimal dua bukti berupa penerbit, URL, dan klaim spesifik yang benar-benar didukung isi sumber, dari dua penerbit/domain independen. Jika tidak ada fakta yang cukup kuat, hentikan dan beri warnings; jangan mengarang Raw Seed. Raw Seed adalah bahan mentah untuk Fase 2, bukan narasi atau naskah.\nCreative Brief harus padat, berupa poin kerja editorial, bukan tulisan untuk dibacakan.`;
   try {
     const result = await env.AI.run(MODEL, {
       messages: [
@@ -504,12 +504,20 @@ Pilih bestHookIndex 0–2. Gunakan hanya sumber yang benar-benar diberikan. Jang
     });
     const raw = extractJson(result);
     const verifiedEvidenceSources = new Map(sources.map((item) => [item.url, item]));
+    const verifiedEvidence = Array.isArray(raw.rawSeed?.evidence)
+      ? raw.rawSeed.evidence.slice(0, 8).map((item: any) => {
+          const url = safeUrl(asString(item?.url, 1000));
+          const verifiedSource = verifiedEvidenceSources.get(url);
+          return verifiedSource ? { publisher: verifiedSource.publisher, url: verifiedSource.url, claim: asString(item?.claim, 700) } : null;
+        }).filter((item: any) => item && item.claim)
+          .filter((item: any, index: number, all: any[]) => all.findIndex((candidate) => candidate.url === item.url) === index)
+      : [];
     const brief = {
       rawSeed: {
         coreFact: asString(raw.rawSeed?.coreFact, 1000),
         educationalAngle: asString(raw.rawSeed?.educationalAngle, 1000),
         motivationalAngle: asString(raw.rawSeed?.motivationalAngle, 1000),
-        evidence: Array.isArray(raw.rawSeed?.evidence) ? raw.rawSeed.evidence.slice(0, 5).map((item: any) => { const url = safeUrl(asString(item?.url, 1000)); const verifiedSource = verifiedEvidenceSources.get(url); return verifiedSource ? { publisher: verifiedSource.publisher, url: verifiedSource.url, claim: asString(item?.claim, 700) } : null; }).filter((item: any) => item && item.claim) : [],
+        evidence: verifiedEvidence.slice(0, 5),
       },
       workingTitle: asString(raw.workingTitle, 200) || title,
       coreAngle: asString(raw.coreAngle, 1000),
@@ -557,7 +565,7 @@ Pilih bestHookIndex 0–2. Gunakan hanya sumber yang benar-benar diberikan. Jang
       },
       warnings: asStringArray(raw.warnings, 6),
     };
-    if (!brief.rawSeed.coreFact || !brief.rawSeed.educationalAngle || !brief.rawSeed.motivationalAngle || !brief.rawSeed.evidence.length || !brief.coreAngle || !brief.openLoop || brief.hooks.length !== 3 || !brief.research.crossCheckSummary) return json({ error: "Analisis belum lengkap. AI belum berhasil menyusun Creative Brief dari hasil riset.", research: { sourcesRead: sources.length } }, 502);
+    if (!brief.rawSeed.coreFact || !brief.rawSeed.educationalAngle || !brief.rawSeed.motivationalAngle || brief.rawSeed.evidence.length < 2 || new Set(brief.rawSeed.evidence.map((item) => item.url)).size < 2 || !brief.coreAngle || !brief.openLoop || brief.hooks.length !== 3 || !brief.research.crossCheckSummary) return json({ error: "Analisis belum lengkap. Raw Seed wajib didukung bukti dari minimal dua penerbit independen.", research: { sourcesRead: sources.length, verifiedEvidenceCount: brief.rawSeed.evidence.length } }, 502);
     return json({ brief, model: MODEL });
   } catch (error) {
     return json({ error: error instanceof Error ? error.message : "Analisis ide gagal." }, 502);
