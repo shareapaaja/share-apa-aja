@@ -470,6 +470,7 @@ function tag(raw:string,name:string):string {
 }
 const rssXmlParser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: "@_", textNodeName: "#text", parseTagValue: false, trimValues: true, processEntities: true, isArray: (name) => ["item", "entry"].includes(name.toLowerCase().split(":").pop() || "") });
 function parseFeed(xml: string, feed: Feed) {
+ if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new Error("RSS/Atom DTD and entity declarations are not supported.");
  const validation = XMLValidator.validate(xml);
  if (validation !== true) throw new Error("Malformed RSS/Atom XML.");
  const parsed = rssXmlParser.parse(xml);
