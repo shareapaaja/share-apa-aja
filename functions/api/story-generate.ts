@@ -212,8 +212,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           const repairedParsed = extractModelJson(repaired);
           const repairedSections = getSections(repairedParsed);
           if (repairedSections.length === 5 && repairedSections.every((section) => section && typeof section.script === "string" && section.script.trim().length > 0)) {
-            parsed = { ...parsed, ...repairedParsed };
-            candidateSections = repairedSections;
+            candidateSections = repairedSections.map((section: any, index: number) => ({
+              ...candidateSections[index],
+              ...section,
+              narrative: clean(section.narrative, 1600) || clean(candidateSections[index]?.narrative, 1600),
+              transition: clean(section.transition, 1000) || clean(candidateSections[index]?.transition, 1000),
+              subBeats: Array.isArray(section.subBeats) && section.subBeats.length ? section.subBeats : candidateSections[index]?.subBeats,
+            }));
+            parsed = { ...parsed, sections: candidateSections };
           }
           qualityWarnings = narrativeQualityIssues(candidateSections);
           if (qualityWarnings.length) qualityWarnings = ["Pemeriksaan otomatis masih mendeteksi kemungkinan pengulangan; tinjau naskah sebelum disetujui.", ...qualityWarnings].slice(0, 5);
