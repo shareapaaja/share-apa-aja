@@ -130,6 +130,19 @@ function extractArticle(html: string): string {
 function publisherFromUrl(value: string, fallback: string): string {
   try { return new URL(value).hostname.replace(/^www\./, ""); } catch { return fallback; }
 }
+function registrableDomain(value: string): string {
+  const labels = value.toLowerCase().replace(/^www\./, "").replace(/\.$/, "").split(".").filter(Boolean);
+  if (labels.length < 2) return labels[0] || value.toLowerCase();
+  const multiLabelSuffixes = new Set([
+    "co.id", "go.id", "ac.id", "or.id", "sch.id", "web.id", "mil.id", "net.id", "biz.id",
+    "co.uk", "org.uk", "gov.uk", "ac.uk", "com.au", "net.au", "org.au", "edu.au", "gov.au",
+    "co.nz", "org.nz", "net.nz", "com.sg", "com.my", "com.ph", "com.br", "com.mx", "com.tr",
+    "com.cn", "com.tw", "com.hk", "co.in", "net.in", "org.in", "co.za", "org.za", "com.ar",
+    "com.co", "com.pe", "com.ve", "com.ua", "com.pl", "com.es", "com.fr", "com.de", "com.it"
+  ]);
+  const suffix = labels.slice(-2).join(".");
+  return labels.slice(-(multiLabelSuffixes.has(suffix) ? 3 : 2)).join(".");
+}
 function parseGoogleNews(xml: string): Array<{ title: string; url: string; publisher: string; publishedAt: string }> {
   return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)].map((match) => {
     const raw = match[1], linkMatch = raw.match(/<link[^>]*>([\s\S]*?)<\/link>/i);
@@ -434,12 +447,12 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const readCandidates = read.filter((item): item is ResearchSource => !!item);
   const seenPublishers = new Set<string>();
   const sources = readCandidates.filter((item) => {
-    const publisher = publisherFromUrl(item.url, item.publisher).replace(/^www\./, "").toLowerCase();
+    const publisher = registrableDomain(publisherFromUrl(item.url, item.publisher));
     if (seenPublishers.has(publisher)) return false;
     seenPublishers.add(publisher);
     return true;
   });
-  const sourceDomains = new Set(sources.map((item) => publisherFromUrl(item.url, item.publisher)));
+  const sourceDomains = new Set(sources.map((item) => registrableDomain(publisherFromUrl(item.url, item.publisher))));
   if (sources.length < 2 || sourceDomains.size < 2) {
     return json({
       error: "Riset belum memiliki cukup bukti independen untuk membuat Creative Brief. Saya berhasil membaca " + sources.length + " sumber. Coba lagi nanti. Materi tambahan pengguna dapat memberi konteks, tetapi tidak menggantikan kewajiban riset dari sumber independen.",
