@@ -1,4 +1,4 @@
-import { XMLParser } from "fast-xml-parser";
+import { XMLParser, XMLValidator } from "fast-xml-parser";
 interface Env { UNESCO_API_KEY?: string; THEMEALDB_API_KEY?: string }
 type Feed = { source: string; url: string; broad?: boolean };
 const LEGACY_CATEGORY: Record<string, string> = {
@@ -53,10 +53,38 @@ const CATEGORY_SEARCH: Record<string, string> = {
   "seni-kreatif":"art creativity artists painting design",
   "tarian":"dance choreography traditional dance performing arts",
 };
+
+async function readLimitedText(response: Response, maxBytes: number): Promise<string> {
+  const declaredLength = Number(response.headers.get("content-length"));
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+    await response.body?.cancel();
+    throw new Error("Respons sumber melewati batas ukuran yang diizinkan.");
+  }
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new Error("Respons sumber melewati batas ukuran yang diizinkan.");
+      }
+      chunks.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return new TextDecoder().decode(bytes);
+}
 async function fetchJson(url: string, timeout = 6500): Promise<any> {
   const { response } = await fetchPublicUrl(url, { headers: { Accept: "application/json", "User-Agent": "ShareApaAjaStudio/1.0" }, signal: AbortSignal.timeout(timeout) });
   if (!response.ok) throw new Error("HTTP " + response.status);
-  return response.json();
+  return JSON.parse(await readLimitedText(response, 1_000_000));
 }
 async function discoverApiIdeas(category: string, env: Env): Promise<{ ideas: ApiIdea[]; diagnostics: string[] }> {
   const ideas: ApiIdea[] = [];
@@ -130,7 +158,7 @@ async function discoverApiIdeas(category: string, env: Env): Promise<{ ideas: Ap
   if (category === "tarian" && env.UNESCO_API_KEY) tasks.push({ name: "UNESCO Intangible Heritage", run: async () => {
     const { response } = await fetchPublicUrl("https://data.unesco.org/api/explore/v2.1/catalog/datasets/ich001/records?limit=10&where=title_en%20like%20%27%25dance%25%27", { headers: { Accept: "application/json", Authorization: "Apikey " + env.UNESCO_API_KEY }, signal: AbortSignal.timeout(6500) });
     if (!response.ok) throw new Error("HTTP " + response.status);
-    const data = await response.json();
+    const data = JSON.parse(await readLimitedText(response, 750_000));
     for (const item of data.results || []) add(item.title_en, item.description_en || "Warisan budaya takbenda yang tercatat dalam basis data UNESCO.", "https://ich.unesco.org/en/lists", "UNESCO Intangible Cultural Heritage");
   }});
   const results = await Promise.allSettled(tasks.map(async task => { await task.run(); return task.name; }));
@@ -182,7 +210,7 @@ async function discoverDirectoryFeeds(category: string): Promise<Feed[]> {
   const rsslyResults = await Promise.allSettled(pages.map(async (page) => {
     const { response } = await fetchPublicUrl("https://rssly.io/feeds/" + page, { signal: AbortSignal.timeout(5000), headers: { Accept: "text/html" } });
     if (!response.ok) throw new Error("RSSly " + page + " HTTP " + response.status);
-    return { page, html: await response.text() };
+    return { page, html: await readLimitedText(response, 450_000) };
   }));
   const discovered: Feed[] = [];
   for (const result of rsslyResults) {
@@ -198,7 +226,7 @@ async function discoverDirectoryFeeds(category: string): Promise<Feed[]> {
   try {
     const { response } = await fetchPublicUrl("https://feeder.co/knowledge-base/rss-content/popular-rss-feeds/", { signal: AbortSignal.timeout(6000), headers: { Accept: "text/html" } });
     if (response.ok) {
-      const html = await response.text();
+      const html = await readLimitedText(response, 450_000);
       const links = [...html.matchAll(/<a\b[^>]*href=["']([^"']*(?:add-feed|feeds\/new)[^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi)];
       const terms = CATEGORY_TERMS[category] || [];
       for (const match of links) {
@@ -424,6 +452,8 @@ function tag(raw:string,name:string):string {
 }
 const rssXmlParser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: "@_", textNodeName: "#text", parseTagValue: false, trimValues: true, processEntities: true, isArray: (name) => ["item", "entry"].includes(name.toLowerCase()) });
 function parseFeed(xml: string, feed: Feed) {
+ const validation = XMLValidator.validate(xml);
+ if (validation !== true) throw new Error("Malformed RSS/Atom XML.");
  const parsed = rssXmlParser.parse(xml);
  const channel = parsed?.rss?.channel || parsed?.feed || parsed?.["rdf:RDF"] || parsed;
  const rawItems = channel?.item || channel?.entry || parsed?.["rdf:RDF"]?.item || [];
@@ -440,7 +470,7 @@ function parseFeed(xml: string, feed: Feed) {
   const url = href || text(entry.guid);
   const summary = text(entry.description) || text(entry.summary) || text(entry["content:encoded"]) || text(entry.content) || text(entry.encoded);
   const publishedAt = text(entry.pubDate) || text(entry.published) || text(entry.updated) || text(entry["dc:date"]) || text(entry.date);
-  return { title: text(entry.title), summary: stripMarkup(summary).slice(0, 1200), url: url.trim(), publishedAt, source: feed.source, sourceUrl: feed.url };
+  return { title: text(entry.title), summary: stripMarkup(summary).slice(0, 1200), url: url.trim(), publishedAt, source: text(entry.source) || feed.source, sourceUrl: feed.url };
 }).filter((item: any) => item.title && /^https?:\/\//i.test(item.url));
 }
 function json(data:unknown,status=200):Response {
@@ -455,13 +485,19 @@ export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
  const directoryFeeds=await discoverDirectoryFeeds(category);
  const selectedFeeds=[...new Map([...feeds,...(CATEGORY_EXTRA_FEEDS[category] || []),...COMMON_FEEDS,...directoryFeeds].map(feed=>[normalizeFeedKey(feed.url),feed])).values()];
  const apiDiscoveryTask=discoverApiIdeas(category, env);
- const results=await Promise.allSettled(selectedFeeds.map(async feed=>{
+ const results: PromiseSettledResult<{source:string;items:ReturnType<typeof parseFeed>}>[] = [];
+ for (let offset = 0; offset < selectedFeeds.length; offset += 8) {
+  const batch = await Promise.allSettled(selectedFeeds.slice(offset, offset + 8).map(async feed=>{
   const { response } = await fetchPublicUrl(feed.url,{headers:{Accept:"application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9,*/*;q=0.5","User-Agent":"ShareApaAjaNewsBot/1.0 (+https://share-apa-aja.pages.dev)"} ,signal:AbortSignal.timeout(8500)});
   if(!response.ok)throw new Error("HTTP "+response.status);
-  const xml=await response.text();
-  if(!xml.trim()||(!xml.includes("<rss")&&!xml.includes("<feed")&&!xml.includes("<rdf:RDF")))throw new Error("Invalid RSS/Atom");
+  const xml=await readLimitedText(response, 1_000_000);
+  if(!xml.trim()||!/<(?:[\w.-]+:)?(?:rss|feed|rdf:RDF)\b/i.test(xml))throw new Error("Invalid RSS/Atom");
+  const validation = XMLValidator.validate(xml);
+  if (validation !== true) throw new Error("Malformed RSS/Atom XML");
   return {source:feed.source,items:parseFeed(xml,feed)};
  }));
+  results.push(...batch);
+ }
  const good=results.filter((x):x is PromiseFulfilledResult<{source:string;items:ReturnType<typeof parseFeed>}>=>x.status==="fulfilled");
  const failedSources=results.flatMap((result,index)=>result.status==="rejected"?[selectedFeeds[index].source]:[]);
  const allItems=good.flatMap(x=>x.value.items);
@@ -487,7 +523,8 @@ export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
    const url = "https://news.google.com/rss/search?q=" + encodeURIComponent(query + " when:7d") + "&hl=id&gl=ID&ceid=ID:id";
    const { response } = await fetchPublicUrl(url,{headers:{Accept:"application/rss+xml, application/xml;q=0.9,*/*;q=0.5","User-Agent":"ShareApaAjaStudio/1.0"},signal:AbortSignal.timeout(7000)});
    if (!response.ok) throw new Error("HTTP " + response.status);
-   const fallbackItems = parseFeed(await response.text(),{source:"Google News RSS Indonesia",url});
+   const fallbackXml = await readLimitedText(response, 750_000);
+   const fallbackItems = parseFeed(fallbackXml,{source:"Google News RSS Indonesia",url});
    allItems.push(...fallbackItems);
   } catch (error) { failedSources.push("Google News RSS fallback" + (error instanceof Error ? ": " + error.message : ": gagal")); }
  }
