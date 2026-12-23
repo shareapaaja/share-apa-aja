@@ -81,7 +81,7 @@ async function discoverDirectoryFeeds(category: string): Promise<Feed[]> {
   } catch { /* Feeder is optional; configured sources remain available. */ }
   const unique = new Map<string, Feed>();
   for (const feed of discovered) if (feed.url) unique.set(feed.url.replace(/\/$/, "").toLowerCase(), feed);
-  return [...unique.values()].slice(0, 40);
+  return [...unique.values()];
 }
 const COMMON_FEEDS: Feed[] = [
   {source:"ANTARA Terkini",url:"https://www.antaranews.com/rss/terkini.xml",broad:true},
@@ -310,5 +310,5 @@ export async function onRequestGet({request}:{request:Request}):Promise<Response
  const selected=fresh.length>=3?fresh.slice(0,7):[...fresh,...archive.slice(0,Math.max(0,7-fresh.length))].slice(0,7);
  const news=selected.map(item=>({...item, freshnessLabel:item.freshnessTier==="fresh"?"Terbaru · ≤48 jam":"Arsip terbaru · 2–7 hari"}));
  const sourcesSucceeded=good.filter(result=>result.value.items.length>0).map(result=>result.value.source);
- return json({category,fetchedAt,sourcesAttempted:selectedFeeds.length,sourcesSucceeded,failedSources,sourceCount:good.length,rawItems:allItems.length,matchedItems:unique.length,freshCount:fresh.length,archiveCount:archive.length,newsCount:news.length,maxResults:7, freshnessPolicy:"Prioritas 48 jam; arsip 2–7 hari hanya sebagai pengisi bila berita terbaru kurang dari 3; tanpa tanggal valid dikecualikan.",news});
+ return json({category,fetchedAt,directoryFeedsDiscovered:directoryFeeds.length,sourcesAttempted:selectedFeeds.length,sourcesSucceeded,failedSources,sourceCount:good.length,rawItems:allItems.length,matchedItems:unique.length,freshCount:fresh.length,archiveCount:archive.length,newsCount:news.length,maxResults:7, freshnessPolicy:"Prioritas 48 jam; arsip 2–7 hari hanya sebagai pengisi bila berita terbaru kurang dari 3; tanpa tanggal valid dikecualikan.",news});
 }
