@@ -136,7 +136,7 @@ function publisherTrust(source:string):number {
  const name=source.toLocaleLowerCase("id-ID");
  if(name.includes("antara")||name.includes("bbc")||name.includes("cna")||name.includes("nasa")||name.includes("sciencedaily")||name.includes("phys.org")||name.includes("scientific american")||name.includes("mongabay"))return 4;
  if(name.includes("tempo")||name.includes("kompas")||name.includes("cnn")||name.includes("cnbc")||name.includes("kontan")||name.includes("rri")||name.includes("republika"))return 3;
- if(name.includes("detik")||name.includes("kumparan")||name.includes("liputan6"))return 2;
+ if(name.includes("detik")||name.includes("kumparan")||name.includes("liputan6")||name.includes("okezone")||name.includes("tribun")||name.includes("sindonews")||name.includes("voi")||name.includes("media indonesia")||name.includes("jawapos")||name.includes("suara"))return 2;
  return 1;
 }
 function relevance(item:{title:string;summary:string},category:string) {
