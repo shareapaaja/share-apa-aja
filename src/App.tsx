@@ -164,14 +164,14 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
       const payload = newsResult.value;
       const succeeded = Array.isArray(payload.sourcesSucceeded) ? payload.sourcesSucceeded : [];
       const failed = Array.isArray(payload.failedSources) ? payload.failedSources : [];
-      setNewsSourceStatus(`${succeeded.length} sumber aktif${succeeded.length ? `: ${succeeded.join(", ")}` : ""}${failed.length ? ` · ${failed.length} sumber gagal: ${failed.join(", ")}` : ""}`);
+      setNewsSourceStatus(`${succeeded.length} sumber berisi artikel dari ${payload.sourcesAttempted || succeeded.length} feed yang diperiksa · ${payload.freshCount || 0} berita ≤48 jam${failed.length ? ` · ${failed.length} feed gagal` : ""}`);
       const articles = (payload.news || []).filter((item: any) => !focus || (item.title + " " + item.summary).toLocaleLowerCase("id-ID").includes(focus))
         .map((item: any, index: number) => ({ id: "news-" + selectedCategory.slug + "-" + index,
           title: item.title, hook: "Apa hal paling penting yang perlu dipahami dari kabar ini?",
           summary: item.summary || "Buka sumber asli untuk membaca konteks lengkap berita ini.", format: "Berita · explainer",
           score: 0, reason: `Relevansi kategori ${item.relevanceScore ?? "terverifikasi"} · sumber ${item.source}.`, category: selectedCategory.name,
           sourceType: "news" as const, source: item.source, sourceUrl: item.sourceUrl, evidenceUrl: item.url,
-          publishedAt: item.publishedAt, checkedAt: payload.fetchedAt }));
+          publishedAt: item.publishedAt, checkedAt: payload.fetchedAt, freshnessLabel: item.freshnessLabel, ageDays: item.ageDays, publisherScore: item.publisherScore }));
       setNewsIdeas(articles);
       if (!articles.length) setNewsError("Belum ada artikel yang cocok pada sumber berita kategori ini. Coba refresh atau hapus topik khusus.");
     } else { setNewsError(newsResult.reason instanceof Error ? newsResult.reason.message : "Data berita tidak dapat diakses."); setNewsSourceStatus("Status sumber tidak tersedia karena endpoint berita gagal."); }
