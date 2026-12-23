@@ -3,6 +3,7 @@ interface Env {
 }
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 type ResearchSource = { title: string; publisher: string; url: string; publishedAt: string; text: string };
+type FetchBudget = { remaining: number };
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
 }
@@ -73,12 +74,16 @@ function safePublicUrl(value: string): URL | null {
     return url;
   } catch { return null; }
 }
-async function fetchPublicUrl(value: string, init: RequestInit = {}): Promise<{ response: Response; url: string }> {
+async function fetchPublicUrl(value: string, init: RequestInit = {}, budget?: FetchBudget): Promise<{ response: Response; url: string }> {
   let current = value;
   let requestInit = init;
   for (let hop = 0; hop <= 5; hop++) {
     const target = safePublicUrl(current);
     if (!target) throw new Error("URL tujuan tidak publik atau tidak diizinkan.");
+    if (budget) {
+      if (budget.remaining <= 0) throw new Error("Batas subrequest per riset tercapai.");
+      budget.remaining -= 1;
+    }
     const response = await fetch(target.toString(), { ...requestInit, redirect: "manual" });
     if (![301, 302, 303, 307, 308].includes(response.status)) return { response, url: target.toString() };
     const location = response.headers.get("location");
@@ -326,11 +331,11 @@ function titleSimilarityScore(articleTitle: string, targetTitle: string): number
   return overlap / Math.min(target.size, candidate.size);
 }
 
-async function readSource(urlValue: string, fallbackTitle: string, fallbackPublisher: string, publishedAt: string, diagnostics: string[]): Promise<ResearchSource | null> {
+async function readSource(urlValue: string, fallbackTitle: string, fallbackPublisher: string, publishedAt: string, diagnostics: string[], budget: FetchBudget): Promise<ResearchSource | null> {
   const url = safeUrl(urlValue);
   if (!url) { diagnostics.push("URL sumber tidak valid atau ditolak."); return null; }
   try {
-    const fetched = await fetchPublicUrl(url, { headers: { Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.7", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(9000) });
+    const fetched = await fetchPublicUrl(url, { headers: { Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.7", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(9000) }, budget);
     const response = fetched.response;
     const finalUrl = safeUrl(fetched.url) || url;
     const host = publisherFromUrl(finalUrl, "unknown");
@@ -370,6 +375,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const broadQuery = normalizedWords.slice(0, 10).join(" ");
   const searchQueries = [...new Set([title, broadQuery, normalizedWords.slice(0, 6).join(" ")].filter(Boolean))];
   // Google News can return HTTP 503 from Cloudflare Workers egress. Use Bing News RSS as an independent fallback, not a paid API.
+  const fetchBudget: FetchBudget = { remaining: 44 };
   const selectedQueries = searchQueries.slice(0, 2);
   const searchRequests = selectedQueries.flatMap((query) => [
     { provider: "Google News", url: "https://news.google.com/rss/search?q=" + encodeURIComponent(query) + "&hl=id&gl=ID&ceid=ID:id" },
@@ -377,7 +383,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   ]);
   const searchDiagnostics: string[] = [];
   const searchResults = await Promise.allSettled(searchRequests.map(async ({ provider, url }) => {
-    const { response } = await fetchPublicUrl(url, { headers: { Accept: "application/rss+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(6500) });
+    const { response } = await fetchPublicUrl(url, { headers: { Accept: "application/rss+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(6500) }, fetchBudget);
     if (!response.ok) { searchDiagnostics.push(provider + " HTTP " + response.status); return []; }
     const xml = await readLimitedText(response, 600_000);
     const items = provider === "Bing News" ? parseBingNews(xml) : parseGoogleNews(xml);
@@ -388,7 +394,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   searchResults.forEach((result) => { if (result.status === "rejected") searchDiagnostics.push("Pencarian gagal: " + (result.reason instanceof Error ? result.reason.name : "FetchError")); });
   const categoryFeeds = fallbackPublisherFeeds(clean(idea.category, 120));
   const feedResults = await Promise.allSettled(categoryFeeds.map(async (feed) => {
-    const { response } = await fetchPublicUrl(feed.url, { headers: { Accept: "application/rss+xml, application/atom+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(6500) });
+    const { response } = await fetchPublicUrl(feed.url, { headers: { Accept: "application/rss+xml, application/atom+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(6500) }, fetchBudget);
     if (!response.ok) throw new Error("HTTP " + response.status);
     return { feed, items: parsePublisherFeed(await readLimitedText(response, 500_000), feed.publisher) };
   }));
@@ -415,9 +421,13 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     if (seenUrls.has(key)) return false;
     seenUrls.add(key);
     return true;
-  }).slice(0, 12);
+  }).slice(0, 8);
   const readDiagnostics: string[] = [];
-  const read = await Promise.all(unique.map((item) => readSource(item.url, item.title, item.publisher, item.publishedAt, readDiagnostics)));
+  const read: Array<ResearchSource | null> = [];
+  for (let offset = 0; offset < unique.length; offset += 5) {
+    const batch = await Promise.all(unique.slice(offset, offset + 5).map((item) => readSource(item.url, item.title, item.publisher, item.publishedAt, readDiagnostics, fetchBudget)));
+    read.push(...batch);
+  }
   const readCandidates = read.filter((item): item is ResearchSource => !!item);
   const seenPublishers = new Set<string>();
   const sources = readCandidates.filter((item) => {
@@ -430,7 +440,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (sources.length < 2 || sourceDomains.size < 2) {
     return json({
       error: "Riset belum memiliki cukup bukti independen untuk membuat Creative Brief. Saya berhasil membaca " + sources.length + " sumber. Coba lagi nanti. Materi tambahan pengguna dapat memberi konteks, tetapi tidak menggantikan kewajiban riset dari sumber independen.",
-      research: { status: "insufficient_evidence", sourcesRead: sources.map(({ title, publisher, url, publishedAt, text }) => ({ title, publisher, url, publishedAt, excerpt: text.slice(0, 500) })), selectedArticleUrlProvided: !!primaryUrl, selectedArticleHost: primaryUrl ? publisherFromUrl(primaryUrl, "unknown") : "none", searchResultsCount: searchItems.length, sourcesFound: unique.length, fetchableArticles: readCandidates.length, sourcesReadCount: sources.length, failedReads: unique.length - readCandidates.length, requiredIndependentSources: 2, searchDiagnostics: searchDiagnostics.slice(0, 12), readDiagnostics: readDiagnostics.slice(0, 12) }
+      research: { status: "insufficient_evidence", sourcesRead: sources.map(({ title, publisher, url, publishedAt, text }) => ({ title, publisher, url, publishedAt, excerpt: text.slice(0, 500) })), selectedArticleUrlProvided: !!primaryUrl, selectedArticleHost: primaryUrl ? publisherFromUrl(primaryUrl, "unknown") : "none", searchResultsCount: searchItems.length, sourcesFound: unique.length, fetchableArticles: readCandidates.length, sourcesReadCount: sources.length, failedReads: unique.length - readCandidates.length, requiredIndependentSources: 2, searchDiagnostics: searchDiagnostics.slice(0, 12), readDiagnostics: readDiagnostics.slice(0, 12), subrequestsRemaining: fetchBudget.remaining }
     }, 422);
   }
   const source = {
