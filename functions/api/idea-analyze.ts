@@ -77,7 +77,7 @@ function parseGoogleNews(xml: string): Array<{ title: string; url: string; publi
 }
 function parseBingNews(xml: string): Array<{ title: string; url: string; publisher: string; publishedAt: string }> {
   if (!/<item\b/i.test(xml)) return [];
-  return [...xml.matchAll(/<item\b[^>]*>([\s\\S]*?)<\/item>/gi)].map((match) => {
+  return [...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)].map((match) => {
     const raw = match[1];
     const rawLink = tag(raw, "link");
     let articleUrl = rawLink;
