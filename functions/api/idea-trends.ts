@@ -161,7 +161,7 @@ export async function onRequestGet({ request }: { request: Request }): Promise<R
       redirect: "manual",
       signal: AbortSignal.timeout(8000),
     });
-    if (!response.ok) throw new Error("Trend source returned " + response.status);
+    if (!response.ok) { await response.body?.cancel(); throw new Error("Trend source returned " + response.status); }
     const feed = JSON.parse(await readLimitedText(response, 3_000_000)) as TrendFeed;
     if (feed.market !== "ID" || typeof feed.retrievedOn !== "string" || typeof feed.hashtagsAsOf !== "string" || typeof feed.hashtags30AsOf !== "string" || !Array.isArray(feed.hashtags7) || !Array.isArray(feed.hashtags30)) {
       throw new Error("Trend source returned an unexpected data format");
