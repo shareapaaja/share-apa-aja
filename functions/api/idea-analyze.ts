@@ -75,15 +75,24 @@ function safePublicUrl(value: string): URL | null {
 }
 async function fetchPublicUrl(value: string, init: RequestInit = {}): Promise<{ response: Response; url: string }> {
   let current = value;
+  let requestInit = init;
   for (let hop = 0; hop <= 5; hop++) {
     const target = safePublicUrl(current);
     if (!target) throw new Error("URL tujuan tidak publik atau tidak diizinkan.");
-    const response = await fetch(target.toString(), { ...init, redirect: "manual" });
+    const response = await fetch(target.toString(), { ...requestInit, redirect: "manual" });
     if (![301, 302, 303, 307, 308].includes(response.status)) return { response, url: target.toString() };
     const location = response.headers.get("location");
     await response.body?.cancel();
     if (!location || hop === 5) throw new Error("Pengalihan URL tidak valid atau melewati batas.");
-    current = new URL(location, target).toString();
+    const next = new URL(location, target);
+    if (next.origin !== target.origin) {
+      const headers = new Headers(requestInit.headers);
+      headers.delete("authorization");
+      headers.delete("proxy-authorization");
+      headers.delete("cookie");
+      requestInit = { ...requestInit, headers };
+    }
+    current = next.toString();
   }
   throw new Error("Terlalu banyak pengalihan URL.");
 }
