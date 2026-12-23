@@ -363,7 +363,10 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   try {
     const raw = await readLimitedText(request, 18_000);
     body = JSON.parse(raw);
-  } catch { return json({ error: "Format permintaan tidak valid." }, 400); }
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("melewati batas ukuran")) return json({ error: "Data sumber terlalu besar." }, 413);
+    return json({ error: "Format permintaan tidak valid." }, 400);
+  }
   const idea = body?.idea || {};
   const sourceText = clean(body?.sourceText, 9000);
   const title = clean(idea.title, 300);
