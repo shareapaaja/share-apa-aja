@@ -1,3 +1,4 @@
+interface Env { UNESCO_API_KEY?: string; THEMEALDB_API_KEY?: string }
 type Feed = { source: string; url: string; broad?: boolean };
 const LEGACY_CATEGORY: Record<string, string> = {
   "alam": "alam", "fesyen-kecantikan": "budaya", "gaya-hidup": "psikologi",
@@ -56,7 +57,7 @@ async function fetchJson(url: string, timeout = 6500): Promise<any> {
   if (!response.ok) throw new Error("HTTP " + response.status);
   return response.json();
 }
-async function discoverApiIdeas(category: string): Promise<{ ideas: ApiIdea[]; diagnostics: string[] }> {
+async function discoverApiIdeas(category: string, env: Env): Promise<{ ideas: ApiIdea[]; diagnostics: string[] }> {
   const ideas: ApiIdea[] = [];
   const diagnostics: string[] = [];
   const add = (title: unknown, summary: unknown, url: unknown, source: string, publishedAt = "") => {
@@ -81,8 +82,8 @@ async function discoverApiIdeas(category: string): Promise<{ ideas: ApiIdea[]; d
     const jokes = data.jokes || [data];
     for (const item of jokes) add("Joke: " + (item.category || "General"), item.joke || [item.setup, item.delivery].filter(Boolean).join(" — "), "https://v2.jokeapi.dev/", "JokeAPI");
   }});
-  if (category === "makanan-minuman") tasks.push({ name: "TheMealDB", run: async () => {
-    const data = await fetchJson("https://www.themealdb.com/api/json/v1/1/random.php");
+  if (category === "makanan-minuman" && env.THEMEALDB_API_KEY) tasks.push({ name: "TheMealDB", run: async () => {
+    const data = await fetchJson("https://www.themealdb.com/api/json/v1/" + encodeURIComponent(env.THEMEALDB_API_KEY) + "/random.php");
     for (const item of data.meals || []) add(item.strMeal, "Contoh hidangan dari " + (item.strArea || "berbagai budaya") + ". Kategori: " + (item.strCategory || "makanan") + ". Bahan utama: " + [item.strIngredient1, item.strIngredient2, item.strIngredient3].filter(Boolean).join(", ") + ".", item.strSource || item.strMealThumb || "https://www.themealdb.com/", "TheMealDB");
   }});
   if (category === "olahraga") tasks.push({ name: "TheSportsDB", run: async () => {
@@ -109,8 +110,10 @@ async function discoverApiIdeas(category: string): Promise<{ ideas: ApiIdea[]; d
     const data = await fetchJson("https://restcountries.com/v3.1/region/asia?fields=name,capital,region,population,languages,cca3");
     for (const item of (Array.isArray(data) ? data : []).slice(0, 5)) add(item.name?.common, "Fakta geografi: ibu kota " + (item.capital?.join(", ") || "tidak tercatat") + "; populasi sekitar " + Number(item.population || 0).toLocaleString("id-ID") + "; bahasa " + Object.values(item.languages || {}).join(", ") + ".", "https://restcountries.com/v3.1/alpha/" + String(item.cca3 || ""), "REST Countries");
   }});
-  if (category === "tarian") tasks.push({ name: "UNESCO Intangible Heritage", run: async () => {
-    const data = await fetchJson("https://data.unesco.org/api/explore/v2.1/catalog/datasets/ich001/records?limit=10&where=title_en%20like%20%27%25dance%25%27");
+  if (category === "tarian" && env.UNESCO_API_KEY) tasks.push({ name: "UNESCO Intangible Heritage", run: async () => {
+    const response = await fetch("https://data.unesco.org/api/explore/v2.1/catalog/datasets/ich001/records?limit=10&where=title_en%20like%20%27%25dance%25%27", { headers: { Accept: "application/json", Authorization: "Apikey " + env.UNESCO_API_KEY }, signal: AbortSignal.timeout(6500) });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const data = await response.json();
     for (const item of data.results || []) add(item.title_en, item.description_en || "Warisan budaya takbenda yang tercatat dalam basis data UNESCO.", "https://ich.unesco.org/en/lists", "UNESCO Intangible Cultural Heritage");
   }});
   const results = await Promise.allSettled(tasks.map(async task => { await task.run(); return task.name; }));
@@ -403,7 +406,7 @@ function parseFeed(xml:string,feed:Feed) {
 function json(data:unknown,status=200):Response {
  return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store, max-age=0","CDN-Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 }
-export async function onRequestGet({request}:{request:Request}):Promise<Response>{
+export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
  const url=new URL(request.url),category=(url.searchParams.get("category")||"").toLowerCase(),focus=normalizeText(url.searchParams.get("q")||"");
  const legacyCategory=LEGACY_CATEGORY[category] || category;
  const feeds=FEEDS[legacyCategory];
@@ -437,11 +440,13 @@ export async function onRequestGet({request}:{request:Request}):Promise<Response
   if(seenUrls.has(canonical)||seenTitles.has(title))return false;
   seenUrls.add(canonical);seenTitles.add(title);return true;
  });
- const apiDiscovery=await discoverApiIdeas(category);
+ const apiDiscovery=await discoverApiIdeas(category, env);
  const fresh=unique.filter(item=>item.ageHours<=48).sort((a,b)=>a.ageHours-b.ageHours||b.publisherScore-a.publisherScore||b.relevanceScore-a.relevanceScore);
  const archive=unique.filter(item=>item.ageHours>48).sort((a,b)=>a.ageHours-b.ageHours||b.publisherScore-a.publisherScore||b.relevanceScore-a.relevanceScore);
  const selected=fresh.length>=3?fresh.slice(0,7):[...fresh,...archive.slice(0,Math.max(0,7-fresh.length))].slice(0,7);
  const news=selected.map(item=>({...item, freshnessLabel:item.freshnessTier==="fresh"?"Terbaru · ≤48 jam":"Arsip terbaru · 2–7 hari"}));
  const sourcesSucceeded=good.filter(result=>result.value.items.length>0).map(result=>result.value.source);
+ if (category === "makanan-minuman" && !env.THEMEALDB_API_KEY) apiDiscovery.diagnostics.push("TheMealDB: belum diaktifkan; perlu API key produksi dan pemeriksaan lisensi.");
+ if (category === "tarian" && !env.UNESCO_API_KEY) apiDiscovery.diagnostics.push("UNESCO DataHub: belum diaktifkan; perlu API key untuk akses API.");
  return json({category,fetchedAt,apiSources:apiDiscovery.diagnostics,apiIdeas:apiDiscovery.ideas,directoryFeedsDiscovered:directoryFeeds.length,sourcesAttempted:selectedFeeds.length,sourcesSucceeded,failedSources,sourceCount:good.length,rawItems:allItems.length,matchedItems:unique.length,freshCount:fresh.length,archiveCount:archive.length,newsCount:news.length,maxResults:7, freshnessPolicy:"Prioritas 48 jam; arsip 2–7 hari hanya sebagai pengisi bila berita terbaru kurang dari 3; tanpa tanggal valid dikecualikan.",news});
 }
