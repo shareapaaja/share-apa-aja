@@ -525,7 +525,7 @@ FORMAT OUTPUT JSON VALID SAJA:
  "research":{"status":"sufficient","sources":[{"title":"judul artikel","publisher":"penerbit","url":"URL","publishedAt":"tanggal atau tidak tersedia","evidenceLevel":"Fakta utama | Konteks | Klaim"}],"crossCheckSummary":"ringkasan perbandingan sumber"},
  "warnings":["keterbatasan yang masih ada"]
 }
-Pilih bestHookIndex 0–2. Gunakan hanya sumber yang benar-benar diberikan. Jangan mengulang fakta yang sama pada semua bagian. RAW SEED WAJIB: Sebelum Creative Brief, hasilkan tepat satu fakta inti yang didukung sumber yang dibaca, satu sudut pandang edukasi, dan satu sudut pandang motivasi. Cantumkan minimal dua bukti berupa penerbit, URL, dan klaim spesifik yang benar-benar didukung isi sumber, dari dua penerbit/domain independen. Jika tidak ada fakta yang cukup kuat, hentikan dan beri warnings; jangan mengarang Raw Seed. Raw Seed adalah bahan mentah untuk Fase 2, bukan narasi atau naskah.\nCreative Brief harus padat, berupa poin kerja editorial, bukan tulisan untuk dibacakan.`;
+Pilih bestHookIndex 0–2. Gunakan hanya sumber yang benar-benar diberikan. Jangan mengulang fakta yang sama pada semua bagian. RAW SEED WAJIB: Sebelum Creative Brief, hasilkan tepat satu fakta inti yang didukung sumber yang dibaca, satu sudut pandang edukasi, dan satu sudut pandang motivasi. Cantumkan minimal dua bukti dari dua penerbit/domain independen. Field claim wajib berupa kutipan pendek yang disalin persis dari isi artikel yang dibaca (bukan parafrasa), agar kutipan dapat diverifikasi otomatis. Jika tidak ada fakta yang cukup kuat, hentikan dan beri warnings; jangan mengarang Raw Seed. Raw Seed adalah bahan mentah untuk Fase 2, bukan narasi atau naskah.\nCreative Brief harus padat, berupa poin kerja editorial, bukan tulisan untuk dibacakan.`;
   try {
     const result = await env.AI.run(MODEL, {
       messages: [
@@ -539,12 +539,18 @@ Pilih bestHookIndex 0–2. Gunakan hanya sumber yang benar-benar diberikan. Jang
     });
     const raw = extractJson(result);
     const verifiedEvidenceSources = new Map(sources.map((item) => [item.url, item]));
+    const normalizeQuote = (value: string) => value.toLocaleLowerCase("id-ID").normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu, " ").replace(/\s+/g, " ").trim();
     const verifiedEvidence = Array.isArray(raw.rawSeed?.evidence)
       ? raw.rawSeed.evidence.slice(0, 8).map((item: any) => {
           const url = safeUrl(asString(item?.url, 1000));
           const verifiedSource = verifiedEvidenceSources.get(url);
-          return verifiedSource ? { publisher: verifiedSource.publisher, url: verifiedSource.url, claim: asString(item?.claim, 700) } : null;
-        }).filter((item: any) => item && item.claim)
+          const claim = asString(item?.claim, 700).replace(/^[\"“”'‘’]+|[\"“”'‘’]+$/g, "").trim();
+          const normalizedClaim = normalizeQuote(claim);
+          const normalizedSource = verifiedSource ? normalizeQuote(verifiedSource.text) : "";
+          return verifiedSource && normalizedClaim.length >= 30 && normalizedSource.includes(normalizedClaim)
+            ? { publisher: verifiedSource.publisher, url: verifiedSource.url, claim }
+            : null;
+        }).filter((item: any) => item)
           .filter((item: any, index: number, all: any[]) => all.findIndex((candidate) => candidate.url === item.url) === index)
       : [];
     const brief = {
