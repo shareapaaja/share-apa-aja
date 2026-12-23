@@ -168,9 +168,18 @@ export async function onRequestGet({ request }: { request: Request }): Promise<R
     }
 
     const now = new Date();
+    const isValidTrendRecord = (item: unknown): item is TrendRecord => {
+      if (!item || typeof item !== "object") return false;
+      const record = item as Partial<TrendRecord>;
+      return typeof record.name === "string" && record.name.length > 0 && record.name.length <= 120 &&
+        typeof record.rank === "number" && Number.isFinite(record.rank) &&
+        typeof record.posts === "number" && Number.isFinite(record.posts) &&
+        typeof record.views === "number" && Number.isFinite(record.views);
+    };
     const recordsByName = new Map<string, { item: TrendRecord; asOf: string; trendPeriod: string }>();
-    for (const item of feed.hashtags30) recordsByName.set(item.name, { item, asOf: feed.hashtags30AsOf, trendPeriod: "30 hari" });
-    for (const item of feed.hashtags7) recordsByName.set(item.name, { item, asOf: feed.hashtagsAsOf, trendPeriod: "7 hari" });
+    for (const item of feed.hashtags30.slice(0, 1000).filter(isValidTrendRecord)) recordsByName.set(item.name, { item, asOf: feed.hashtags30AsOf, trendPeriod: "30 hari" });
+    for (const item of feed.hashtags7.slice(0, 1000).filter(isValidTrendRecord)) recordsByName.set(item.name, { item, asOf: feed.hashtagsAsOf, trendPeriod: "7 hari" });
+    if (!recordsByName.size) throw new Error("Trend source tidak memiliki data hashtag yang valid.");
     const records = [...recordsByName.values()];
     const ideas = records
       .map(({ item, asOf, trendPeriod }) => {
