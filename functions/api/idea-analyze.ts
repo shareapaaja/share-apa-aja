@@ -2,6 +2,7 @@ interface Env {
   AI?: { run: (model: string, input: Record<string, unknown>) => Promise<{ response?: string; [key: string]: unknown }> };
 }
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+type ResearchSource = { title: string; publisher: string; url: string; publishedAt: string; text: string };
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
 }
@@ -9,7 +10,7 @@ function clean(value: unknown, max: number): string { return typeof value === "s
 function extractJson(result: any): any {
   const raw = typeof result?.response === "string" ? result.response : typeof result?.choices?.[0]?.message?.content === "string" ? result.choices[0].message.content : "";
   if (!raw) throw new Error("AI tidak mengembalikan hasil yang dapat dibaca.");
-  const text = raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
+  const text = raw.replace(/^\`\`\`(?:json)?\\s*/i, "").replace(/\\s*\`\`\`$/, "").trim();
   try { return JSON.parse(text); } catch {
     const first = text.indexOf("{"), last = text.lastIndexOf("}");
     if (first >= 0 && last > first) return JSON.parse(text.slice(first, last + 1));
@@ -20,6 +21,73 @@ function asString(value: unknown, max = 1200): string { return clean(value, max)
 function asStringArray(value: unknown, maxItems = 8): string[] {
   return Array.isArray(value) ? value.slice(0, maxItems).map((item) => clean(item, 500)).filter(Boolean) : [];
 }
+function decodeHtml(value: string): string {
+  return value.replace(/<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>/g, "$1").replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, " ")
+    .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, " ").replace(/<noscript\\b[^>]*>[\\s\\S]*?<\\/noscript>/gi, " ")
+    .replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/gi, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&#(\\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&#x([\\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/\\s+/g, " ").trim();
+}
+function tag(raw: string, name: string): string {
+  const safe = name.replace(":", "\\:");
+  const match = raw.match(new RegExp("<(?:[\\w.-]+:)?" + safe + "(?:\\s[^>]*)?>([\\s\\S]*?)</(?:[\\w.-]+:)?" + safe + ">", "i"));
+  return match ? decodeHtml(match[1]) : "";
+}
+function safeUrl(value: string): string {
+  try {
+    const url = new URL(value);
+    if (!["http:", "https:"].includes(url.protocol) || /^(localhost|127\\.|10\\.|192\\.168\\.|169\\.254\\.|0\\.)/i.test(url.hostname) ||
+      /^172\\.(1[6-9]|2[0-9]|3[01])\\./.test(url.hostname) || url.hostname.endsWith(".local")) return "";
+    return url.toString();
+  } catch { return ""; }
+}
+function extractArticle(html: string): string {
+  const jsonBodies: string[] = [];
+  for (const match of html.matchAll(/<script[^>]*type=["']application\\/ld\\+json["'][^>]*>([\\s\\S]*?)<\\/script>/gi)) {
+    try {
+      const parsed = JSON.parse(match[1]);
+      const visit = (value: any) => {
+        if (!value || typeof value !== "object") return;
+        if (typeof value.articleBody === "string") jsonBodies.push(value.articleBody);
+        if (Array.isArray(value)) value.forEach(visit); else Object.values(value).forEach(visit);
+      };
+      visit(parsed);
+    } catch { /* Ignore malformed publisher metadata. */ }
+  }
+  const articleMatch = html.match(/<(article|main)\\b[^>]*>([\\s\\S]*?)<\\/\\1>/i);
+  const selected = articleMatch?.[2] || "";
+  const candidates = [...jsonBodies, selected].map(decodeHtml).filter((value) => value.length >= 350);
+  if (candidates.length) return candidates.sort((a, b) => b.length - a.length)[0].slice(0, 9000);
+  const description = html.match(/<meta[^>]+(?:name|property)=["'](?:description|og:description)["'][^>]+content=["']([^"']+)["']/i)?.[1] || "";
+  return decodeHtml(description).slice(0, 1200);
+}
+function publisherFromUrl(value: string, fallback: string): string {
+  try { return new URL(value).hostname.replace(/^www\\./, ""); } catch { return fallback; }
+}
+function parseGoogleNews(xml: string): Array<{ title: string; url: string; publisher: string; publishedAt: string }> {
+  return [...xml.matchAll(/<item>([\\s\\S]*?)<\\/item>/gi)].map((match) => {
+    const raw = match[1], linkMatch = raw.match(/<link[^>]*>([\\s\\S]*?)<\\/link>/i);
+    const sourceMatch = raw.match(/<source[^>]*>([\\s\\S]*?)<\\/source>/i);
+    return { title: tag(raw, "title"), url: safeUrl(decodeHtml(linkMatch?.[1] || "")), publisher: decodeHtml(sourceMatch?.[1] || ""), publishedAt: tag(raw, "pubDate") };
+  }).filter((item) => item.title && item.url);
+}
+async function readSource(urlValue: string, fallbackTitle: string, fallbackPublisher: string, publishedAt: string): Promise<ResearchSource | null> {
+  const url = safeUrl(urlValue);
+  if (!url) return null;
+  try {
+    const response = await fetch(url, { headers: { Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.7", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, redirect: "follow", signal: AbortSignal.timeout(9000) });
+    if (!response.ok) return null;
+    const finalUrl = safeUrl(response.url) || url;
+    const contentType = response.headers.get("content-type") || "";
+    if (!contentType.includes("text/html") && !contentType.includes("xml")) return null;
+    const html = (await response.text()).slice(0, 1_200_000);
+    const title = html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1] || fallbackTitle;
+    const text = extractArticle(html);
+    if (text.length < 350) return null;
+    return { title: decodeHtml(title).slice(0, 300) || fallbackTitle, publisher: publisherFromUrl(finalUrl, fallbackPublisher), url: finalUrl, publishedAt, text };
+  } catch { return null; }
+}
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const origin = request.headers.get("Origin");
   if (origin && new URL(origin).host !== new URL(request.url).host) return json({ error: "Origin tidak diizinkan." }, 403);
@@ -27,13 +95,42 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   let body: any;
   try {
     const raw = await request.text();
-    if (raw.length > 16000) return json({ error: "Data sumber terlalu besar. Ringkas sumber sebelum dianalisis." }, 413);
+    if (raw.length > 18000) return json({ error: "Data sumber terlalu besar." }, 413);
     body = JSON.parse(raw);
   } catch { return json({ error: "Format permintaan tidak valid." }, 400); }
   const idea = body?.idea || {};
   const sourceText = clean(body?.sourceText, 9000);
   const title = clean(idea.title, 300);
   if (!title) return json({ error: "Pilih ide terlebih dahulu." }, 400);
+  const primaryUrl = safeUrl(clean(idea.evidenceUrl, 1000));
+  const contextUrl = safeUrl(clean(idea.contextUrl, 1000));
+  const query = '"' + title.replace(/["']/g, " ").slice(0, 180) + '"';
+  const searchUrl = "https://news.google.com/rss/search?q=" + encodeURIComponent(query) + "&hl=id&gl=ID&ceid=ID:id";
+  let searchItems: ReturnType<typeof parseGoogleNews> = [];
+  try {
+    const response = await fetch(searchUrl, { headers: { Accept: "application/rss+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(7000) });
+    if (response.ok) searchItems = parseGoogleNews(await response.text());
+  } catch { /* Research may continue from supplied source URLs. */ }
+  const candidates = [
+    { url: primaryUrl, title, publisher: clean(idea.source, 200) || "Sumber berita pilihan", publishedAt: clean(idea.publishedAt, 100) },
+    { url: contextUrl, title: clean(idea.title, 300), publisher: clean(idea.contextSource, 200) || "Sumber kontekstual", publishedAt: "" },
+    ...searchItems.map((item) => ({ url: item.url, title: item.title, publisher: item.publisher, publishedAt: item.publishedAt })),
+  ].filter((item) => item.url);
+  const seen = new Set<string>();
+  const unique = candidates.filter((item) => {
+    const key = new URL(item.url).hostname.replace(/^www\\./, "");
+    if (seen.has(key)) return false;
+    seen.add(key); return true;
+  }).slice(0, 8);
+  const read = await Promise.all(unique.map((item) => readSource(item.url, item.title, item.publisher, item.publishedAt)));
+  const sources = read.filter((item): item is ResearchSource => !!item);
+  const sourceDomains = new Set(sources.map((item) => publisherFromUrl(item.url, item.publisher)));
+  if (sources.length < 2 || sourceDomains.size < 2) {
+    return json({
+      error: "Riset belum memiliki cukup bukti independen untuk membuat Creative Brief. Saya berhasil membaca " + sources.length + " sumber. Coba lagi nanti atau tambahkan materi sumber sebagai bantuan tambahan.",
+      research: { status: "insufficient_evidence", sourcesRead: sources.map(({ title, publisher, url, publishedAt, text }) => ({ title, publisher, url, publishedAt, excerpt: text.slice(0, 500) })), sourcesFound: unique.length, sourcesReadCount: sources.length, requiredIndependentSources: 2 }
+    }, 422);
+  }
   const source = {
     title,
     summary: clean(idea.summary, 5000),
@@ -42,95 +139,73 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     category: clean(idea.category, 120),
     publisher: clean(idea.source, 300),
     publishedAt: clean(idea.publishedAt, 100),
-    sourceUrl: clean(idea.sourceUrl, 1000),
-    articleUrl: clean(idea.evidenceUrl, 1000),
+    sourceUrl: primaryUrl,
     hashtag: clean(idea.hashtag, 120),
     trendScore: Number.isFinite(Number(idea.score)) ? Number(idea.score) : null,
     trendPeriod: clean(idea.trendPeriod, 100),
     trendEvidence: clean(idea.reason, 1000),
   };
-  const prompt = `Anda adalah Creative Producer, News Strategist, dan Story Researcher untuk konten pendek TikTok/Reels/Shorts bagi audiens Indonesia.
-Tugas: bedah bahan mentah dan hasilkan CREATIVE BRIEF untuk AI Story Engine (Fase 2). Target durasi ${Math.max(15, Math.min(900, Math.round(Number(body.durationSeconds) || 120)))} detik. Ini hanya analisis ide, BUKAN naskah narasi, VO, storyboard, shot list, atau arahan produksi.
+  const researchPack = sources.map(({ title, publisher, url, publishedAt, text }) => ({ title, publisher, url, publishedAt, text }));
+  const prompt = `Bertindaklah sebagai Creative Producer & News Strategist khusus penemuan ide konten berita/edukasi pendek untuk audiens Indonesia.
+TUGAS FASE 1 HANYA: meneliti dan menganalisis ide, lalu menghasilkan Creative Brief ringkas untuk Narration Engine Fase 2. Anda BUKAN penulis naskah.
 
-SUMBER / IDE MENTAH:
+IDE / METADATA:
 ${JSON.stringify(source)}
+MATERI TAMBAHAN PENGGUNA (opsional, bukan pengganti riset):
+${sourceText || "Tidak ada. Riset mandiri tetap wajib."}
+HASIL RISET WEB — artikel yang berhasil dibaca:
+${JSON.stringify(researchPack)}
 
-TEKS SUMBER TAMBAHAN YANG DITEMPEL PENGGUNA (jika tersedia):
-${sourceText || "Tidak ada teks artikel lengkap yang ditempel. Analisis wajib dibatasi pada judul dan ringkasan di atas."}
+ATURAN RISET DAN FAKTA:
+- Gunakan isi artikel yang benar-benar berhasil dibaca di atas. Jangan mengaku membaca sumber yang tidak ada di paket riset.
+- Bandingkan setidaknya dua penerbit/domain independen. Jika sumber saling berbeda, tampilkan perbedaan dan jangan memilih klaim tanpa dasar.
+- Metadata Google News bukan bukti isi artikel; isi artikel yang berhasil diekstrak adalah bahan pemeriksaan.
+- Bedakan fakta terkonfirmasi lintas sumber, klaim narasumber, fakta yang hanya muncul di satu sumber, interpretasi, prediksi, dan hal yang belum diketahui.
+- Pertahankan tanggal, angka, nama, kronologi, dan kutipan hanya jika tersedia dalam isi sumber. Jangan mengarang.
+- Materi tambahan pengguna boleh membantu menemukan konteks, tetapi jangan otomatis dianggap benar tanpa dukungan sumber.
+- Jika tren TikTok, perlakukan data tren hanya sebagai sinyal minat, bukan bukti fakta berita.
+- Jika bukti masih bertentangan atau tipis, tuliskan keterbatasan secara eksplisit pada warnings dan jangan membuat konflik palsu.
 
-ATURAN FAKTA:
-- Perlakukan judul, ringkasan, hook, metadata, dan teks sumber tambahan yang ditempel pengguna sebagai satu-satunya informasi yang benar-benar tersedia. Jika teks tambahan kosong, batasi analisis pada judul/ringkasan. URL hanyalah referensi; jangan mengaku sudah membaca isi halaman dari URL.
-- Pisahkan fakta yang dinyatakan sumber, klaim narasumber, interpretasi, dugaan, prediksi, dan hal yang belum diketahui.
-- Jangan mengarang angka, tanggal, kutipan, kronologi, identitas, motif, penyebab, dampak, konflik, atau solusi.
-- Jika ringkasan terlalu tipis, katakan keterbatasan bukti dan tandai hal yang wajib diverifikasi. Jangan mengisi celah dengan asumsi.
-- Jika sourceType adalah trend, perlakukan sebagai sinyal tren/topik, bukan berita terverifikasi. Jangan mengklaim tren TikTok membuktikan fakta tentang topik tersebut.
+PRINSIP IDE (PERTAHANKAN FORMAT PROMPT PENGGUNA):
+1. So What: dampak nyata bagi dompet, waktu, keamanan, pendidikan, kesehatan, pekerjaan, lingkungan, atau keseharian audiens Indonesia. Jangan memaksakan dampak.
+2. Emosi dominan: pilih emosi paling jujur dan tepat tiga kata sifat gaya bahasa.
+3. Kontras & konflik: cari gap yang benar-benar didukung bukti; jika tidak ada konflik, nyatakan tidak ada konflik kuat.
+4. Tentukan nilai informasi/pengetahuan yang bisa dibawa ide ini dan satu pertanyaan inti yang layak ditelusuri Fase 2.
 
-PRINSIP ANALISIS:
-1. SO WHAT: cari dampak konkret pada dompet, pekerjaan, waktu, keselamatan, kesehatan, pendidikan, lingkungan, atau keseharian masyarakat Indonesia. Pilih hanya dampak yang didukung sumber. Jika tak ada, katakan relevansi personal rendah/terbatas.
-2. EMOSI: pilih satu emosi dominan dan maksimal dua pendukung. Rekomendasikan tepat tiga sifat gaya bahasa untuk Fase 2. Jangan memaksakan sensasi.
-3. KONFLIK: cari ketegangan faktual seperti janji vs realitas, ekspektasi vs fakta, kebijakan vs dampak, kemajuan vs risiko, atau kepentingan berbeda. Jika tidak ada konflik kuat, gunakan misteri/pertanyaan faktual. Jangan menciptakan konflik palsu.
-4. OPEN LOOP: rumuskan satu pertanyaan spesifik yang dapat dijawab dari bukti tersedia atau setelah verifikasi yang jelas. Jangan menjanjikan jawaban yang tidak ada.
-5. AUDIENCE VALUE: pilih nilai utama seperti pengetahuan, pemahaman, kesadaran risiko, informasi praktis, perspektif baru, atau inspirasi. Jangan menjanjikan manfaat yang tidak diberikan sumber.
-6. SOLUSI: bedakan tindakan resmi dari saran praktis. Jika tidak ada langkah yang relevan, jelaskan bahwa nilai berita adalah pemahaman, bukan solusi.
+BATAS KERAS FASE 1 — DILARANG MENULIS:
+- Dilarang membuat naskah, narasi, cerita, dialog, voice-over, paragraf pembuka/penutup, atau kalimat transisi video.
+- Dilarang mengembangkan peta konflik menjadi urutan adegan atau lima babak naskah.
+- Hook hanya boleh berupa tiga kalimat pembuka alternatif satu kalimat per opsi; bukan paragraf atau naskah.
+- Core Angle hanya 1–2 kalimat analitis, bukan sinopsis cerita atau narasi.
+- Peta konflik setiap poin maksimal satu kalimat faktual/analitis.
+- Jangan menulis materi yang menjadi tanggung jawab Narration Engine Fase 2.
 
-KELUARAN JSON VALID SAJA. Gunakan struktur persis berikut:
+FORMAT OUTPUT JSON VALID SAJA:
 {
- "workingTitle": "maksimal 7 kata",
- "coreAngle": "1-2 kalimat: sudut cerita, alasan audiens Indonesia perlu peduli, dan nilai yang diperoleh",
- "personalImpact": {
-   "directImpact": "dampak konkret atau alasan dampak belum dapat dipastikan",
-   "mostAffected": "kelompok paling terdampak atau belum diketahui",
-   "relevance": "Tinggi | Sedang | Rendah",
-   "evidenceBasis": "fakta sumber yang menjadi dasar penilaian"
- },
- "emotion": {
-   "primary": "satu emosi dominan",
-   "supporting": ["maksimal dua emosi"],
-   "styleWords": ["tepat tiga kata sifat"],
-   "reason": "alasan pemilihan"
- },
- "conflictMap": {
-   "incitingIncident": "fakta pemicu atau Belum cukup informasi",
-   "expectation": "ekspektasi/kondisi awal atau Belum cukup informasi",
-   "development": "perkembangan/komplikasi atau Belum cukup informasi",
-   "gap": "kontras faktual atau Belum cukup informasi",
-   "payoff": "perubahan pemahaman yang dapat dicapai tanpa menambah fakta"
- },
- "openLoop": "satu pertanyaan utama yang akan dibayar di akhir cerita",
- "hooks": [
-   {"type":"Fakta Mengejutkan / Angka","text":"satu kalimat hook faktual"},
-   {"type":"Dampak Langsung","text":"satu kalimat hook"},
-   {"type":"Kontras / Ironi / Pertanyaan","text":"satu kalimat hook"}
- ],
- "bestHookIndex": 0,
- "audienceValue": "nilai utama yang didapat penonton",
- "practicalValue": {
-   "steps": ["langkah antisipasi yang relevan atau kosong jika tidak ada"],
-   "classification": "Rekomendasi resmi | Analisis praktis | Tidak ada tindakan khusus",
-   "note": "jelaskan batasan dan dasar saran"
- },
- "handoff": {
-   "factsToPreserve": ["fakta utama yang wajib dipertahankan"],
-   "claimsToAvoid": ["klaim yang tidak boleh dibuat"],
-   "conflictToDevelop": "konflik utama untuk dikembangkan Fase 2",
-   "emotionalDirection": "arah emosi dan gaya bahasa",
-   "openLoopToPay": "pertanyaan yang wajib dijawab",
-   "payoff": "hasil pemahaman yang harus dicapai",
-   "verifyBeforeScript": ["informasi yang masih perlu diverifikasi"]
- },
- "warnings": ["peringatan keterbatasan sumber, maksimal 6"]
+ "workingTitle":"maksimal 7 kata",
+ "coreAngle":"1-2 kalimat analitis tentang sudut pandang dan relevansi audiens",
+ "personalImpact":{"directImpact":"dampak atau alasan belum terbukti","mostAffected":"kelompok terdampak atau belum diketahui","relevance":"Tinggi | Sedang | Rendah","evidenceBasis":"dasar bukti"},
+ "emotion":{"primary":"satu emosi dominan","supporting":["maksimal dua"],"styleWords":["tepat tiga kata sifat"],"reason":"alasan singkat"},
+ "conflictMap":{"incitingIncident":"satu kalimat","expectation":"satu kalimat","development":"satu kalimat","gap":"satu kalimat","payoff":"nilai pemahaman yang mungkin dicapai, bukan akhir cerita"},
+ "openLoop":"satu pertanyaan riset utama, bukan kalimat narasi",
+ "hooks":[{"type":"Fakta Mengejutkan / Angka","text":"satu kalimat"},{"type":"Peringatan Dampak Langsung","text":"satu kalimat"},{"type":"Pertanyaan Kontras / Ironi","text":"satu kalimat"}],
+ "bestHookIndex":0,
+ "audienceValue":"nilai informasi/pengetahuan",
+ "practicalValue":{"steps":[],"classification":"Rekomendasi resmi | Analisis praktis | Tidak ada tindakan khusus","note":"dasar dan batasan"},
+ "handoff":{"factsToPreserve":["fakta inti"],"claimsToAvoid":["klaim yang tidak didukung"],"conflictToDevelop":"bahan konflik untuk ditelaah Fase 2","emotionalDirection":"arah emosi dan gaya bahasa","openLoopToPay":"pertanyaan yang harus dijawab Fase 2 dari bukti","payoff":"hasil pemahaman yang diharapkan","verifyBeforeScript":["hal yang masih perlu diperiksa"]},
+ "research":{"status":"sufficient","sources":[{"title":"judul artikel","publisher":"penerbit","url":"URL","publishedAt":"tanggal atau tidak tersedia","evidenceLevel":"Fakta utama | Konteks | Klaim"}],"crossCheckSummary":"ringkasan perbandingan sumber"},
+ "warnings":["keterbatasan yang masih ada"]
 }
-
-Pastikan tiga hook benar-benar berbeda pendekatannya, ringkas, mudah dipahami sekali dengar, dan tidak clickbait. bestHookIndex harus 0, 1, atau 2. Jangan mengulang informasi yang sama pada semua bagian. Bila sumber tidak cukup, isi dengan 'Belum cukup informasi' dan warnings yang jelas.`;
+Pilih bestHookIndex 0–2. Gunakan hanya sumber yang benar-benar diberikan. Jangan mengulang fakta yang sama pada semua bagian. Creative Brief harus padat, berupa poin kerja editorial, bukan tulisan untuk dibacakan.`;
   try {
     const result = await env.AI.run(MODEL, {
       messages: [
-        { role: "system", content: "Anda analis editorial yang teliti. Akurasi lebih penting daripada sensasi. Keluarkan JSON valid saja." },
+        { role: "system", content: "Anda adalah peneliti editorial dan analis ide yang teliti. Anda tidak menulis naskah. Keluarkan JSON valid saja." },
         { role: "user", content: prompt },
       ],
       response_format: { type: "json_object" },
-      max_tokens: 2600,
-      temperature: 0.25,
+      max_tokens: 3000,
+      temperature: 0.2,
       top_p: 0.8,
     });
     const raw = extractJson(result);
@@ -174,9 +249,14 @@ Pastikan tiga hook benar-benar berbeda pendekatannya, ringkas, mudah dipahami se
         payoff: asString(raw.handoff?.payoff),
         verifyBeforeScript: asStringArray(raw.handoff?.verifyBeforeScript, 8),
       },
+      research: {
+        status: "sufficient",
+        crossCheckSummary: asString(raw.research?.crossCheckSummary),
+        sources: sources.map((item) => ({ title: item.title, publisher: item.publisher, url: item.url, publishedAt: item.publishedAt, excerpt: item.text.slice(0, 350) })),
+      },
       warnings: asStringArray(raw.warnings, 6),
     };
-    if (!brief.coreAngle || !brief.openLoop || brief.hooks.length !== 3) return json({ error: "Analisis belum lengkap. Coba jalankan kembali." }, 502);
+    if (!brief.coreAngle || !brief.openLoop || brief.hooks.length !== 3 || !brief.research.crossCheckSummary) return json({ error: "Analisis belum lengkap. AI belum berhasil menyusun Creative Brief dari hasil riset.", research: { sourcesRead: sources.length } }, 502);
     return json({ brief, model: MODEL });
   } catch (error) {
     return json({ error: error instanceof Error ? error.message : "Analisis ide gagal." }, 502);
