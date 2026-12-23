@@ -6,6 +6,34 @@ const PACING = new Set(["Cepat", "Sedang", "Melambat", "Jeda Tahan"]);
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
 }
+
+async function readLimitedText(response: { headers: Headers; body: ReadableStream<Uint8Array> | null }, maxBytes: number): Promise<string> {
+  const declaredLength = Number(response.headers.get("content-length"));
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+    await response.body?.cancel();
+    throw new Error("Permintaan melewati batas ukuran.");
+  }
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new Error("Permintaan melewati batas ukuran.");
+      }
+      chunks.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return new TextDecoder().decode(bytes);
+}
 function clean(value: unknown, max: number): string { return typeof value === "string" ? value.trim().slice(0, max) : ""; }
 function parseJson(result: any): any {
   const raw = typeof result?.response === "string" ? result.response : typeof result?.choices?.[0]?.message?.content === "string" ? result.choices[0].message.content : "";
@@ -50,8 +78,11 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (origin && new URL(origin).host !== new URL(request.url).host) return json({ error: "Origin tidak diizinkan." }, 403);
   if (!env.AI) return json({ error: "Workers AI belum terhubung pada deployment Preview. Periksa binding AI." }, 503);
   let body: any;
-  try { const raw = await request.text(); if (raw.length > 26000) return json({ error: "Naskah terlalu besar untuk diproses." }, 413); body = JSON.parse(raw); }
-  catch { return json({ error: "Format permintaan tidak valid." }, 400); }
+  try { const raw = await readLimitedText(request, 26000); body = JSON.parse(raw); }
+  catch (error) {
+    if (error instanceof Error && error.message.includes("melewati batas ukuran")) return json({ error: "Naskah terlalu besar untuk diproses." }, 413);
+    return json({ error: "Format permintaan tidak valid." }, 400);
+  }
   const script = typeof body?.script === "string" ? body.script : "";
   const durationSeconds = Number(body?.durationSeconds);
   const ideaTitle = clean(body?.ideaTitle, 300);
