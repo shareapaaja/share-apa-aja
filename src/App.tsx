@@ -17,30 +17,30 @@ type IdeaBrief = {
 type Idea = { id: string; title: string; hook: string; summary: string; format: string; score: number; reason: string; category: string; sourceType?: "trend" | "news"; publishedAt?: string; source?: string; sourceUrl?: string; evidenceUrl?: string; hashtag?: string; posts?: number; views?: number; rank?: number; trendPeriod?: string; checkedAt?: string; strongTrend?: boolean; freshnessLabel?: string; ageDays?: number | null; publisherScore?: number; contextSource?: string; contextUrl?: string; creativeBrief?: IdeaBrief; subcategories?: string[] };
 
 const categories: Category[] = [
-  { slug: "sains", name: "Sains & Eksperimen", icon: "⚗", description: "Penemuan ilmiah, eksperimen, biologi, fisika, dan kimia.", coverage: "Ilmu pengetahuan" },
-  { slug: "antariksa", name: "Antariksa & Alam Semesta", icon: "✦", description: "Planet, bintang, galaksi, astronomi, dan eksplorasi ruang angkasa.", coverage: "Astronomi" },
-  { slug: "sejarah", name: "Sejarah & Peradaban", icon: "⌛", description: "Sejarah dunia, kerajaan, tokoh, arkeologi, dan peristiwa penting.", coverage: "Masa lalu" },
-  { slug: "psikologi", name: "Psikologi & Perilaku Manusia", icon: "◉", description: "Cara kerja otak, emosi, kebiasaan, komunikasi, dan perilaku sosial.", coverage: "Manusia" },
-  { slug: "kesehatan", name: "Kesehatan & Tubuh Manusia", icon: "✚", description: "Anatomi, nutrisi, kesehatan, tidur, dan cara tubuh bekerja.", coverage: "Tubuh manusia" },
-  { slug: "teknologi", name: "Teknologi & Kecerdasan Buatan", icon: "⌘", description: "AI, robotika, komputer, internet, inovasi, dan teknologi masa depan.", coverage: "Inovasi" },
-  { slug: "hewan", name: "Hewan & Dunia Satwa", icon: "♧", description: "Fakta hewan, insting, evolusi, habitat, dan perilaku satwa.", coverage: "Dunia satwa" },
-  { slug: "alam", name: "Alam & Lingkungan", icon: "❋", description: "Iklim, bencana alam, laut, ekosistem, dan konservasi.", coverage: "Planet bumi" },
-  { slug: "finansial", name: "Ekonomi & Literasi Keuangan", icon: "◈", description: "Uang, inflasi, investasi, bisnis, dan ekonomi dunia.", coverage: "Ekonomi" },
-  { slug: "budaya", name: "Budaya & Kehidupan Sosial", icon: "❖", description: "Tradisi, bahasa, antropologi, dan fenomena kehidupan masyarakat.", coverage: "Masyarakat" },
-  { slug: "rekayasa", name: "Penemuan & Rekayasa", icon: "⚙", description: "Mesin, konstruksi, transportasi, teknologi terapan, dan cara kerja benda.", coverage: "Cara kerja dunia" },
-  { slug: "geografi", name: "Geografi & Dunia", icon: "⌖", description: "Negara, wilayah, peta, tempat unik, dan fenomena geografis.", coverage: "Bumi & tempat" },
+  { slug: "alam", name: "Alam", icon: "🏞️", description: "Fenomena alam, bumi, iklim, lingkungan, dan ekosistem.", coverage: "Alam & lingkungan" },
+  { slug: "fesyen-kecantikan", name: "Fesyen & Kecantikan", icon: "💄", description: "Edukasi gaya berpakaian, perawatan, kecantikan, dan industri fesyen.", coverage: "Fesyen & kecantikan" },
+  { slug: "gaya-hidup", name: "Gaya hidup", icon: "🪴", description: "Kebiasaan, pengembangan diri, produktivitas, relasi, dan kehidupan sehari-hari.", coverage: "Gaya hidup" },
+  { slug: "hewan-peliharaan", name: "Hewan Peliharaan", icon: "🐱", description: "Perilaku, perawatan, kesehatan, dan kesejahteraan hewan peliharaan.", coverage: "Hewan peliharaan" },
+  { slug: "humor", name: "Humor", icon: "🐤", description: "Humor cerdas, komedi, satir, dan fakta ringan yang memberi wawasan.", coverage: "Humor edukatif" },
+  { slug: "kesehatan-kebugaran", name: "Kesehatan & Kebugaran", icon: "💗", description: "Kesehatan tubuh, nutrisi, olahraga, kebugaran, dan kesejahteraan.", coverage: "Kesehatan" },
+  { slug: "konten-buatan-ai", name: "Konten Buatan AI", icon: "🤖", description: "Kecerdasan buatan, kreativitas, teknologi generatif, dan cara kerja AI.", coverage: "AI & teknologi" },
+  { slug: "makanan-minuman", name: "Makanan & Minuman", icon: "🍦", description: "Kuliner, nutrisi, sains pangan, resep, dan budaya makanan.", coverage: "Makanan & minuman" },
+  { slug: "olahraga", name: "Olahraga", icon: "🏀", description: "Olahraga, kebugaran, ilmu performa, atlet, dan sportivitas.", coverage: "Olahraga" },
+  { slug: "perjalanan", name: "Perjalanan", icon: "🧳", description: "Destinasi, geografi, budaya lokal, perjalanan, dan wawasan dunia.", coverage: "Perjalanan" },
+  { slug: "seni-kreatif", name: "Seni Kreatif", icon: "🖌️", description: "Seni, desain, ilustrasi, musik, kreativitas, dan proses berkarya.", coverage: "Seni kreatif" },
+  { slug: "tarian", name: "Tarian", icon: "🕺", description: "Tari, gerak, budaya, koreografi, dan seni pertunjukan.", coverage: "Tarian" },
 ];
 const workflow = [
-  { number: "01", icon: "✳", title: "Temukan Ide", text: "Gali topik dan pilih sudut cerita yang paling kuat." },
-  { number: "02", icon: "✎", title: "Bangun Cerita", text: "Susun hook, konflik, alur, dan payoff yang jelas." },
+  { number: "01", icon: "✳", title: "Pencari Ide", text: "Pilih kategori, temukan ide, dan periksa sumbernya." },
+  { number: "02", icon: "✎", title: "Penulis Narasi", text: "Kembangkan ide terpilih menjadi narasi edukasi dan motivasi." },
   { number: "03", icon: "▤", title: "Rancang Storyboard", text: "Ubah cerita menjadi scene, shot, dan arahan visual." },
   { number: "04", icon: "◈", title: "Siapkan Produksi", text: "Lengkapi moodboard, editing blueprint, dan sound blueprint." },
   { number: "05", icon: "✓", title: "QC & Handoff", text: "Tinjau konsistensi lalu serahkan paket siap produksi." },
 ];
 
 function Brand({ onClick }: { onClick: () => void }) {
-  return <button className="brand" onClick={onClick} aria-label="Share Apa Aja, kembali ke Beranda">
-    <span className="brand-mark">S</span><span className="brand-copy"><strong>SHARE APA AJA</strong><small>CREATIVE PRE-PRODUCTION STUDIO</small></span>
+  return <button className="brand" onClick={onClick} aria-label="Share Apa Aja Studio, kembali ke Beranda">
+    <span className="brand-mark">S</span><span className="brand-copy"><strong>SHARE APA AJA STUDIO</strong><small>EDUCATION & MOTIVATION STUDIO</small></span>
   </button>;
 }
 
@@ -57,9 +57,9 @@ function HomePage({ onStart, onLibrary }: { onStart: () => void; onLibrary: () =
     <section className="hero wrap" id="beranda">
       <div className="hero-copy">
         <span className="eyebrow"><i /> TIKTOK-FIRST CREATIVE STUDIO</span>
-        <p className="hero-brandline">SHARE APA AJA <span>— Creative Pre-Production Studio</span></p>
+        <p className="hero-brandline">SHARE APA AJA STUDIO <span>— Education & Motivation</span></p>
         <h1>Dari ide sederhana,<br /><em>jadi cerita yang kuat.</em></h1>
-        <p className="hero-description">Temukan ide, bangun cerita, dan siapkan seluruh kebutuhan pra-produksi video pendek dalam satu alur kerja kreatif yang terarah.</p>
+        <p className="hero-description">Temukan pengetahuan yang bermakna, ubah menjadi narasi edukasi dan motivasi, lalu siapkan konten yang memberi nilai bagi audiens.</p>
         <div className="hero-actions">
           <button className="button-primary" onClick={onStart}>Mulai Temukan Ide <span>→</span></button>
           <a className="text-link" href="#alur">Kenali alurnya <span>↓</span></a>
@@ -76,14 +76,14 @@ function HomePage({ onStart, onLibrary }: { onStart: () => void; onLibrary: () =
           </div>
           <div className="preview-steps"><span><b>01</b> IDEA</span><i /><span><b>02</b> STORY</span><i /><span><b>03</b> VISUAL</span><i /><span><b>04</b> PLAN</span></div>
         </div>
-        <div className="float-chip chip-top">✳ Six creative engines</div><div className="float-chip chip-bottom">◈ Production-ready handoff</div>
+        <div className="float-chip chip-top">✳ Education & motivation</div><div className="float-chip chip-bottom">◈ Production-ready handoff</div>
       </div>
     </section>
 
     <section className="section wrap" id="studio">
       <div className="section-heading"><span className="eyebrow">ONE CONNECTED WORKSPACE</span><h2>Bukan sekadar mencari ide.</h2><p>Setiap tahap saling terhubung. Hasil akhirnya adalah paket pra-produksi yang bisa ditinjau dan diedit.</p></div>
       <div className="feature-grid">
-        <article className="feature-card feature-main"><span className="feature-index">01 / START HERE</span><div className="feature-icon">✳</div><h3>Idea Discovery</h3><p>Temukan topik, sudut pembuka, dan peluang cerita sebelum masuk ke penulisan naskah.</p><button onClick={onStart}>Jelajahi ide <b>→</b></button><span className="feature-watermark">01</span></article>
+        <article className="feature-card feature-main"><span className="feature-index">01 / START HERE</span><div className="feature-icon">✳</div><h3>Pencari Ide</h3><p>Temukan topik, sudut pembuka, dan peluang cerita sebelum masuk ke penulisan naskah.</p><button onClick={onStart}>Jelajahi ide <b>→</b></button><span className="feature-watermark">01</span></article>
         <article className="feature-card"><span className="feature-index">02 / STORY</span><div className="feature-icon">✎</div><h3>Story Development</h3><p>Kembangkan ide menjadi cerita dengan hook, eskalasi, dan payoff yang kuat.</p><span className="feature-muted">Tahap berikutnya</span><span className="feature-watermark">02</span></article>
         <article className="feature-card"><span className="feature-index">03 / VISUAL</span><div className="feature-icon">▤</div><h3>Visual Planning</h3><p>Rancang scene, shot, moodboard, dan arahan visual yang konsisten.</p><span className="feature-muted">Tahap berikutnya</span><span className="feature-watermark">03</span></article>
       </div>
@@ -194,8 +194,8 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
   return <div className="workspace-page">
     <header className="workspace-topbar"><div className="wrap workspace-topbar-inner"><Brand onClick={onHome} /><div className="workspace-top-actions"><span className="preview-pill"><i /> PREVIEW MODE</span><button className="back-home" onClick={onLibrary}>Riwayat Naskah</button><button className="back-home" onClick={onHome}>← Beranda</button></div></div></header>
     <main className="wrap discovery-main">
-      <div className="breadcrumb"><button onClick={onHome}>Beranda</button><span>/</span><strong>01 · Idea Discovery</strong></div>
-      <section className="discovery-intro"><div><span className="eyebrow">PHASE 01 · IDEA DISCOVERY</span><h1>Mulai dari ide<br /><em>yang punya cerita.</em></h1><p>Pilih bidang pengetahuan, tentukan fokus topik, lalu temukan beberapa arah cerita untuk dikembangkan menjadi konten video pendek.</p></div><div className="intro-mark">01<span>IDEA</span></div></section>
+      <div className="breadcrumb"><button onClick={onHome}>Beranda</button><span>/</span><strong>01 · Pencari Ide</strong></div>
+      <section className="discovery-intro"><div><span className="eyebrow">FASE 1 · PENCARI IDE</span><h1>Mulai dari ide<br /><em>yang punya cerita.</em></h1><p>Pilih bidang pengetahuan, tentukan fokus topik, lalu temukan beberapa arah cerita untuk dikembangkan menjadi konten video pendek.</p></div><div className="intro-mark">01<span>IDEA</span></div></section>
 
       <section className="discovery-panel">
         <div className="panel-heading"><div><span className="eyebrow">STEP 01 / CHOOSE A CATEGORY</span><h2>Pilih bidang edukasi</h2><p>Mulai dari bidang yang kamu minati. Kamu bisa mencari kategori lewat kolom di bawah.</p></div><span className="panel-count">12 KATEGORI EDUKASI</span></div>
@@ -223,7 +223,7 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
         {newsIdeas.map((idea, index) => <article className="idea-card news-idea-card" key={idea.id}><div className="idea-card-top"><span className="idea-rank">BERITA {String(index + 1).padStart(2,"0")}</span><span className="format-tag">{idea.freshnessLabel || idea.source}</span></div><h3>{idea.title}</h3><p className="idea-summary">{idea.summary}</p><div className="idea-reason"><span>DITERBITKAN</span>{idea.publishedAt ? new Date(idea.publishedAt).toLocaleString("id-ID") : "Tanggal tidak disediakan sumber"} · Diambil {idea.checkedAt ? new Date(idea.checkedAt).toLocaleString("id-ID") : "baru saja"}</div><div className="idea-card-bottom"><a href={idea.sourceUrl} target="_blank" rel="noreferrer">Feed sumber ↗</a><a href={idea.evidenceUrl} target="_blank" rel="noreferrer">Baca artikel asli ↗</a><button onClick={() => onSaveIdea(idea)}>Pilih ide ini <b>→</b></button></div></article>)}
       </section>}
       {savedIdea && <section className="saved-idea-panel"><div className="saved-idea-content"><span className="eyebrow">IDE DIPILIH · CREATIVE BRIEF FASE 1</span><h2>{savedIdea.creativeBrief?.workingTitle || savedIdea.title}</h2><p>{savedIdea.title}</p>
-        {!savedIdea.creativeBrief && <><p>Idea Engine akan mencari dan membaca berita secara mandiri, membandingkan sumber, lalu memeriksa fakta sebelum membuat Creative Brief. Kamu tidak perlu menempelkan artikel.</p><details className="optional-source-details"><summary>Tambah materi sumber tambahan (opsional)</summary><label className="field-label" htmlFor="idea-source-text">Materi tambahan untuk konteks khusus</label><textarea id="idea-source-text" className="idea-source-text" value={sourceText} onChange={(event) => setSourceText(event.target.value)} maxLength={9000} placeholder="Jika ada dokumen, kutipan, atau konteks tambahan, kamu boleh menempelkannya di sini. Ini tidak menggantikan riset mandiri AI." /></details><p>Fase 1 hanya meneliti dan merumuskan ide. Penulisan naskah sepenuhnya menjadi tugas AI Story Engine Fase 2.</p>{analysisError && <div className="story-ai-error" role="alert">{analysisError}</div>}<div className="saved-idea-actions"><button className="button-primary" onClick={analyzeSelectedIdea} disabled={isAnalyzingIdea}>{isAnalyzingIdea ? "Menganalisis ide..." : "Analisis ide & buat Creative Brief ↗"}</button></div></>}
+        {!savedIdea.creativeBrief && <><p>Pencari Ide akan mencari sumber sesuai kategori, membaca dan membandingkan artikel, lalu memeriksa fakta sebelum menyajikan ide terpilih. Kamu tidak perlu menempelkan artikel.</p><details className="optional-source-details"><summary>Tambah materi sumber tambahan (opsional)</summary><label className="field-label" htmlFor="idea-source-text">Materi tambahan untuk konteks khusus</label><textarea id="idea-source-text" className="idea-source-text" value={sourceText} onChange={(event) => setSourceText(event.target.value)} maxLength={9000} placeholder="Jika ada dokumen, kutipan, atau konteks tambahan, kamu boleh menempelkannya di sini. Ini tidak menggantikan riset mandiri AI." /></details><p>Fase 1 — Pencari Ide — hanya menemukan, meneliti, dan memverifikasi ide. Penulisan narasi sepenuhnya menjadi tugas Fase 2 — Penulis Narasi.</p>{analysisError && <div className="story-ai-error" role="alert">{analysisError}</div>}<div className="saved-idea-actions"><button className="button-primary" onClick={analyzeSelectedIdea} disabled={isAnalyzingIdea}>{isAnalyzingIdea ? "Menganalisis ide..." : "Analisis ide & buat Creative Brief ↗"}</button></div></>}
         {savedIdea.creativeBrief && <div className="idea-brief">
           <section><span className="eyebrow">CORE ANGLE</span><p>{savedIdea.creativeBrief.coreAngle}</p></section>
           <div className="idea-brief-grid">
@@ -235,9 +235,9 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
           <section><strong>Riset & pemeriksaan silang</strong><p>{savedIdea.creativeBrief.research.crossCheckSummary}</p><div className="research-source-list">{savedIdea.creativeBrief.research.sources.map((source,index)=><article className="research-source-item" key={source.url}><b>{index+1}. {source.publisher}</b><p>{source.title}</p><small>{source.publishedAt || "Tanggal publikasi tidak tersedia"}</small><p>{source.excerpt}</p><a href={source.url} target="_blank" rel="noreferrer">Buka sumber yang dibaca ↗</a></article>)}</div></section>
           <section><strong>Tiga opsi hook</strong>{savedIdea.creativeBrief.hooks.map((hook,index)=><p key={index}><b>{index===savedIdea.creativeBrief!.bestHookIndex?"★ Pilihan terbaik · ":""}{hook.type}:</b> {hook.text}</p>)}</section>
           <section><strong>Nilai audiens & langkah praktis</strong><p>{savedIdea.creativeBrief.audienceValue}</p><p>{savedIdea.creativeBrief.practicalValue.classification}: {savedIdea.creativeBrief.practicalValue.note}</p>{savedIdea.creativeBrief.practicalValue.steps.length>0 && <ul>{savedIdea.creativeBrief.practicalValue.steps.map((step,index)=><li key={index}>{step}</li>)}</ul>}</section>
-          <section><strong>Brief untuk AI Story Engine</strong><p>{savedIdea.creativeBrief.handoff.conflictToDevelop}</p><p><b>Emosi:</b> {savedIdea.creativeBrief.handoff.emotionalDirection}</p><p><b>Payoff wajib:</b> {savedIdea.creativeBrief.handoff.payoff}</p><p><b>Fakta dipertahankan:</b> {savedIdea.creativeBrief.handoff.factsToPreserve.join(" · ")}</p><p><b>Klaim yang harus dihindari:</b> {savedIdea.creativeBrief.handoff.claimsToAvoid.join(" · ")}</p><p><b>Open Loop yang wajib dibayar:</b> {savedIdea.creativeBrief.handoff.openLoopToPay}</p>{savedIdea.creativeBrief.handoff.verifyBeforeScript.length>0 && <p><b>Perlu diverifikasi:</b> {savedIdea.creativeBrief.handoff.verifyBeforeScript.join(" · ")}</p>}</section>
+          <section><strong>Brief untuk Penulis Narasi</strong><p>{savedIdea.creativeBrief.handoff.conflictToDevelop}</p><p><b>Emosi:</b> {savedIdea.creativeBrief.handoff.emotionalDirection}</p><p><b>Payoff wajib:</b> {savedIdea.creativeBrief.handoff.payoff}</p><p><b>Fakta dipertahankan:</b> {savedIdea.creativeBrief.handoff.factsToPreserve.join(" · ")}</p><p><b>Klaim yang harus dihindari:</b> {savedIdea.creativeBrief.handoff.claimsToAvoid.join(" · ")}</p><p><b>Open Loop yang wajib dibayar:</b> {savedIdea.creativeBrief.handoff.openLoopToPay}</p>{savedIdea.creativeBrief.handoff.verifyBeforeScript.length>0 && <p><b>Perlu diverifikasi:</b> {savedIdea.creativeBrief.handoff.verifyBeforeScript.join(" · ")}</p>}</section>
           {savedIdea.creativeBrief.warnings.length>0 && <section className="story-ai-warning"><strong>Batasan sumber & verifikasi</strong>{savedIdea.creativeBrief.warnings.map((warning,index)=><p key={index}>{warning}</p>)}</section>}
-          <div className="saved-idea-actions"><button className="button-primary" onClick={onContinue}>Lanjut ke AI Story Engine <span>→</span></button><button className="back-home" onClick={()=>onSaveIdea({...savedIdea,creativeBrief:undefined})}>Analisis ulang</button></div>
+          <div className="saved-idea-actions"><button className="button-primary" onClick={onContinue}>Lanjut ke Penulis Narasi <span>→</span></button><button className="back-home" onClick={()=>onSaveIdea({...savedIdea,creativeBrief:undefined})}>Analisis ulang</button></div>
         </div>}
       </div><span className="saved-check">✓</span></section>}
       <div className="discovery-footnote"><span>ⓘ</span> Sumber tren diperbarui oleh penyedia data secara berkala dan diambil saat pencarian. Skor 60/100 adalah ambang kualitas internal, bukan probabilitas viral. Jika tidak ada data kategori yang lolos, hasil dibiarkan kosong.</div>
@@ -268,7 +268,7 @@ function ScriptLibrary({ onHome, onOpen }: { onHome: () => void; onOpen: (record
       <div className="breadcrumb"><button onClick={onHome}>Beranda</button><span>/</span><strong>Riwayat Naskah</strong></div>
       <section className="library-intro"><div><span className="eyebrow">MY SCRIPT LIBRARY</span><h1>Semua cerita,<br /><em>tersimpan rapi.</em></h1><p>Naskah yang sudah dibuat dan direvisi tersimpan di browser ini. Buka kembali untuk melanjutkan, atau lihat versi sebelumnya.</p></div><div className="library-count"><strong>{records.length}</strong><span>NASKAH</span></div></section>
       {error && <div className="story-ai-error" role="alert">{error}</div>}
-      {loading ? <div className="empty-state">Memuat riwayat naskah...</div> : records.length === 0 ? <div className="library-empty"><span>▤</span><h2>Belum ada naskah tersimpan</h2><p>Setelah kamu membuat naskah dengan AI Story Engine, naskah akan muncul di sini secara otomatis.</p><button className="button-primary" onClick={onHome}>Mulai dari Beranda →</button></div> : <section className="library-list">{records.map((record) => <article className="library-card" key={record.id}><div className="library-card-top"><span className="eyebrow">{record.idea?.category || "STORY ENGINE"}</span><span className={record.approved ? "library-status approved" : "library-status"}>{record.approved ? "Disetujui" : "Draft"}</span></div><h2>{record.title || record.idea?.title || "Naskah tanpa judul"}</h2><p>{record.idea?.title || "Ide tidak tersedia"}</p><div className="library-meta"><span>{Math.floor(record.durationSeconds / 60) > 0 ? `${Math.floor(record.durationSeconds / 60)}m ${record.durationSeconds % 60}s` : `${record.durationSeconds}s`}</span><span>{record.versions.length} versi</span><span>Diperbarui {new Date(record.updatedAt).toLocaleString("id-ID")}</span></div><div className="library-actions"><button className="button-primary" onClick={() => onOpen(record)}>Buka & lanjutkan →</button><button className="back-home" onClick={() => void remove(record)}>Hapus</button></div></article>)}</section>}
+      {loading ? <div className="empty-state">Memuat riwayat naskah...</div> : records.length === 0 ? <div className="library-empty"><span>▤</span><h2>Belum ada naskah tersimpan</h2><p>Setelah kamu membuat naskah dengan Penulis Narasi, naskah akan muncul di sini secara otomatis.</p><button className="button-primary" onClick={onHome}>Mulai dari Beranda →</button></div> : <section className="library-list">{records.map((record) => <article className="library-card" key={record.id}><div className="library-card-top"><span className="eyebrow">{record.idea?.category || "STORY ENGINE"}</span><span className={record.approved ? "library-status approved" : "library-status"}>{record.approved ? "Disetujui" : "Draft"}</span></div><h2>{record.title || record.idea?.title || "Naskah tanpa judul"}</h2><p>{record.idea?.title || "Ide tidak tersedia"}</p><div className="library-meta"><span>{Math.floor(record.durationSeconds / 60) > 0 ? `${Math.floor(record.durationSeconds / 60)}m ${record.durationSeconds % 60}s` : `${record.durationSeconds}s`}</span><span>{record.versions.length} versi</span><span>Diperbarui {new Date(record.updatedAt).toLocaleString("id-ID")}</span></div><div className="library-actions"><button className="button-primary" onClick={() => onOpen(record)}>Buka & lanjutkan →</button><button className="back-home" onClick={() => void remove(record)}>Hapus</button></div></article>)}</section>}
       <p className="library-note">Catatan: riwayat tersimpan hanya pada browser dan perangkat ini. Menghapus data situs/browser dapat menghapus salinan lokal. Fitur sinkronisasi cloud lintas perangkat belum diaktifkan.</p>
     </main>
   </div>;
@@ -378,7 +378,7 @@ function StoryEngine({ idea, initialRecord, onBack, onHome, onLibrary, onDirecto
       const payload = await response.json() as { draft?: StoryDraft; error?: string };
       if (!response.ok || !payload.draft) throw new Error(payload.error || "AI belum berhasil membuat naskah. Coba lagi.");
       setDraft(payload.draft); setScriptOverride(null); setAiGenerated(true); setIsEditing(false);
-    } catch (error) { setAiError(error instanceof Error ? error.message : "Tidak dapat menghubungi AI Story Engine."); }
+    } catch (error) { setAiError(error instanceof Error ? error.message : "Tidak dapat menghubungi AI Penulis Narasi."); }
     finally { setIsGenerating(false); }
   }
   async function reviseWholeScript() {
