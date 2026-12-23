@@ -56,7 +56,7 @@ Rules:
 
 ## 3. Story content
 
-The Story Engine produces a script-only artifact. All five ordered Snyder + McKee phases are mandatory for every target duration. Internal sub-beats and time allocation are adaptive; the five phases and their paired methods are immutable.
+The Penulis Narasi (Phase 2) produces an educational or motivational narration-only artifact. All five ordered Snyder + McKee phases are mandatory for every target duration. Internal sub-beats and time allocation are adaptive; the five phases and their paired methods are immutable.
 
 ```json
 {
@@ -245,5 +245,5 @@ Validation rules:
 - Do not accept model-provided owner IDs or approval claims as authorization; server assigns actor and approval metadata.
 
 
-## 5. Story Engine runtime response contract
+## 5. Penulis Narasi runtime response contract
 The Preview endpoint returns a generated draft with exactly five ordered phase records. Each phase contains script text, narrative function, transition, estimated duration and nested sub-beats. A phase revision returns only the revised phase record; the client must preserve all untouched phase IDs and content. The server normalizes timing so all five phase durations sum to the requested target duration.
