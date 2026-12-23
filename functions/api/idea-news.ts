@@ -414,6 +414,7 @@ export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
  const fetchedAt=new Date().toISOString();
  const directoryFeeds=await discoverDirectoryFeeds(category);
  const selectedFeeds=[...new Map([...feeds,...(CATEGORY_EXTRA_FEEDS[category] || []),...COMMON_FEEDS,...directoryFeeds].map(feed=>[normalizeFeedKey(feed.url),feed])).values()];
+ const apiDiscoveryTask=discoverApiIdeas(category, env);
  const results=await Promise.allSettled(selectedFeeds.map(async feed=>{
   const response=await fetch(feed.url,{headers:{Accept:"application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9,*/*;q=0.5","User-Agent":"ShareApaAjaNewsBot/1.0 (+https://share-apa-aja.pages.dev)"} ,signal:AbortSignal.timeout(8500)});
   if(!response.ok)throw new Error("HTTP "+response.status);
@@ -440,7 +441,7 @@ export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
   if(seenUrls.has(canonical)||seenTitles.has(title))return false;
   seenUrls.add(canonical);seenTitles.add(title);return true;
  });
- const apiDiscovery=await discoverApiIdeas(category, env);
+ const apiDiscovery=await apiDiscoveryTask;
  const fresh=unique.filter(item=>item.ageHours<=48).sort((a,b)=>a.ageHours-b.ageHours||b.publisherScore-a.publisherScore||b.relevanceScore-a.relevanceScore);
  const archive=unique.filter(item=>item.ageHours>48).sort((a,b)=>a.ageHours-b.ageHours||b.publisherScore-a.publisherScore||b.relevanceScore-a.relevanceScore);
  const selected=fresh.length>=3?fresh.slice(0,7):[...fresh,...archive.slice(0,Math.max(0,7-fresh.length))].slice(0,7);
@@ -449,4 +450,4 @@ export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
  if (category === "makanan-minuman" && !env.THEMEALDB_API_KEY) apiDiscovery.diagnostics.push("TheMealDB: belum diaktifkan; perlu API key produksi dan pemeriksaan lisensi.");
  if (category === "tarian" && !env.UNESCO_API_KEY) apiDiscovery.diagnostics.push("UNESCO DataHub: belum diaktifkan; perlu API key untuk akses API.");
  return json({category,fetchedAt,apiSources:apiDiscovery.diagnostics,apiIdeas:apiDiscovery.ideas,directoryFeedsDiscovered:directoryFeeds.length,sourcesAttempted:selectedFeeds.length,sourcesSucceeded,failedSources,sourceCount:good.length,rawItems:allItems.length,matchedItems:unique.length,freshCount:fresh.length,archiveCount:archive.length,newsCount:news.length,maxResults:7, freshnessPolicy:"Prioritas 48 jam; arsip 2–7 hari hanya sebagai pengisi bila berita terbaru kurang dari 3; tanpa tanggal valid dikecualikan.",news});
-}
+};
