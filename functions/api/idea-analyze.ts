@@ -455,12 +455,13 @@ Pilih bestHookIndex 0–2. Gunakan hanya sumber yang benar-benar diberikan. Jang
       top_p: 0.8,
     });
     const raw = extractJson(result);
+    const verifiedEvidenceSources = new Map(sources.map((item) => [item.url, item]));
     const brief = {
       rawSeed: {
         coreFact: asString(raw.rawSeed?.coreFact, 1000),
         educationalAngle: asString(raw.rawSeed?.educationalAngle, 1000),
         motivationalAngle: asString(raw.rawSeed?.motivationalAngle, 1000),
-        evidence: Array.isArray(raw.rawSeed?.evidence) ? raw.rawSeed.evidence.slice(0, 5).map((item: any) => ({ publisher: asString(item?.publisher, 200), url: safeUrl(asString(item?.url, 1000)), claim: asString(item?.claim, 700) })).filter((item: any) => item.publisher && item.url && item.claim) : [],
+        evidence: Array.isArray(raw.rawSeed?.evidence) ? raw.rawSeed.evidence.slice(0, 5).map((item: any) => { const url = safeUrl(asString(item?.url, 1000)); const verifiedSource = verifiedEvidenceSources.get(url); return verifiedSource ? { publisher: verifiedSource.publisher, url: verifiedSource.url, claim: asString(item?.claim, 700) } : null; }).filter((item: any) => item && item.claim) : [],
       },
       workingTitle: asString(raw.workingTitle, 200) || title,
       coreAngle: asString(raw.coreAngle, 1000),
