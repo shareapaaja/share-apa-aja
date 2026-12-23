@@ -84,7 +84,7 @@ async function readLimitedText(response: Response, maxBytes: number): Promise<st
 }
 async function fetchJson(url: string, timeout = 6500, budget?: FetchBudget): Promise<any> {
   const { response } = await fetchPublicUrl(url, { headers: { Accept: "application/json", "User-Agent": "ShareApaAjaStudio/1.0" }, signal: AbortSignal.timeout(timeout) }, budget);
-  if (!response.ok) throw new Error("HTTP " + response.status);
+  if (!response.ok) { await response.body?.cancel(); throw new Error("HTTP " + response.status); }
   return JSON.parse(await readLimitedText(response, 1_000_000));
 }
 async function discoverApiIdeas(category: string, env: Env, budget: FetchBudget): Promise<{ ideas: ApiIdea[]; diagnostics: string[] }> {
@@ -158,7 +158,7 @@ async function discoverApiIdeas(category: string, env: Env, budget: FetchBudget)
   }});
   if (category === "tarian" && env.UNESCO_API_KEY) tasks.push({ name: "UNESCO Intangible Heritage", run: async () => {
     const { response } = await fetchPublicUrl("https://data.unesco.org/api/explore/v2.1/catalog/datasets/ich001/records?limit=10&where=title_en%20like%20%27%25dance%25%27", { headers: { Accept: "application/json", Authorization: "Apikey " + env.UNESCO_API_KEY }, signal: AbortSignal.timeout(6500) }, budget);
-    if (!response.ok) throw new Error("HTTP " + response.status);
+    if (!response.ok) { await response.body?.cancel(); throw new Error("HTTP " + response.status); }
     const data = JSON.parse(await readLimitedText(response, 750_000));
     for (const item of data.results || []) add(item.title_en, item.description_en || "Warisan budaya takbenda yang tercatat dalam basis data UNESCO.", "https://ich.unesco.org/en/lists", "UNESCO Intangible Cultural Heritage");
   }});
@@ -223,7 +223,7 @@ async function discoverDirectoryFeeds(category: string, budget: FetchBudget): Pr
   const pages = CATEGORY_RSSLY_PAGES[category] || [];
   const rsslyResults = await Promise.allSettled(pages.map(async (page) => {
     const { response } = await fetchPublicUrl("https://rssly.io/feeds/" + page, { signal: AbortSignal.timeout(5000), headers: { Accept: "text/html" } }, budget);
-    if (!response.ok) throw new Error("RSSly " + page + " HTTP " + response.status);
+    if (!response.ok) { await response.body?.cancel(); throw new Error("RSSly " + page + " HTTP " + response.status); }
     return { page, html: await readLimitedText(response, 450_000) };
   }));
   const discovered: Feed[] = [];
@@ -508,7 +508,7 @@ export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
  for (let offset = 0; offset < selectedFeeds.length; offset += 5) {
   const batch = await Promise.allSettled(selectedFeeds.slice(offset, offset + 5).map(async feed=>{
   const { response } = await fetchPublicUrl(feed.url,{headers:{Accept:"application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9,*/*;q=0.5","User-Agent":"ShareApaAjaNewsBot/1.0 (+https://share-apa-aja.pages.dev)"} ,signal:AbortSignal.timeout(8500)}, fetchBudget);
-  if(!response.ok)throw new Error("HTTP "+response.status);
+  if(!response.ok){await response.body?.cancel();throw new Error("HTTP "+response.status);}
   const xml=await readLimitedText(response, 1_000_000);
   if(!xml.trim()||!/<(?:[\w.-]+:)?(?:rss|feed|rdf:RDF)\b/i.test(xml))throw new Error("Invalid RSS/Atom");
   return {source:feed.source,items:parseFeed(xml,feed)};
@@ -539,7 +539,7 @@ export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
    const query = categoryQuery[category] || category;
    const url = "https://news.google.com/rss/search?q=" + encodeURIComponent(query + " when:7d") + "&hl=id&gl=ID&ceid=ID:id";
    const { response } = await fetchPublicUrl(url,{headers:{Accept:"application/rss+xml, application/xml;q=0.9,*/*;q=0.5","User-Agent":"ShareApaAjaStudio/1.0"},signal:AbortSignal.timeout(7000)}, fetchBudget);
-   if (!response.ok) throw new Error("HTTP " + response.status);
+   if (!response.ok) { await response.body?.cancel(); throw new Error("HTTP " + response.status); }
    const fallbackXml = await readLimitedText(response, 750_000);
    const fallbackItems = parseFeed(fallbackXml,{source:"Google News RSS Indonesia",url});
    allItems.push(...fallbackItems);
