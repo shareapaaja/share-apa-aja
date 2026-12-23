@@ -200,7 +200,7 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
       <section className="discovery-panel">
         <div className="panel-heading"><div><span className="eyebrow">STEP 01 / CHOOSE A CATEGORY</span><h2>Pilih kategori konten</h2><p>Mulai dari kategori yang kamu minati. Kamu bisa mencari kategori lewat kolom di bawah.</p></div><span className="panel-count">12 KATEGORI KONTEN</span></div>
         <label className="field-label" htmlFor="category-search">Cari kategori</label>
-        <div className="search-field"><span>⌕</span><input id="category-search" value={categoryQuery} onChange={(e) => setCategoryQuery(e.target.value)} placeholder="Contoh: antariksa, psikologi, sejarah..." /><kbd>⌘ K</kbd></div>
+        <div className="search-field"><span>⌕</span><input id="category-search" value={categoryQuery} onChange={(e) => setCategoryQuery(e.target.value)} placeholder="Contoh: alam, gaya hidup, olahraga..." /><kbd>⌘ K</kbd></div>
         <div className="category-grid">{visibleCategories.map((category) => <button key={category.slug} className={selectedCategory?.slug === category.slug ? "category-card selected" : "category-card"} onClick={() => chooseCategory(category)}><span className="category-icon">{category.icon}</span><strong>{category.name}</strong><small>{category.description}</small><em>{category.coverage}</em></button>)}</div>
         {visibleCategories.length === 0 && <div className="empty-state">Kategori tidak ditemukan. Coba kata kunci lain.</div>}
       </section>
@@ -389,7 +389,7 @@ function StoryEngine({ idea, initialRecord, onBack, onHome, onLibrary, onDirecto
       const payload = await response.json() as { script?: string; sections?: StorySection[]; totalSeconds?: number; error?: string };
       if (!response.ok || !payload.script || !payload.sections || payload.sections.length !== 5) throw new Error(payload.error || "AI belum berhasil merevisi naskah dan struktur fasenya.");
       setDraft((current) => ({ ...current, sections: payload.sections!, totalSeconds: payload.totalSeconds || current.totalSeconds })); setScriptOverride(null); setRevisionInstruction(""); setIsEditing(false);
-    } catch (error) { setAiError(error instanceof Error ? error.message : "Tidak dapat menghubungi AI Story Engine."); }
+    } catch (error) { setAiError(error instanceof Error ? error.message : "Tidak dapat menghubungi Penulis Narasi."); }
     finally { setIsGenerating(false); }
   }
   function startManualEdit() { setRevisionText(fullScript); setIsEditing(true); setRevisionInstruction(""); }
