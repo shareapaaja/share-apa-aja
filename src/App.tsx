@@ -164,7 +164,7 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
       const payload = newsResult.value;
       const succeeded = Array.isArray(payload.sourcesSucceeded) ? payload.sourcesSucceeded : [];
       const failed = Array.isArray(payload.failedSources) ? payload.failedSources : [];
-      setNewsSourceStatus(`${succeeded.length} sumber berisi artikel dari ${payload.sourcesAttempted || succeeded.length} feed yang diperiksa · ${payload.freshCount || 0} berita ≤48 jam${failed.length ? ` · ${failed.length} feed gagal` : ""}`);
+      setNewsSourceStatus(`${succeeded.length} feed menghasilkan artikel dari ${payload.sourcesAttempted || succeeded.length} feed yang diperiksa · ${payload.freshCount || 0} berita ≤48 jam${failed.length ? ` · ${failed.length} gagal: ${failed.join(", ")}` : ""}`);
       const articles = (payload.news || []).filter((item: any) => !focus || (item.title + " " + item.summary).toLocaleLowerCase("id-ID").includes(focus))
         .map((item: any, index: number) => ({ id: "news-" + selectedCategory.slug + "-" + index,
           title: item.title, hook: "Apa hal paling penting yang perlu dipahami dari kabar ini?",
