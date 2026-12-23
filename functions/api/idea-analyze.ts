@@ -1,3 +1,4 @@
+import { XMLValidator } from "fast-xml-parser";
 interface Env {
   AI?: { run: (model: string, input: Record<string, unknown>) => Promise<{ response?: string; [key: string]: unknown }> };
 }
@@ -402,6 +403,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     const { response } = await fetchPublicUrl(url, { headers: { Accept: "application/rss+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(6500) }, fetchBudget);
     if (!response.ok) { await response.body?.cancel(); searchDiagnostics.push(provider + " HTTP " + response.status); return []; }
     const xml = await readLimitedText(response, 600_000);
+    if (XMLValidator.validate(xml) !== true) throw new Error("Malformed search RSS XML.");
     const items = provider === "Bing News" ? parseBingNews(xml) : parseGoogleNews(xml);
     searchDiagnostics.push(provider + ": " + items.length + " hasil");
     return items;
@@ -412,7 +414,9 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const feedResults = await Promise.allSettled(categoryFeeds.map(async (feed) => {
     const { response } = await fetchPublicUrl(feed.url, { headers: { Accept: "application/rss+xml, application/atom+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(6500) }, fetchBudget);
     if (!response.ok) { await response.body?.cancel(); throw new Error("HTTP " + response.status); }
-    return { feed, items: parsePublisherFeed(await readLimitedText(response, 500_000), feed.publisher) };
+    const xml = await readLimitedText(response, 500_000);
+    if (XMLValidator.validate(xml) !== true) throw new Error("Malformed publisher RSS/Atom XML.");
+    return { feed, items: parsePublisherFeed(xml, feed.publisher) };
   }));
   const feedItems: SearchCandidate[] = [];
   feedResults.forEach((result, index) => {
