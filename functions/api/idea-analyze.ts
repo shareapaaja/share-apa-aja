@@ -162,7 +162,6 @@ function fallbackPublisherFeeds(category: string): Array<{ publisher: string; ur
   if (/seni kreatif|art|design|ilustrasi/.test(value)) return [
     { publisher: "Colossal", url: "https://www.thisiscolossal.com/feed/" },
     { publisher: "Abduzeedo", url: "https://abduzeedo.com/rss.xml" },
-    { publisher: "Colossal", url: "https://www.thisiscolossal.com/feed/" },
     { publisher: "Creative Bloq", url: "https://www.creativebloq.com/feed" },
     { publisher: "Creative Boom", url: "https://www.creativeboom.com/feed/" },
   ];
