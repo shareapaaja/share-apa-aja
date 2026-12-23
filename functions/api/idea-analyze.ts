@@ -110,6 +110,12 @@ function parsePublisherFeed(xml: string, publisher: string): SearchCandidate[] {
 }
 function fallbackPublisherFeeds(category: string): Array<{ publisher: string; url: string }> {
   const value = category.toLowerCase();
+  if (/sains|science|eksperimen/.test(value)) return [
+    { publisher: "ScienceDaily Science", url: "https://www.sciencedaily.com/rss/top/science.xml" },
+    { publisher: "Scientific American", url: "https://rss.sciam.com/ScientificAmerican-Global" },
+    { publisher: "BBC Science", url: "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml" },
+    { publisher: "Phys.org Science", url: "https://phys.org/rss-feed/" },
+  ];
   if (/antariksa|space|astronomi/.test(value)) return [
     { publisher: "ScienceDaily Space", url: "https://www.sciencedaily.com/rss/space_time.xml" },
     { publisher: "NASA", url: "https://www.nasa.gov/news-release/feed/" },
