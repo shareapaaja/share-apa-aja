@@ -232,3 +232,10 @@ Language must be conversational, anti-lecturing, concise, and easy to understand
 The AI response retains five internal structured sections for downstream engines. The Story Engine UI presents them as **Segmen 1–5**, each with a calculated timestamp and a **Narasi Voiceover (VO)** label. Timestamp labels are presentation metadata and are not included in the spoken script. Joining the five VO texts in order remains the source script passed to AI Director. Manual edits are displayed as one continuous segment because their internal segmentation may no longer be reliable.
 
 Phase 2 remains writing-only. It does not create voice production, voice selection, storyboard, shot list, production visual direction, images/video, music, SFX, subtitles, editing, or rendering. All five internal stages remain present even for short durations; duration changes allocation and depth, not the stage order.
+
+
+### Phase 1 research resilience — independent publisher RSS fallback
+
+If web-news search providers return zero results, time out, or are temporarily unavailable, Idea Engine also searches a small category-specific set of public publisher RSS/Atom feeds (for example ScienceDaily, BBC, NASA, Scientific American, Smithsonian, Mongabay, and relevant Indonesian publishers). Feed entries are candidate discovery only: matching titles are used to locate original publisher articles, which must still be fetched and have substantive article text extracted before counting as read evidence. Feed metadata alone is not treated as article verification.
+
+The selected article's direct URL remains the first candidate. A publisher HTTP 403 or extraction failure does not count as a successful read; the system continues with other candidate publishers. The two-independent-publisher gate remains mandatory, with final publisher identity determined from the resolved article URL after redirects. Diagnostics distinguish search-provider results, publisher-feed matches, article fetch failures, and successful article reads. This fallback is best-effort and does not guarantee that every topic will have two accessible independent articles.
