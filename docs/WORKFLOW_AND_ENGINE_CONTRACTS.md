@@ -185,3 +185,12 @@ A selected idea must have a generated Creative Brief before continuing from a fr
 
 
 The Idea Discovery UI also allows the user to paste up to 9,000 characters of article/source text before analysis. When supplied, this text is included as primary evidence alongside the selected article metadata; when absent, the analyzer must explicitly limit its conclusions to the available title and summary. The generated brief is shown for review before handoff to Phase 2.
+
+
+## News ingestion freshness and source coverage
+
+Phase 1 news ingestion uses a multi-publisher RSS/Atom registry: Indonesian newsrooms and public broadcasters (including ANTARA, CNN Indonesia, Detik, Republika, Kumparan, Liputan6, RRI, CNA Indonesia, CNBC Indonesia and Kontan), plus international/public-science sources (BBC section feeds, NASA, ScienceDaily, Phys.org, Scientific American and Mongabay). Feeds are selected by the 12 education categories; shared feeds broaden coverage but do not bypass category relevance checks. A source is considered operational only when its feed fetch and parse succeeds; configured feed count must never be presented as live-source count.
+
+Freshness policy: valid publication timestamps are required; items more than 3 hours in the future or older than 7 days are excluded. Articles up to 48 hours are prioritized and sorted newest-first. Articles 2–7 days old may fill remaining slots only when fewer than three fresh articles exist, and must be labeled as archive. Maximum seven articles; do not pad results with unrelated or undated content. Response and CDN caching are disabled for the news endpoint. Diagnostics expose attempted feeds, feeds that returned parseable items, failed feeds, raw items, matched items and fresh-item counts. RSS/Atom parsing must support namespaced elements, CDATA, HTML entities, RSS and Atom link/date variants.
+
+This registry is an initial verified-source candidate set, not a guarantee that every publisher feed remains reachable. Runtime failures must be reported and used to maintain the source registry; never silently claim all configured feeds are active.
