@@ -464,7 +464,7 @@ function tag(raw:string,name:string):string {
  const match=raw.match(new RegExp("<(?:[\\w.-]+:)?"+safe+"(?:\\s[^>]*)?>([\\s\\S]*?)</(?:[\\w.-]+:)?"+safe+">","i"));
  return match?decode(match[1]):"";
 }
-const rssXmlParser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: "@_", textNodeName: "#text", parseTagValue: false, trimValues: true, processEntities: true, isArray: (name) => ["item", "entry"].includes(name.toLowerCase()) });
+const rssXmlParser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: "@_", textNodeName: "#text", parseTagValue: false, trimValues: true, processEntities: true, isArray: (name) => ["item", "entry"].includes(name.toLowerCase().split(":").pop() || "") });
 function parseFeed(xml: string, feed: Feed) {
  const validation = XMLValidator.validate(xml);
  if (validation !== true) throw new Error("Malformed RSS/Atom XML.");
@@ -506,8 +506,6 @@ export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
   if(!response.ok)throw new Error("HTTP "+response.status);
   const xml=await readLimitedText(response, 1_000_000);
   if(!xml.trim()||!/<(?:[\w.-]+:)?(?:rss|feed|rdf:RDF)\b/i.test(xml))throw new Error("Invalid RSS/Atom");
-  const validation = XMLValidator.validate(xml);
-  if (validation !== true) throw new Error("Malformed RSS/Atom XML");
   return {source:feed.source,items:parseFeed(xml,feed)};
  }));
   results.push(...batch);
