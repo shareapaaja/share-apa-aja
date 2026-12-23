@@ -249,6 +249,8 @@ async function discoverDirectoryFeeds(category: string, budget: FetchBudget): Pr
         const source = stripMarkup(match[2]);
         if (feedUrl && terms.some((term) => source.toLowerCase().includes(term))) discovered.push({ source: source || "Feeder RSS", url: validFeedUrl(feedUrl) });
       }
+    } else {
+      await response.body?.cancel();
     }
   } catch { /* Feeder is optional; configured sources remain available. */ }
   const unique = new Map<string, Feed>();
