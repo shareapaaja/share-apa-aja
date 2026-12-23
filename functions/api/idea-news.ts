@@ -449,6 +449,26 @@ export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
  const good=results.filter((x):x is PromiseFulfilledResult<{source:string;items:ReturnType<typeof parseFeed>}>=>x.status==="fulfilled");
  const failedSources=results.flatMap((result,index)=>result.status==="rejected"?[selectedFeeds[index].source]:[]);
  const allItems=good.flatMap(x=>x.value.items);
+ let googleNewsFallbackUsed = false;
+ if (allItems.filter(item => relevance(item, category).relevant).length < 3) {
+  googleNewsFallbackUsed = true;
+  const categoryQuery: Record<string,string> = {
+   "alam":"alam lingkungan iklim fenomena alam", "fesyen-kecantikan":"fesyen kecantikan fashion beauty",
+   "gaya-hidup":"gaya hidup kebiasaan produktivitas", "hewan-peliharaan":"hewan peliharaan kucing anjing",
+   "humor":"humor komedi sains psikologi", "kesehatan-kebugaran":"kesehatan kebugaran nutrisi",
+   "konten-buatan-ai":"kecerdasan buatan artificial intelligence", "makanan-minuman":"makanan minuman kuliner nutrisi",
+   "olahraga":"olahraga atlet sport science", "perjalanan":"perjalanan wisata geografi budaya",
+   "seni-kreatif":"seni kreatif desain seniman", "tarian":"tarian dance koreografi budaya"
+  };
+  try {
+   const query = categoryQuery[category] || category;
+   const url = "https://news.google.com/rss/search?q=" + encodeURIComponent(query + " when:7d") + "&hl=id&gl=ID&ceid=ID:id";
+   const response = await fetch(url,{headers:{Accept:"application/rss+xml, application/xml;q=0.9,*/*;q=0.5","User-Agent":"ShareApaAjaStudio/1.0"},signal:AbortSignal.timeout(7000)});
+   if (!response.ok) throw new Error("HTTP " + response.status);
+   const fallbackItems = parseFeed(await response.text(),{source:"Google News RSS Indonesia",url});
+   allItems.push(...fallbackItems);
+  } catch (error) { failedSources.push("Google News RSS fallback" + (error instanceof Error ? ": " + error.message : ": gagal")); }
+ }
  const now=Date.now();
  const candidates=allItems.map(item=>{
   const match=relevance(item,KEYWORDS[category] ? category : legacyCategory),trust=publisherTrust(item.source),date=Date.parse(item.publishedAt);
@@ -473,5 +493,5 @@ export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
  const sourcesSucceeded=good.filter(result=>result.value.items.length>0).map(result=>result.value.source);
  if (category === "makanan-minuman" && !env.THEMEALDB_API_KEY) apiDiscovery.diagnostics.push("TheMealDB: belum diaktifkan; perlu API key produksi dan pemeriksaan lisensi.");
  if (category === "tarian" && !env.UNESCO_API_KEY) apiDiscovery.diagnostics.push("UNESCO DataHub: belum diaktifkan; perlu API key untuk akses API.");
- return json({category,fetchedAt,apiSources:apiDiscovery.diagnostics,apiIdeas:apiDiscovery.ideas,directoryFeedsDiscovered:directoryFeeds.length,sourcesAttempted:selectedFeeds.length,sourcesSucceeded,failedSources,sourceCount:good.length,rawItems:allItems.length,matchedItems:unique.length,freshCount:fresh.length,archiveCount:archive.length,newsCount:news.length,maxResults:7, freshnessPolicy:"Prioritas 48 jam; arsip 2–7 hari hanya sebagai pengisi bila berita terbaru kurang dari 3; tanpa tanggal valid dikecualikan.",news});
+ return json({category,fetchedAt,googleNewsFallbackUsed,apiSources:apiDiscovery.diagnostics,apiIdeas:apiDiscovery.ideas,directoryFeedsDiscovered:directoryFeeds.length,sourcesAttempted:selectedFeeds.length,sourcesSucceeded,failedSources,sourceCount:good.length,rawItems:allItems.length,matchedItems:unique.length,freshCount:fresh.length,archiveCount:archive.length,newsCount:news.length,maxResults:7, freshnessPolicy:"Prioritas 48 jam; arsip 2–7 hari hanya sebagai pengisi bila berita terbaru kurang dari 3; tanpa tanggal valid dikecualikan.",news});
 };
