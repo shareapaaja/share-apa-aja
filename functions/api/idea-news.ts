@@ -1,3 +1,4 @@
+import { XMLParser } from "fast-xml-parser";
 interface Env { UNESCO_API_KEY?: string; THEMEALDB_API_KEY?: string }
 type Feed = { source: string; url: string; broad?: boolean };
 const LEGACY_CATEGORY: Record<string, string> = {
@@ -405,19 +406,26 @@ function tag(raw:string,name:string):string {
  const match=raw.match(new RegExp("<(?:[\\w.-]+:)?"+safe+"(?:\\s[^>]*)?>([\\s\\S]*?)</(?:[\\w.-]+:)?"+safe+">","i"));
  return match?decode(match[1]):"";
 }
-function parseFeed(xml:string,feed:Feed) {
- const entries=[...xml.matchAll(/<(?:[\w.-]+:)?item(?:\s[^>]*)?>([\s\S]*?)<\/(?:[\w.-]+:)?item>/gi)].map(x=>x[1]);
- const items=entries.length?entries:[...xml.matchAll(/<(?:[\w.-]+:)?entry(?:\s[^>]*)?>([\s\S]*?)<\/(?:[\w.-]+:)?entry>/gi)].map(x=>x[1]);
- return items.map(raw=>{
-  const links=[...raw.matchAll(/<(?:[\w.-]+:)?link\b([^>]*)\/?\s*>/gi)];
-  const alternate=links.find(x=>/rel=["']alternate["']/i.test(x[1]))||links.find(x=>/href=/i.test(x[1]));
-  const href=alternate?.[1].match(/href=["']([^"']+)["']/i)?.[1]||"";
-  const linkTag=raw.match(/<(?:[\w.-]+:)?link[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?link>/i);
-  const guid=tag(raw,"guid");
-  const summary=tag(raw,"description")||tag(raw,"summary")||tag(raw,"content:encoded")||tag(raw,"encoded");
-  const date=tag(raw,"pubDate")||tag(raw,"published")||tag(raw,"updated")||tag(raw,"dc:date")||tag(raw,"date");
-  return {title:tag(raw,"title"),summary:summary.slice(0,1200),url:(href||decode(linkTag?.[1]||"")||(guid.startsWith("http")?guid:"")).trim(),publishedAt:date,source:feed.source,sourceUrl:feed.url};
- }).filter(item=>item.title&&/^https?:\/\//i.test(item.url));
+const rssXmlParser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: "@_", textNodeName: "#text", parseTagValue: false, trimValues: true, processEntities: true, isArray: (name) => ["item", "entry"].includes(name.toLowerCase()) });
+function parseFeed(xml: string, feed: Feed) {
+ const parsed = rssXmlParser.parse(xml);
+ const channel = parsed?.rss?.channel || parsed?.feed || parsed?.["rdf:RDF"] || parsed;
+ const rawItems = channel?.item || channel?.entry || parsed?.["rdf:RDF"]?.item || [];
+ const entries = Array.isArray(rawItems) ? rawItems : rawItems ? [rawItems] : [];
+ const text = (value: any): string => {
+  if (typeof value === "string" || typeof value === "number") return String(value);
+  if (value && typeof value === "object") return String(value["#text"] ?? value["__cdata"] ?? "");
+  return "";
+ };
+ return entries.map((entry: any) => {
+  const links = Array.isArray(entry.link) ? entry.link : entry.link ? [entry.link] : [];
+  const alternate = links.find((link: any) => !link["@_rel"] || link["@_rel"] === "alternate") || links[0];
+  const href = typeof alternate === "object" ? alternate["@_href"] : text(alternate);
+  const url = href || text(entry.guid);
+  const summary = text(entry.description) || text(entry.summary) || text(entry["content:encoded"]) || text(entry.content) || text(entry.encoded);
+  const publishedAt = text(entry.pubDate) || text(entry.published) || text(entry.updated) || text(entry["dc:date"]) || text(entry.date);
+  return { title: text(entry.title), summary: stripMarkup(summary).slice(0, 1200), url: url.trim(), publishedAt, source: feed.source, sourceUrl: feed.url };
+ }).filter((item: any) => item.title && /^https?:\\/\\//i.test(item.url));
 }
 function json(data:unknown,status=200):Response {
  return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store, max-age=0","CDN-Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
