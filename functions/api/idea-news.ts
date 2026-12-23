@@ -91,8 +91,10 @@ async function discoverApiIdeas(category: string, env: Env, budget: FetchBudget)
   const ideas: ApiIdea[] = [];
   const diagnostics: string[] = [];
   const add = (title: unknown, summary: unknown, url: unknown, source: string, publishedAt = "") => {
-    if (typeof title !== "string" || !title.trim() || typeof summary !== "string" || !summary.trim() || typeof url !== "string" || !/^https?:\/\//i.test(url)) return;
-    ideas.push({ title: title.trim().slice(0, 220), summary: summary.trim().slice(0, 900), url, source, publishedAt, sourceKind: "api" });
+    if (typeof title !== "string" || !title.trim() || typeof summary !== "string" || !summary.trim() || typeof url !== "string") return;
+    const safeUrlValue = safePublicUrl(url)?.toString();
+    if (!safeUrlValue) return;
+    ideas.push({ title: title.trim().slice(0, 220), summary: summary.trim().slice(0, 900), url: safeUrlValue, source, publishedAt, sourceKind: "api" });
   };
   const query = CATEGORY_SEARCH[category];
   if (!query) return { ideas, diagnostics };
