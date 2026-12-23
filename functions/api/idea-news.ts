@@ -87,7 +87,7 @@ async function discoverApiIdeas(category: string): Promise<{ ideas: ApiIdea[]; d
   }});
   if (category === "olahraga") tasks.push({ name: "TheSportsDB", run: async () => {
     const data = await fetchJson("https://www.thesportsdb.com/api/v1/json/123/search_all_leagues.php?c=England&s=Soccer");
-    for (const item of (data.countries || []).slice(0, 5)) add("Liga " + item.strLeague, "Kompetisi " + (item.strSport || "olahraga") + " di " + (item.strCountry || "berbagai negara") + ". Data liga dapat menjadi titik awal untuk riset sejarah, atlet, dan sport science.", "https://www.thesportsdb.com/", "TheSportsDB");
+    for (const item of (data.leagues || data.countries || []).slice(0, 5)) add("Liga " + item.strLeague, "Kompetisi " + (item.strSport || "olahraga") + " di " + (item.strCountry || "berbagai negara") + ". Data liga dapat menjadi titik awal untuk riset sejarah, atlet, dan sport science.", "https://www.thesportsdb.com/", "TheSportsDB");
   }});
   if (category === "seni-kreatif") tasks.push({ name: "The Met Museum", run: async () => {
     const data = await fetchJson("https://collectionapi.metmuseum.org/public/collection/v1.1/search?q=art&hasImages=true&limit=5");
@@ -107,7 +107,7 @@ async function discoverApiIdeas(category: string): Promise<{ ideas: ApiIdea[]; d
   }});
   if (category === "perjalanan") tasks.push({ name: "REST Countries", run: async () => {
     const data = await fetchJson("https://restcountries.com/v3.1/region/asia?fields=name,capital,region,population,languages,cca3");
-    for (const item of (Array.isArray(data) ? data : []).slice(0, 5)) add(item.name?.common, "Fakta geografi: ibu kota " + (item.capital?.join(", ") || "tidak tercatat") + "; populasi sekitar " + Number(item.population || 0).toLocaleString("id-ID") + "; bahasa " + Object.values(item.languages || {}).join(", ") + ".", "https://www.worlddata.info/asia/" + String(item.cca3 || "").toLowerCase() + ".php", "REST Countries");
+    for (const item of (Array.isArray(data) ? data : []).slice(0, 5)) add(item.name?.common, "Fakta geografi: ibu kota " + (item.capital?.join(", ") || "tidak tercatat") + "; populasi sekitar " + Number(item.population || 0).toLocaleString("id-ID") + "; bahasa " + Object.values(item.languages || {}).join(", ") + ".", "https://restcountries.com/v3.1/alpha/" + String(item.cca3 || ""), "REST Countries");
   }});
   if (category === "tarian") tasks.push({ name: "UNESCO Intangible Heritage", run: async () => {
     const data = await fetchJson("https://data.unesco.org/api/explore/v2.1/catalog/datasets/ich001/records?limit=10&where=title_en%20like%20%27%25dance%25%27");
@@ -437,6 +437,7 @@ export async function onRequestGet({request}:{request:Request}):Promise<Response
   if(seenUrls.has(canonical)||seenTitles.has(title))return false;
   seenUrls.add(canonical);seenTitles.add(title);return true;
  });
+ const apiDiscovery=await discoverApiIdeas(category);
  const fresh=unique.filter(item=>item.ageHours<=48).sort((a,b)=>a.ageHours-b.ageHours||b.publisherScore-a.publisherScore||b.relevanceScore-a.relevanceScore);
  const archive=unique.filter(item=>item.ageHours>48).sort((a,b)=>a.ageHours-b.ageHours||b.publisherScore-a.publisherScore||b.relevanceScore-a.relevanceScore);
  const selected=fresh.length>=3?fresh.slice(0,7):[...fresh,...archive.slice(0,Math.max(0,7-fresh.length))].slice(0,7);
