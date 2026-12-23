@@ -277,8 +277,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const candidates = [
     { url: primaryUrl, title, publisher: clean(idea.source, 200) || "Sumber berita pilihan", publishedAt: clean(idea.publishedAt, 100) },
     { url: contextUrl, title: clean(idea.title, 300), publisher: clean(idea.contextSource, 200) || "Sumber kontekstual", publishedAt: "" },
-    ...searchItems.map((item) => ({ url: item.url, title: item.title, publisher: item.publisher, publishedAt: item.publishedAt })),
-    ...feedItems,
+    ...feedItems.slice(0, 6),
+    ...searchItems.slice(0, 6).map((item) => ({ url: item.url, title: item.title, publisher: item.publisher, publishedAt: item.publishedAt })),
   ].filter((item) => item.url);
   // Google News RSS links often share news.google.com before redirecting.
   // Deduplicate by full URL first; identify distinct publishers only after redirects.
