@@ -127,7 +127,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const sourceDomains = new Set(sources.map((item) => publisherFromUrl(item.url, item.publisher)));
   if (sources.length < 2 || sourceDomains.size < 2) {
     return json({
-      error: "Riset belum memiliki cukup bukti independen untuk membuat Creative Brief. Saya berhasil membaca " + sources.length + " sumber. Coba lagi nanti atau tambahkan materi sumber sebagai bantuan tambahan.",
+      error: "Riset belum memiliki cukup bukti independen untuk membuat Creative Brief. Saya berhasil membaca " + sources.length + " sumber. Coba lagi nanti. Materi tambahan pengguna dapat memberi konteks, tetapi tidak menggantikan kewajiban riset dari sumber independen.",
       research: { status: "insufficient_evidence", sourcesRead: sources.map(({ title, publisher, url, publishedAt, text }) => ({ title, publisher, url, publishedAt, excerpt: text.slice(0, 500) })), sourcesFound: unique.length, sourcesReadCount: sources.length, requiredIndependentSources: 2 }
     }, 422);
   }
