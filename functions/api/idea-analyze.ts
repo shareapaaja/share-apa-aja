@@ -111,6 +111,8 @@ function parsePublisherFeed(xml: string, publisher: string): SearchCandidate[] {
 function fallbackPublisherFeeds(category: string): Array<{ publisher: string; url: string }> {
   const value = category.toLowerCase();
   if (/fesyen|fashion|kecantikan|beauty/.test(value)) return [
+    { publisher: "Vogue Business", url: "https://www.voguebusiness.com/rss" },
+    { publisher: "Allure", url: "https://www.allure.com/feed/rss" },
     { publisher: "Creative Boom", url: "https://www.creativeboom.com/feed/" },
     { publisher: "Creative Bloq", url: "https://www.creativebloq.com/feed" },
     { publisher: "designboom", url: "https://www.designboom.com/feed/" },
@@ -118,11 +120,13 @@ function fallbackPublisherFeeds(category: string): Array<{ publisher: string; ur
   ];
   if (/gaya hidup|lifestyle|kebiasaan/.test(value)) return [
     { publisher: "Lifehacker", url: "https://lifehacker.com/feed/rss" },
+    { publisher: "Zen Habits", url: "https://zenhabits.net/feed/" },
     { publisher: "Psychology Today", url: "https://www.psychologytoday.com/us/front/feed" },
     { publisher: "Apartment Therapy", url: "https://www.apartmenttherapy.com/main.rss" },
     { publisher: "The Guardian Health", url: "https://www.theguardian.com/society/health/rss" },
   ];
   if (/hewan peliharaan|pet|kucing|anjing/.test(value)) return [
+    { publisher: "PetMD", url: "https://www.petmd.com/rss.xml" },
     { publisher: "ScienceDaily Animals", url: "https://www.sciencedaily.com/rss/plants_animals.xml" },
     { publisher: "Mongabay", url: "https://news.mongabay.com/feed/" },
     { publisher: "BBC Science", url: "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml" },
@@ -141,6 +145,7 @@ function fallbackPublisherFeeds(category: string): Array<{ publisher: string; ur
     { publisher: "BuzzFeed Tasty", url: "https://www.buzzfeed.com/tasty.xml" },
   ];
   if (/olahraga|sports|atlet/.test(value)) return [
+    { publisher: "ESPN", url: "https://www.espn.com/espn/rss/news" },
     { publisher: "BBC Sport", url: "https://feeds.bbci.co.uk/sport/rss.xml" },
     { publisher: "CBS Sports", url: "https://www.cbssports.com/rss/headlines/" },
     { publisher: "Sky Sports", url: "https://www.skysports.com/rss/12040" },
@@ -148,24 +153,29 @@ function fallbackPublisherFeeds(category: string): Array<{ publisher: string; ur
     { publisher: "Yahoo Sports", url: "https://sports.yahoo.com/rss/" },
   ];
   if (/perjalanan|travel|wisata|destinasi/.test(value)) return [
+    { publisher: "Atlas Obscura", url: "https://www.atlasobscura.com/feeds/latest" },
     { publisher: "Conde Nast Traveler", url: "https://www.cntraveler.com/feed/rss" },
     { publisher: "The Points Guy", url: "https://thepointsguy.com/feed/" },
     { publisher: "BBC World", url: "https://feeds.bbci.co.uk/news/world/rss.xml" },
     { publisher: "The Guardian World", url: "https://www.theguardian.com/world/rss" },
   ];
   if (/seni kreatif|art|design|ilustrasi/.test(value)) return [
+    { publisher: "Colossal", url: "https://www.thisiscolossal.com/feed/" },
     { publisher: "Abduzeedo", url: "https://abduzeedo.com/rss.xml" },
     { publisher: "Colossal", url: "https://www.thisiscolossal.com/feed/" },
     { publisher: "Creative Bloq", url: "https://www.creativebloq.com/feed" },
     { publisher: "Creative Boom", url: "https://www.creativeboom.com/feed/" },
   ];
   if (/tarian|dance|koreografi/.test(value)) return [
+    { publisher: "Dance Magazine", url: "https://www.dancemagazine.com/feed/" },
     { publisher: "BBC Culture & Arts", url: "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml" },
     { publisher: "The Guardian Culture", url: "https://www.theguardian.com/culture/rss" },
     { publisher: "Colossal", url: "https://www.thisiscolossal.com/feed/" },
     { publisher: "The Conversation", url: "https://theconversation.com/global/articles.atom" },
   ];
   if (/konten buatan ai|artificial intelligence|generative ai/.test(value)) return [
+    { publisher: "OpenAI News", url: "https://openai.com/news/rss.xml" },
+    { publisher: "Hugging Face Blog", url: "https://huggingface.co/blog/feed.xml" },
     { publisher: "DeepMind Blog", url: "https://deepmind.google/blog/rss.xml" },
     { publisher: "Google AI Blog", url: "https://blog.google/technology/ai/rss/" },
     { publisher: "AWS Machine Learning", url: "https://aws.amazon.com/blogs/machine-learning/feed/" },
