@@ -31,6 +31,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     body = JSON.parse(raw);
   } catch { return json({ error: "Format permintaan tidak valid." }, 400); }
   const idea = body?.idea || {};
+  const sourceText = clean(body?.sourceText, 9000);
   const title = clean(idea.title, 300);
   if (!title) return json({ error: "Pilih ide terlebih dahulu." }, 400);
   const source = {
@@ -54,8 +55,11 @@ Tugas: bedah bahan mentah dan hasilkan CREATIVE BRIEF untuk AI Story Engine (Fas
 SUMBER / IDE MENTAH:
 ${JSON.stringify(source)}
 
+TEKS SUMBER TAMBAHAN YANG DITEMPEL PENGGUNA (jika tersedia):
+${sourceText || "Tidak ada teks artikel lengkap yang ditempel. Analisis wajib dibatasi pada judul dan ringkasan di atas."}
+
 ATURAN FAKTA:
-- Perlakukan hanya judul, ringkasan, hook, dan metadata di atas sebagai informasi yang benar-benar tersedia. URL hanyalah referensi; jangan mengaku sudah membaca isi halaman dari URL.
+- Perlakukan judul, ringkasan, hook, metadata, dan teks sumber tambahan yang ditempel pengguna sebagai satu-satunya informasi yang benar-benar tersedia. Jika teks tambahan kosong, batasi analisis pada judul/ringkasan. URL hanyalah referensi; jangan mengaku sudah membaca isi halaman dari URL.
 - Pisahkan fakta yang dinyatakan sumber, klaim narasumber, interpretasi, dugaan, prediksi, dan hal yang belum diketahui.
 - Jangan mengarang angka, tanggal, kutipan, kronologi, identitas, motif, penyebab, dampak, konflik, atau solusi.
 - Jika ringkasan terlalu tipis, katakan keterbatasan bukti dan tandai hal yang wajib diverifikasi. Jangan mengisi celah dengan asumsi.
