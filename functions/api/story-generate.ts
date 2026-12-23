@@ -34,7 +34,7 @@ function sentenceTokens(value: string): Set<string> {
 }
 function tokenSimilarity(a: string, b: string): number {
   const left = sentenceTokens(a), right = sentenceTokens(b);
-  if (left.size < 6 || right.size < 6) return 0;
+  if (left.size < 4 || right.size < 4) return 0;
   let intersection = 0;
   for (const token of left) if (right.has(token)) intersection += 1;
   return intersection / (left.size + right.size - intersection);
@@ -52,7 +52,7 @@ function narrativeQualityIssues(sections: any[]): string[] {
   for (let i = 0; i < sentences.length; i += 1) {
     for (let j = i + 1; j < sentences.length; j += 1) {
       if (sentences[i].phase === sentences[j].phase) continue;
-      if (tokenSimilarity(sentences[i].text, sentences[j].text) >= 0.78) {
+      if (tokenSimilarity(sentences[i].text, sentences[j].text) >= 0.72) {
         issues.push("Gagasan/kalimat terlalu mirip antara fase " + sentences[i].phase + " dan fase " + sentences[j].phase + ".");
         break;
       }
