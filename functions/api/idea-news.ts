@@ -268,6 +268,10 @@ const CATEGORY_EXTRA_FEEDS: Record<string, Feed[]> = {
     { source: "PetMD", url: "https://www.petmd.com/rss.xml" },
     { source: "ScienceDaily Animals", url: "https://www.sciencedaily.com/rss/plants_animals.xml" },
   ],
+  "humor": [
+    { source: "xkcd", url: "https://xkcd.com/atom.xml" },
+    { source: "The Oatmeal", url: "https://feeds.feedburner.com/oatmealfeed" },
+  ],
   "kesehatan-kebugaran": [
     { source: "ScienceDaily Health", url: "https://www.sciencedaily.com/rss/top/health.xml" },
   ],
@@ -498,7 +502,7 @@ export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
  const fetchedAt=new Date().toISOString();
  const fetchBudget: FetchBudget = { remaining: 44 };
  const directoryFeeds=await discoverDirectoryFeeds(category, fetchBudget);
- const selectedFeeds=[...new Map([...feeds,...(CATEGORY_EXTRA_FEEDS[category] || []),...directoryFeeds,...COMMON_FEEDS].map(feed=>[normalizeFeedKey(feed.url),feed])).values()].slice(0, 18);
+ const selectedFeeds=[...new Map([...(CATEGORY_EXTRA_FEEDS[category] || []),...feeds,...COMMON_FEEDS.slice(0, 6),...directoryFeeds,...COMMON_FEEDS.slice(6)].map(feed=>[normalizeFeedKey(feed.url),feed])).values()].slice(0, 18);
  const results: PromiseSettledResult<{source:string;items:ReturnType<typeof parseFeed>}>[] = [];
  for (let offset = 0; offset < selectedFeeds.length; offset += 5) {
   const batch = await Promise.allSettled(selectedFeeds.slice(offset, offset + 5).map(async feed=>{
