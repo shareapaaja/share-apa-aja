@@ -67,7 +67,7 @@ function safePublicUrl(value: string): URL | null {
   try {
     const url = new URL(value);
     const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
-    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || !host ||
+    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.port || !host ||
       host.includes(":") || /^\d+(?:\.\d+){3}$/.test(host) ||
       !host.includes(".") ||
       /(?:^|\.)(?:localhost|local|internal|home\.arpa|test|invalid|example|arpa|onion)$/.test(host)) return null;
