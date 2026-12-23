@@ -36,6 +36,16 @@ const CATEGORY_TERMS: Record<string, string[]> = {
 function stripMarkup(value: string): string {
   return value.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/\s+/g, " ").trim();
 }
+function normalizeFeedKey(value: string): string {
+  const url = new URL(value);
+  url.hash = "";
+  url.hostname = url.hostname.toLowerCase();
+  url.pathname = url.pathname.replace(/\/+$/, "") || "/";
+  const params = [...url.searchParams.entries()].sort(([a, av], [b, bv]) => a.localeCompare(b) || av.localeCompare(bv));
+  url.search = "";
+  for (const [key, val] of params) url.searchParams.append(key, val);
+  return url.toString();
+}
 function validFeedUrl(value: string): string {
   try {
     const url = new URL(value);
@@ -80,7 +90,7 @@ async function discoverDirectoryFeeds(category: string): Promise<Feed[]> {
     }
   } catch { /* Feeder is optional; configured sources remain available. */ }
   const unique = new Map<string, Feed>();
-  for (const feed of discovered) if (feed.url) unique.set(feed.url.replace(/\/$/, "").toLowerCase(), feed);
+  for (const feed of discovered) if (feed.url) unique.set(normalizeFeedKey(feed.url), feed);
   return [...unique.values()];
 }
 const COMMON_FEEDS: Feed[] = [
@@ -278,7 +288,7 @@ export async function onRequestGet({request}:{request:Request}):Promise<Response
  if(!feeds)return json({category,error:"Unsupported category",news:[]},400);
  const fetchedAt=new Date().toISOString();
  const directoryFeeds=await discoverDirectoryFeeds(category);
- const selectedFeeds=[...new Map([...feeds,...COMMON_FEEDS,...directoryFeeds].map(feed=>[feed.url,feed])).values()];
+ const selectedFeeds=[...new Map([...feeds,...COMMON_FEEDS,...directoryFeeds].map(feed=>[normalizeFeedKey(feed.url),feed])).values()];
  const results=await Promise.allSettled(selectedFeeds.map(async feed=>{
   const response=await fetch(feed.url,{headers:{Accept:"application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9,*/*;q=0.5","User-Agent":"ShareApaAjaNewsBot/1.0 (+https://share-apa-aja.pages.dev)"} ,signal:AbortSignal.timeout(8500)});
   if(!response.ok)throw new Error("HTTP "+response.status);
