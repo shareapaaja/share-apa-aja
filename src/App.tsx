@@ -179,7 +179,7 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
       const succeeded = Array.isArray(payload.sourcesSucceeded) ? payload.sourcesSucceeded : [];
       const failed = Array.isArray(payload.failedSources) ? payload.failedSources : [];
       const apiStatus = Array.isArray(payload.apiSources) ? payload.apiSources.join(" · ") : "";
-      setNewsSourceStatus(`${succeeded.length} feed menghasilkan artikel dari ${payload.sourcesAttempted || succeeded.length} feed yang diperiksa · ${payload.directoryFeedsDiscovered || 0} kandidat ditemukan dari direktori RSSly/Feeder · ${payload.freshCount || 0} berita ≤48 jam${failed.length ? ` · ${failed.length} feed gagal` : ""}${apiStatus ? ` · Status API: ${apiStatus}` : ""}`);
+      setNewsSourceStatus(`${succeeded.length} feed menghasilkan artikel dari ${payload.sourcesAttempted || succeeded.length} feed yang diperiksa · ${payload.directoryFeedsDiscovered || 0} kandidat ditemukan dari direktori RSSly/Feeder · ${payload.freshCount || 0} berita ≤48 jam${payload.googleNewsFallbackUsed ? " · Google News RSS fallback digunakan" : ""}${failed.length ? ` · ${failed.length} feed gagal` : ""}${apiStatus ? ` · Status API: ${apiStatus}` : ""}`);
       const articles = (payload.news || []).filter((item: any) => !focus || (item.title + " " + item.summary).toLocaleLowerCase("id-ID").includes(focus))
         .map((item: any, index: number) => ({ id: "news-" + selectedCategory.slug + "-" + index,
           title: item.title, hook: "Apa hal paling penting yang perlu dipahami dari kabar ini?",
