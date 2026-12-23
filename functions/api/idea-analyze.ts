@@ -110,6 +110,67 @@ function parsePublisherFeed(xml: string, publisher: string): SearchCandidate[] {
 }
 function fallbackPublisherFeeds(category: string): Array<{ publisher: string; url: string }> {
   const value = category.toLowerCase();
+  if (/fesyen|fashion|kecantikan|beauty/.test(value)) return [
+    { publisher: "Creative Boom", url: "https://www.creativeboom.com/feed/" },
+    { publisher: "Creative Bloq", url: "https://www.creativebloq.com/feed" },
+    { publisher: "designboom", url: "https://www.designboom.com/feed/" },
+    { publisher: "Dezeen", url: "https://www.dezeen.com/feed/" },
+  ];
+  if (/gaya hidup|lifestyle|kebiasaan/.test(value)) return [
+    { publisher: "Lifehacker", url: "https://lifehacker.com/feed/rss" },
+    { publisher: "Psychology Today", url: "https://www.psychologytoday.com/us/front/feed" },
+    { publisher: "Apartment Therapy", url: "https://www.apartmenttherapy.com/main.rss" },
+    { publisher: "The Guardian Health", url: "https://www.theguardian.com/society/health/rss" },
+  ];
+  if (/hewan peliharaan|pet|kucing|anjing/.test(value)) return [
+    { publisher: "ScienceDaily Animals", url: "https://www.sciencedaily.com/rss/plants_animals.xml" },
+    { publisher: "Mongabay", url: "https://news.mongabay.com/feed/" },
+    { publisher: "BBC Science", url: "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml" },
+    { publisher: "Phys.org Biology", url: "https://phys.org/rss-feed/biology-news/" },
+  ];
+  if (/humor|komedi|lucu|satir/.test(value)) return [
+    { publisher: "xkcd", url: "http://xkcd.com/atom.xml" },
+    { publisher: "The Oatmeal", url: "http://feeds.feedburner.com/oatmealfeed" },
+    { publisher: "Explosm", url: "http://feeds.feedburner.com/Explosm" },
+  ];
+  if (/makanan|minuman|kuliner|food|cooking/.test(value)) return [
+    { publisher: "Bon Appetit", url: "https://www.bonappetit.com/feed/rss" },
+    { publisher: "Eater", url: "https://www.eater.com/rss/index.xml" },
+    { publisher: "Epicurious", url: "https://www.epicurious.com/feed/rss" },
+    { publisher: "Serious Eats", url: "http://feeds.feedburner.com/seriouseatsfeaturesvideos" },
+    { publisher: "BuzzFeed Tasty", url: "https://www.buzzfeed.com/tasty.xml" },
+  ];
+  if (/olahraga|sports|atlet/.test(value)) return [
+    { publisher: "BBC Sport", url: "https://feeds.bbci.co.uk/sport/rss.xml" },
+    { publisher: "CBS Sports", url: "https://www.cbssports.com/rss/headlines/" },
+    { publisher: "Sky Sports", url: "https://www.skysports.com/rss/12040" },
+    { publisher: "The Guardian Sport", url: "https://www.theguardian.com/uk/sport/rss" },
+    { publisher: "Yahoo Sports", url: "https://sports.yahoo.com/rss/" },
+  ];
+  if (/perjalanan|travel|wisata|destinasi/.test(value)) return [
+    { publisher: "Conde Nast Traveler", url: "https://www.cntraveler.com/feed/rss" },
+    { publisher: "The Points Guy", url: "https://thepointsguy.com/feed/" },
+    { publisher: "BBC World", url: "https://feeds.bbci.co.uk/news/world/rss.xml" },
+    { publisher: "The Guardian World", url: "https://www.theguardian.com/world/rss" },
+  ];
+  if (/seni kreatif|art|design|ilustrasi/.test(value)) return [
+    { publisher: "Abduzeedo", url: "https://abduzeedo.com/rss.xml" },
+    { publisher: "Colossal", url: "https://www.thisiscolossal.com/feed/" },
+    { publisher: "Creative Bloq", url: "https://www.creativebloq.com/feed" },
+    { publisher: "Creative Boom", url: "https://www.creativeboom.com/feed/" },
+  ];
+  if (/tarian|dance|koreografi/.test(value)) return [
+    { publisher: "BBC Culture & Arts", url: "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml" },
+    { publisher: "The Guardian Culture", url: "https://www.theguardian.com/culture/rss" },
+    { publisher: "Colossal", url: "https://www.thisiscolossal.com/feed/" },
+    { publisher: "The Conversation", url: "https://theconversation.com/global/articles.atom" },
+  ];
+  if (/konten buatan ai|artificial intelligence|generative ai/.test(value)) return [
+    { publisher: "DeepMind Blog", url: "https://deepmind.google/blog/rss.xml" },
+    { publisher: "Google AI Blog", url: "https://blog.google/technology/ai/rss/" },
+    { publisher: "AWS Machine Learning", url: "https://aws.amazon.com/blogs/machine-learning/feed/" },
+    { publisher: "BAIR Blog", url: "https://bair.berkeley.edu/blog/feed.xml" },
+  ];
   if (/sains|science|eksperimen/.test(value)) return [
     { publisher: "ScienceDaily Science", url: "https://www.sciencedaily.com/rss/top/science.xml" },
     { publisher: "Scientific American", url: "https://rss.sciam.com/ScientificAmerican-Global" },
