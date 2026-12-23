@@ -1,0 +1,439 @@
+interface Env {
+  AI?: { run: (model: string, input: Record<string, unknown>) => Promise<{ response?: string; [key: string]: unknown }> };
+}
+const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+type ResearchSource = { title: string; publisher: string; url: string; publishedAt: string; text: string };
+function json(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
+}
+function clean(value: unknown, max: number): string { return typeof value === "string" ? value.trim().slice(0, max) : ""; }
+function extractJson(result: any): any {
+  const raw = typeof result?.response === "string" ? result.response : typeof result?.choices?.[0]?.message?.content === "string" ? result.choices[0].message.content : "";
+  if (!raw) throw new Error("AI tidak mengembalikan hasil yang dapat dibaca.");
+  const text = raw.replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "").trim();
+  try { return JSON.parse(text); } catch {
+    const first = text.indexOf("{"), last = text.lastIndexOf("}");
+    if (first >= 0 && last > first) return JSON.parse(text.slice(first, last + 1));
+    throw new Error("Format analisis AI tidak valid.");
+  }
+}
+function asString(value: unknown, max = 1200): string { return clean(value, max); }
+function asStringArray(value: unknown, maxItems = 8): string[] {
+  return Array.isArray(value) ? value.slice(0, maxItems).map((item) => clean(item, 500)).filter(Boolean) : [];
+}
+function decodeHtml(value: string): string {
+  return value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ").replace(/<noscript\b[^>]*>[\s\S]*?<\/noscript>/gi, " ")
+    .replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/gi, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/\s+/g, " ").trim();
+}
+function tag(raw: string, name: string): string {
+  const safe = name.replace(":", "\\:");
+  const match = raw.match(new RegExp("<(?:[\\w.-]+:)?" + safe + "(?:\\s[^>]*)?>([\\s\\S]*?)</(?:[\\w.-]+:)?" + safe + ">", "i"));
+  return match ? decodeHtml(match[1]) : "";
+}
+function safeUrl(value: string): string {
+  try {
+    const url = new URL(value);
+    if (!["http:", "https:"].includes(url.protocol) || /^(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.)/i.test(url.hostname) ||
+      /^172\.(1[6-9]|2[0-9]|3[01])\./.test(url.hostname) || url.hostname.endsWith(".local")) return "";
+    return url.toString();
+  } catch { return ""; }
+}
+function extractArticle(html: string): string {
+  const jsonBodies: string[] = [];
+  for (const match of html.matchAll(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+    try {
+      const parsed = JSON.parse(match[1]);
+      const visit = (value: any) => {
+        if (!value || typeof value !== "object") return;
+        if (typeof value.articleBody === "string") jsonBodies.push(value.articleBody);
+        if (Array.isArray(value)) value.forEach(visit); else Object.values(value).forEach(visit);
+      };
+      visit(parsed);
+    } catch { /* Ignore malformed publisher metadata. */ }
+  }
+  const articleMatch = html.match(/<(article|main)\b[^>]*>([\s\S]*?)<\/\1>/i);
+  const selected = articleMatch?.[2] || "";
+  const paragraphBlocks = [...html.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)].map((match) => match[1]);
+  const cleanBlocks = (value: string) => decodeHtml(value.replace(/<(?:script|style|nav|footer|header|aside|form)\b[^>]*>[\s\S]*?<\/(?:script|style|nav|footer|header|aside|form)>/gi, " "));
+  const paragraphText = paragraphBlocks.map(cleanBlocks).filter((value) => value.length > 35).join(" ");
+  const candidates = [...jsonBodies.map(cleanBlocks), cleanBlocks(selected), paragraphText].filter((value) => value.length >= 350);
+  if (candidates.length) return candidates.sort((x, y) => y.length - x.length)[0].slice(0, 9000);
+  const description = html.match(/<meta[^>]+(?:name|property)=["'](?:description|og:description)["'][^>]+content=["']([^"']+)["']/i)?.[1] || "";
+  return decodeHtml(description).slice(0, 1200);
+}
+function publisherFromUrl(value: string, fallback: string): string {
+  try { return new URL(value).hostname.replace(/^www\./, ""); } catch { return fallback; }
+}
+function parseGoogleNews(xml: string): Array<{ title: string; url: string; publisher: string; publishedAt: string }> {
+  return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)].map((match) => {
+    const raw = match[1], linkMatch = raw.match(/<link[^>]*>([\s\S]*?)<\/link>/i);
+    const sourceMatch = raw.match(/<source[^>]*>([\s\S]*?)<\/source>/i);
+    return { title: tag(raw, "title"), url: safeUrl(decodeHtml(linkMatch?.[1] || "")), publisher: decodeHtml(sourceMatch?.[1] || ""), publishedAt: tag(raw, "pubDate") };
+  }).filter((item) => item.title && item.url);
+}
+function parseBingNews(xml: string): Array<{ title: string; url: string; publisher: string; publishedAt: string }> {
+  if (!/<item\b/i.test(xml)) return [];
+  return [...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)].map((match) => {
+    const raw = match[1];
+    const rawLink = tag(raw, "link");
+    let articleUrl = rawLink;
+    try {
+      const parsed = new URL(rawLink);
+      const target = parsed.searchParams.get("url");
+      if (target) articleUrl = target;
+    } catch { /* Keep the feed link if it is already a publisher URL. */ }
+    return {
+      title: tag(raw, "title"),
+      url: safeUrl(articleUrl),
+      publisher: tag(raw, "Source") || tag(raw, "source") || "Bing News",
+      publishedAt: tag(raw, "pubDate"),
+    };
+  }).filter((item) => item.title && item.url);
+}
+
+
+type SearchCandidate = { title: string; url: string; publisher: string; publishedAt: string };
+function parsePublisherFeed(xml: string, publisher: string): SearchCandidate[] {
+  const blocks = [...xml.matchAll(/<(?:[\w.-]+:)?item(?:\s[^>]*)?>([\s\S]*?)<\/(?:[\w.-]+:)?item>/gi)].map((m) => m[1]);
+  const entries = blocks.length ? blocks : [...xml.matchAll(/<(?:[\w.-]+:)?entry(?:\s[^>]*)?>([\s\S]*?)<\/(?:[\w.-]+:)?entry>/gi)].map((m) => m[1]);
+  return entries.map((raw) => {
+    const links = [...raw.matchAll(/<(?:[\w.-]+:)?link\b([^>]*)\/?\s*>/gi)];
+    const alternate = links.find((m) => /rel=["']alternate["']/i.test(m[1])) || links.find((m) => /href=/i.test(m[1]));
+    const href = alternate?.[1].match(/href=["']([^"']+)["']/i)?.[1] || "";
+    const linkText = raw.match(/<(?:[\w.-]+:)?link[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?link>/i)?.[1] || "";
+    return { title: tag(raw, "title"), url: safeUrl(href || decodeHtml(linkText)), publisher, publishedAt: tag(raw, "pubDate") || tag(raw, "published") || tag(raw, "updated") || tag(raw, "date") };
+  }).filter((item) => item.title && item.url);
+}
+function fallbackPublisherFeeds(category: string): Array<{ publisher: string; url: string }> {
+  const value = category.toLowerCase();
+  if (/sains|science|eksperimen/.test(value)) return [
+    { publisher: "ScienceDaily Science", url: "https://www.sciencedaily.com/rss/top/science.xml" },
+    { publisher: "Scientific American", url: "https://rss.sciam.com/ScientificAmerican-Global" },
+    { publisher: "BBC Science", url: "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml" },
+    { publisher: "Phys.org Science", url: "https://phys.org/rss-feed/" },
+  ];
+  if (/antariksa|space|astronomi/.test(value)) return [
+    { publisher: "ScienceDaily Space", url: "https://www.sciencedaily.com/rss/space_time.xml" },
+    { publisher: "NASA", url: "https://www.nasa.gov/news-release/feed/" },
+    { publisher: "BBC Science", url: "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml" },
+    { publisher: "Phys.org Space", url: "https://phys.org/rss-feed/space-news/" },
+  ];
+  if (/kesehatan|health|tubuh/.test(value)) return [
+    { publisher: "ScienceDaily Health", url: "https://www.sciencedaily.com/rss/health_medicine.xml" },
+    { publisher: "BBC Health", url: "https://feeds.bbci.co.uk/news/health/rss.xml" },
+    { publisher: "Scientific American", url: "https://rss.sciam.com/ScientificAmerican-Global" },
+    { publisher: "Phys.org Medicine", url: "https://phys.org/rss-feed/medicine-news/" },
+  ];
+  if (/teknologi|technology|kecerdasan/.test(value)) return [
+    { publisher: "ScienceDaily Technology", url: "https://www.sciencedaily.com/rss/top/technology.xml" },
+    { publisher: "BBC Technology", url: "https://feeds.bbci.co.uk/news/technology/rss.xml" },
+    { publisher: "Scientific American", url: "https://rss.sciam.com/ScientificAmerican-Global" },
+    { publisher: "Phys.org Technology", url: "https://phys.org/rss-feed/technology-news/" },
+  ];
+  if (/hewan|satwa|animal/.test(value)) return [
+    { publisher: "ScienceDaily Animals", url: "https://www.sciencedaily.com/rss/plants_animals.xml" },
+    { publisher: "BBC Science", url: "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml" },
+    { publisher: "Mongabay", url: "https://news.mongabay.com/feed/" },
+    { publisher: "Phys.org Biology", url: "https://phys.org/rss-feed/biology-news/" },
+  ];
+  if (/alam|lingkungan|environment/.test(value)) return [
+    { publisher: "ScienceDaily Environment", url: "https://www.sciencedaily.com/rss/top/environment.xml" },
+    { publisher: "BBC Environment", url: "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml" },
+    { publisher: "Mongabay", url: "https://www.mongabay.co.id/feed" },
+    { publisher: "NASA Earth", url: "https://www.nasa.gov/earth/feed/" },
+  ];
+  if (/sejarah|history|peradaban/.test(value)) return [
+    { publisher: "BBC World", url: "https://feeds.bbci.co.uk/news/world/rss.xml" },
+    { publisher: "Smithsonian Magazine", url: "https://www.smithsonianmag.com/rss/latest_articles/" },
+    { publisher: "Archaeology Magazine", url: "https://www.archaeology.org/feed" },
+    { publisher: "ScienceDaily", url: "https://www.sciencedaily.com/rss/top/science.xml" },
+  ];
+  if (/psikologi|perilaku|psychology/.test(value)) return [
+    { publisher: "ScienceDaily Mind & Brain", url: "https://www.sciencedaily.com/rss/mind_brain.xml" },
+    { publisher: "BBC Health", url: "https://feeds.bbci.co.uk/news/health/rss.xml" },
+    { publisher: "Scientific American", url: "https://rss.sciam.com/ScientificAmerican-Global" },
+    { publisher: "Phys.org Psychology", url: "https://phys.org/rss-feed/psychology-news/" },
+  ];
+  if (/finansial|ekonomi|keuangan|finance/.test(value)) return [
+    { publisher: "BBC Business", url: "https://feeds.bbci.co.uk/news/business/rss.xml" },
+    { publisher: "CNBC Indonesia", url: "https://www.cnbcindonesia.com/rss" },
+    { publisher: "Kontan", url: "https://www.kontan.co.id/rss" },
+    { publisher: "Reuters", url: "https://www.reutersagency.com/feed/" },
+  ];
+  if (/budaya|culture|sosial/.test(value)) return [
+    { publisher: "BBC Culture", url: "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml" },
+    { publisher: "Smithsonian Magazine", url: "https://www.smithsonianmag.com/rss/latest_articles/" },
+    { publisher: "The Conversation", url: "https://theconversation.com/global/articles.atom" },
+    { publisher: "ANTARA Humaniora", url: "https://www.antaranews.com/rss/humaniora.xml" },
+  ];
+  if (/rekayasa|engineering|penemuan/.test(value)) return [
+    { publisher: "ScienceDaily Engineering", url: "https://www.sciencedaily.com/rss/matter_energy/engineering.xml" },
+    { publisher: "BBC Technology", url: "https://feeds.bbci.co.uk/news/technology/rss.xml" },
+    { publisher: "NASA Technology", url: "https://www.nasa.gov/technology/feed/" },
+    { publisher: "Phys.org Technology", url: "https://phys.org/rss-feed/technology-news/" },
+  ];
+  if (/geografi|geography|dunia/.test(value)) return [
+    { publisher: "BBC World", url: "https://feeds.bbci.co.uk/news/world/rss.xml" },
+    { publisher: "NASA Earth", url: "https://www.nasa.gov/earth/feed/" },
+    { publisher: "ScienceDaily Earth", url: "https://www.sciencedaily.com/rss/earth_climate.xml" },
+    { publisher: "Mongabay", url: "https://www.mongabay.co.id/feed" },
+  ];
+  return [
+    { publisher: "ScienceDaily", url: "https://www.sciencedaily.com/rss/all.xml" },
+    { publisher: "BBC Science", url: "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml" },
+    { publisher: "Scientific American", url: "https://rss.sciam.com/ScientificAmerican-Global" },
+    { publisher: "Phys.org", url: "https://phys.org/rss-feed/" },
+  ];
+}
+function titleSimilarityScore(articleTitle: string, targetTitle: string): number {
+  const stop = new Set(["study","examines","researchers","research","could","would","about","after","before","their","there","these","those","people","using","with","from","into","yang","dari","untuk","pada","dengan","tentang","dalam","oleh","sebuah","this","that"]);
+  const tokens = (value: string) => value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^\p{L}\p{N}]+/u).filter((x) => x.length > 3 && !stop.has(x));
+  const target = new Set(tokens(targetTitle));
+  const candidate = new Set(tokens(articleTitle));
+  if (!target.size || !candidate.size) return 0;
+  const overlap = [...target].filter((x) => candidate.has(x)).length;
+  return overlap / Math.min(target.size, candidate.size);
+}
+
+async function readSource(urlValue: string, fallbackTitle: string, fallbackPublisher: string, publishedAt: string, diagnostics: string[]): Promise<ResearchSource | null> {
+  const url = safeUrl(urlValue);
+  if (!url) { diagnostics.push("URL sumber tidak valid atau ditolak."); return null; }
+  try {
+    const response = await fetch(url, { headers: { Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.7", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, redirect: "follow", signal: AbortSignal.timeout(9000) });
+    const finalUrl = safeUrl(response.url) || url;
+    const host = publisherFromUrl(finalUrl, "unknown");
+    if (!response.ok) { diagnostics.push(host + ": HTTP " + response.status); return null; }
+    const contentType = response.headers.get("content-type") || "";
+    if (!contentType.includes("text/html") && !contentType.includes("xml")) { diagnostics.push(host + ": tipe konten " + (contentType || "tidak diketahui")); return null; }
+    const html = (await response.text()).slice(0, 1_200_000);
+    const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || fallbackTitle;
+    const text = extractArticle(html);
+    if (text.length < 350) { diagnostics.push(host + ": isi artikel hanya " + text.length + " karakter setelah ekstraksi"); return null; }
+    diagnostics.push(host + ": berhasil dibaca (" + text.length + " karakter)");
+    return { title: decodeHtml(title).slice(0, 300) || fallbackTitle, publisher: host || fallbackPublisher, url: finalUrl, publishedAt, text };
+  } catch (error) {
+    const message = error instanceof Error ? error.name : "FetchError";
+    diagnostics.push(publisherFromUrl(url, "unknown") + ": " + message);
+    return null;
+  }
+}
+
+export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
+  const origin = request.headers.get("Origin");
+  if (origin && new URL(origin).host !== new URL(request.url).host) return json({ error: "Origin tidak diizinkan." }, 403);
+  if (!env.AI) return json({ error: "Workers AI belum terhubung pada deployment Preview." }, 503);
+  let body: any;
+  try {
+    const raw = await request.text();
+    if (raw.length > 18000) return json({ error: "Data sumber terlalu besar." }, 413);
+    body = JSON.parse(raw);
+  } catch { return json({ error: "Format permintaan tidak valid." }, 400); }
+  const idea = body?.idea || {};
+  const sourceText = clean(body?.sourceText, 9000);
+  const title = clean(idea.title, 300);
+  if (!title) return json({ error: "Pilih ide terlebih dahulu." }, 400);
+  const primaryUrl = safeUrl(clean(idea.evidenceUrl, 1000)) || safeUrl(clean(idea.articleUrl, 1000));
+  const contextUrl = safeUrl(clean(idea.contextUrl, 1000));
+  // idea.sourceUrl is the publisher RSS feed URL, not the selected article URL; never fetch it as article evidence.
+  const normalizedWords = title.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((word) => word.length > 3 && !["that","could","with","from","this","into","their","about","after","before","study","researchers"].includes(word));
+  const broadQuery = normalizedWords.slice(0, 10).join(" ");
+  const searchQueries = [...new Set([title, broadQuery, normalizedWords.slice(0, 6).join(" ")].filter(Boolean))];
+  // Google News can return HTTP 503 from Cloudflare Workers egress. Use Bing News RSS as an independent fallback, not a paid API.
+  const selectedQueries = searchQueries.slice(0, 2);
+  const searchRequests = selectedQueries.flatMap((query) => [
+    { provider: "Google News", url: "https://news.google.com/rss/search?q=" + encodeURIComponent(query) + "&hl=id&gl=ID&ceid=ID:id" },
+    { provider: "Bing News", url: "https://www.bing.com/news/search?q=" + encodeURIComponent(query) + "&format=rss&setmkt=id-ID" },
+  ]);
+  const searchDiagnostics: string[] = [];
+  const searchResults = await Promise.allSettled(searchRequests.map(async ({ provider, url }) => {
+    const response = await fetch(url, { headers: { Accept: "application/rss+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(6500) });
+    if (!response.ok) { searchDiagnostics.push(provider + " HTTP " + response.status); return []; }
+    const xml = await response.text();
+    const items = provider === "Bing News" ? parseBingNews(xml) : parseGoogleNews(xml);
+    searchDiagnostics.push(provider + ": " + items.length + " hasil");
+    return items;
+  }));
+  const searchItems = searchResults.flatMap((result) => result.status === "fulfilled" ? result.value : []);
+  searchResults.forEach((result) => { if (result.status === "rejected") searchDiagnostics.push("Pencarian gagal: " + (result.reason instanceof Error ? result.reason.name : "FetchError")); });
+  const categoryFeeds = fallbackPublisherFeeds(clean(idea.category, 120));
+  const feedResults = await Promise.allSettled(categoryFeeds.map(async (feed) => {
+    const response = await fetch(feed.url, { headers: { Accept: "application/rss+xml, application/atom+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(6500) });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    return { feed, items: parsePublisherFeed(await response.text(), feed.publisher) };
+  }));
+  const feedItems: SearchCandidate[] = [];
+  feedResults.forEach((result, index) => {
+    if (result.status === "fulfilled") {
+      const matched = result.value.items.map((item) => ({ ...item, matchScore: titleSimilarityScore(item.title, title) }))
+        .filter((item) => item.matchScore >= 0.34).sort((a, b) => b.matchScore - a.matchScore).slice(0, 3);
+      feedItems.push(...matched);
+      searchDiagnostics.push(categoryFeeds[index].publisher + " RSS: " + result.value.items.length + " item, " + matched.length + " cocok");
+    } else searchDiagnostics.push(categoryFeeds[index].publisher + " RSS gagal: " + (result.reason instanceof Error ? result.reason.name : "FetchError"));
+  });
+  const candidates = [
+    { url: primaryUrl, title, publisher: clean(idea.source, 200) || "Sumber berita pilihan", publishedAt: clean(idea.publishedAt, 100) },
+    { url: contextUrl, title: clean(idea.title, 300), publisher: clean(idea.contextSource, 200) || "Sumber kontekstual", publishedAt: "" },
+    ...feedItems.slice(0, 6),
+    ...searchItems.slice(0, 6).map((item) => ({ url: item.url, title: item.title, publisher: item.publisher, publishedAt: item.publishedAt })),
+  ].filter((item) => item.url);
+  // Google News RSS links often share news.google.com before redirecting.
+  // Deduplicate by full URL first; identify distinct publishers only after redirects.
+  const seenUrls = new Set<string>();
+  const unique = candidates.filter((item) => {
+    const key = item.url.split("#")[0];
+    if (seenUrls.has(key)) return false;
+    seenUrls.add(key);
+    return true;
+  }).slice(0, 12);
+  const readDiagnostics: string[] = [];
+  const read = await Promise.all(unique.map((item) => readSource(item.url, item.title, item.publisher, item.publishedAt, readDiagnostics)));
+  const readCandidates = read.filter((item): item is ResearchSource => !!item);
+  const seenPublishers = new Set<string>();
+  const sources = readCandidates.filter((item) => {
+    const publisher = publisherFromUrl(item.url, item.publisher).replace(/^www\\./, "").toLowerCase();
+    if (seenPublishers.has(publisher)) return false;
+    seenPublishers.add(publisher);
+    return true;
+  });
+  const sourceDomains = new Set(sources.map((item) => publisherFromUrl(item.url, item.publisher)));
+  if (sources.length < 2 || sourceDomains.size < 2) {
+    return json({
+      error: "Riset belum memiliki cukup bukti independen untuk membuat Creative Brief. Saya berhasil membaca " + sources.length + " sumber. Coba lagi nanti. Materi tambahan pengguna dapat memberi konteks, tetapi tidak menggantikan kewajiban riset dari sumber independen.",
+      research: { status: "insufficient_evidence", sourcesRead: sources.map(({ title, publisher, url, publishedAt, text }) => ({ title, publisher, url, publishedAt, excerpt: text.slice(0, 500) })), selectedArticleUrlProvided: !!primaryUrl, selectedArticleHost: primaryUrl ? publisherFromUrl(primaryUrl, "unknown") : "none", searchResultsCount: searchItems.length, sourcesFound: unique.length, fetchableArticles: readCandidates.length, sourcesReadCount: sources.length, failedReads: unique.length - readCandidates.length, requiredIndependentSources: 2, searchDiagnostics: searchDiagnostics.slice(0, 12), readDiagnostics: readDiagnostics.slice(0, 12) }
+    }, 422);
+  }
+  const source = {
+    title,
+    summary: clean(idea.summary, 5000),
+    hook: clean(idea.hook, 1000),
+    sourceType: clean(idea.sourceType, 30),
+    category: clean(idea.category, 120),
+    publisher: clean(idea.source, 300),
+    publishedAt: clean(idea.publishedAt, 100),
+    sourceUrl: primaryUrl,
+    hashtag: clean(idea.hashtag, 120),
+    trendScore: Number.isFinite(Number(idea.score)) ? Number(idea.score) : null,
+    trendPeriod: clean(idea.trendPeriod, 100),
+    trendEvidence: clean(idea.reason, 1000),
+  };
+  const researchPack = sources.map(({ title, publisher, url, publishedAt, text }) => ({ title, publisher, url, publishedAt, text }));
+  const prompt = `Bertindaklah sebagai Creative Producer & News Strategist khusus penemuan ide konten berita/edukasi pendek untuk audiens Indonesia.
+TUGAS FASE 1 HANYA: meneliti dan menganalisis ide, lalu menghasilkan Creative Brief ringkas untuk Narration Engine Fase 2. Anda BUKAN penulis naskah.
+
+IDE / METADATA:
+${JSON.stringify(source)}
+MATERI TAMBAHAN PENGGUNA (opsional, bukan pengganti riset):
+${sourceText || "Tidak ada. Riset mandiri tetap wajib."}
+HASIL RISET WEB — artikel yang berhasil dibaca:
+${JSON.stringify(researchPack)}
+
+ATURAN RISET DAN FAKTA:
+- Gunakan isi artikel yang benar-benar berhasil dibaca di atas. Jangan mengaku membaca sumber yang tidak ada di paket riset.
+- Bandingkan setidaknya dua penerbit/domain independen. Jika sumber saling berbeda, tampilkan perbedaan dan jangan memilih klaim tanpa dasar.
+- Metadata Google News bukan bukti isi artikel; isi artikel yang berhasil diekstrak adalah bahan pemeriksaan.
+- Bedakan fakta terkonfirmasi lintas sumber, klaim narasumber, fakta yang hanya muncul di satu sumber, interpretasi, prediksi, dan hal yang belum diketahui.
+- Pertahankan tanggal, angka, nama, kronologi, dan kutipan hanya jika tersedia dalam isi sumber. Jangan mengarang.
+- Materi tambahan pengguna boleh membantu menemukan konteks, tetapi jangan otomatis dianggap benar tanpa dukungan sumber.
+- Jika tren TikTok, perlakukan data tren hanya sebagai sinyal minat, bukan bukti fakta berita.
+- Jika bukti masih bertentangan atau tipis, tuliskan keterbatasan secara eksplisit pada warnings dan jangan membuat konflik palsu.
+
+PRINSIP IDE (PERTAHANKAN FORMAT PROMPT PENGGUNA):
+1. So What: dampak nyata bagi dompet, waktu, keamanan, pendidikan, kesehatan, pekerjaan, lingkungan, atau keseharian audiens Indonesia. Jangan memaksakan dampak.
+2. Emosi dominan: pilih emosi paling jujur dan tepat tiga kata sifat gaya bahasa.
+3. Kontras & konflik: cari gap yang benar-benar didukung bukti; jika tidak ada konflik, nyatakan tidak ada konflik kuat.
+4. Tentukan nilai informasi/pengetahuan yang bisa dibawa ide ini dan satu pertanyaan inti yang layak ditelusuri Fase 2.
+
+BATAS KERAS FASE 1 — DILARANG MENULIS:
+- Dilarang membuat naskah, narasi, cerita, dialog, voice-over, paragraf pembuka/penutup, atau kalimat transisi video.
+- Dilarang mengembangkan peta konflik menjadi urutan adegan atau lima babak naskah.
+- Hook hanya boleh berupa tiga kalimat pembuka alternatif satu kalimat per opsi; bukan paragraf atau naskah.
+- Core Angle hanya 1–2 kalimat analitis, bukan sinopsis cerita atau narasi.
+- Peta konflik setiap poin maksimal satu kalimat faktual/analitis.
+- Jangan menulis materi yang menjadi tanggung jawab Narration Engine Fase 2.
+
+FORMAT OUTPUT JSON VALID SAJA:
+{
+ "workingTitle":"maksimal 7 kata",
+ "coreAngle":"1-2 kalimat analitis tentang sudut pandang dan relevansi audiens",
+ "personalImpact":{"directImpact":"dampak atau alasan belum terbukti","mostAffected":"kelompok terdampak atau belum diketahui","relevance":"Tinggi | Sedang | Rendah","evidenceBasis":"dasar bukti"},
+ "emotion":{"primary":"satu emosi dominan","supporting":["maksimal dua"],"styleWords":["tepat tiga kata sifat"],"reason":"alasan singkat"},
+ "conflictMap":{"incitingIncident":"satu kalimat","expectation":"satu kalimat","development":"satu kalimat","gap":"satu kalimat","payoff":"nilai pemahaman yang mungkin dicapai, bukan akhir cerita"},
+ "openLoop":"satu pertanyaan riset utama, bukan kalimat narasi",
+ "hooks":[{"type":"Fakta Mengejutkan / Angka","text":"satu kalimat"},{"type":"Peringatan Dampak Langsung","text":"satu kalimat"},{"type":"Pertanyaan Kontras / Ironi","text":"satu kalimat"}],
+ "bestHookIndex":0,
+ "audienceValue":"nilai informasi/pengetahuan",
+ "practicalValue":{"steps":[],"classification":"Rekomendasi resmi | Analisis praktis | Tidak ada tindakan khusus","note":"dasar dan batasan"},
+ "handoff":{"factsToPreserve":["fakta inti"],"claimsToAvoid":["klaim yang tidak didukung"],"conflictToDevelop":"bahan konflik untuk ditelaah Fase 2","emotionalDirection":"arah emosi dan gaya bahasa","openLoopToPay":"pertanyaan yang harus dijawab Fase 2 dari bukti","payoff":"hasil pemahaman yang diharapkan","verifyBeforeScript":["hal yang masih perlu diperiksa"]},
+ "research":{"status":"sufficient","sources":[{"title":"judul artikel","publisher":"penerbit","url":"URL","publishedAt":"tanggal atau tidak tersedia","evidenceLevel":"Fakta utama | Konteks | Klaim"}],"crossCheckSummary":"ringkasan perbandingan sumber"},
+ "warnings":["keterbatasan yang masih ada"]
+}
+Pilih bestHookIndex 0–2. Gunakan hanya sumber yang benar-benar diberikan. Jangan mengulang fakta yang sama pada semua bagian. Creative Brief harus padat, berupa poin kerja editorial, bukan tulisan untuk dibacakan.`;
+  try {
+    const result = await env.AI.run(MODEL, {
+      messages: [
+        { role: "system", content: "Anda adalah peneliti editorial dan analis ide yang teliti. Anda tidak menulis naskah. Keluarkan JSON valid saja." },
+        { role: "user", content: prompt },
+      ],
+      response_format: { type: "json_object" },
+      max_tokens: 3000,
+      temperature: 0.2,
+      top_p: 0.8,
+    });
+    const raw = extractJson(result);
+    const brief = {
+      workingTitle: asString(raw.workingTitle, 200) || title,
+      coreAngle: asString(raw.coreAngle, 1000),
+      personalImpact: {
+        directImpact: asString(raw.personalImpact?.directImpact),
+        mostAffected: asString(raw.personalImpact?.mostAffected, 500),
+        relevance: ["Tinggi","Sedang","Rendah"].includes(raw.personalImpact?.relevance) ? raw.personalImpact.relevance : "Rendah",
+        evidenceBasis: asString(raw.personalImpact?.evidenceBasis),
+      },
+      emotion: {
+        primary: asString(raw.emotion?.primary, 100),
+        supporting: asStringArray(raw.emotion?.supporting, 2),
+        styleWords: asStringArray(raw.emotion?.styleWords, 3).slice(0, 3),
+        reason: asString(raw.emotion?.reason),
+      },
+      conflictMap: {
+        incitingIncident: asString(raw.conflictMap?.incitingIncident),
+        expectation: asString(raw.conflictMap?.expectation),
+        development: asString(raw.conflictMap?.development),
+        gap: asString(raw.conflictMap?.gap),
+        payoff: asString(raw.conflictMap?.payoff),
+      },
+      openLoop: asString(raw.openLoop),
+      hooks: Array.isArray(raw.hooks) ? raw.hooks.slice(0,3).map((hook: any) => ({ type: asString(hook?.type,100), text: asString(hook?.text,500) })) : [],
+      bestHookIndex: Number.isInteger(raw.bestHookIndex) && raw.bestHookIndex >= 0 && raw.bestHookIndex <= 2 ? raw.bestHookIndex : 0,
+      audienceValue: asString(raw.audienceValue),
+      practicalValue: {
+        steps: asStringArray(raw.practicalValue?.steps, 5),
+        classification: asString(raw.practicalValue?.classification,100),
+        note: asString(raw.practicalValue?.note),
+      },
+      handoff: {
+        factsToPreserve: asStringArray(raw.handoff?.factsToPreserve, 8),
+        claimsToAvoid: asStringArray(raw.handoff?.claimsToAvoid, 8),
+        conflictToDevelop: asString(raw.handoff?.conflictToDevelop),
+        emotionalDirection: asString(raw.handoff?.emotionalDirection),
+        openLoopToPay: asString(raw.handoff?.openLoopToPay),
+        payoff: asString(raw.handoff?.payoff),
+        verifyBeforeScript: asStringArray(raw.handoff?.verifyBeforeScript, 8),
+      },
+      research: {
+        status: "sufficient",
+        crossCheckSummary: asString(raw.research?.crossCheckSummary),
+        sources: sources.map((item) => ({ title: item.title, publisher: item.publisher, url: item.url, publishedAt: item.publishedAt, excerpt: item.text.slice(0, 350) })),
+      },
+      warnings: asStringArray(raw.warnings, 6),
+    };
+    if (!brief.coreAngle || !brief.openLoop || brief.hooks.length !== 3 || !brief.research.crossCheckSummary) return json({ error: "Analisis belum lengkap. AI belum berhasil menyusun Creative Brief dari hasil riset.", research: { sourcesRead: sources.length } }, 502);
+    return json({ brief, model: MODEL });
+  } catch (error) {
+    return json({ error: error instanceof Error ? error.message : "Analisis ide gagal." }, 502);
+  }
+};

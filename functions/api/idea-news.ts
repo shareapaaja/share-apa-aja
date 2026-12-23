@@ -1,111 +1,214 @@
 type Feed = { source: string; url: string; broad?: boolean };
-const FEEDS: Record<string, Feed[]> = {
-  sains: [{source:"ANTARA Iptek",url:"https://megapolitan.antaranews.com/rss/iptek.xml"},{source:"ANTARA Pendidikan & Iptek",url:"https://sulteng.antaranews.com/rss/humaniora-pendidikan-iptek.xml"},{source:"ScienceDaily",url:"https://www.sciencedaily.com/rss/top/science.xml",broad:true}],
-  antariksa: [{source:"NASA",url:"https://www.nasa.gov/news-release/feed/",broad:true},{source:"ScienceDaily Space",url:"https://www.sciencedaily.com/rss/space_time.xml",broad:true},{source:"ANTARA Iptek",url:"https://megapolitan.antaranews.com/rss/iptek.xml",broad:true}],
-  sejarah: [{source:"ANTARA Cerita Sejarah",url:"https://makassar.antaranews.com/rss/artikel-cerita-sejarah.xml"},{source:"ANTARA Humaniora",url:"https://www.antaranews.com/rss/humaniora.xml",broad:true}],
-  psikologi: [{source:"ScienceDaily Mind & Brain",url:"https://www.sciencedaily.com/rss/mind_brain.xml",broad:true},{source:"ANTARA Humaniora",url:"https://www.antaranews.com/rss/humaniora.xml",broad:true}],
-  kesehatan: [{source:"ANTARA Kesehatan & Lingkungan",url:"https://sulteng.antaranews.com/rss/humaniora-kesehatan-lingkungan-hidup.xml"},{source:"ScienceDaily Health",url:"https://www.sciencedaily.com/rss/health_medicine.xml",broad:true},{source:"ANTARA Humaniora",url:"https://www.antaranews.com/rss/humaniora.xml",broad:true}],
-  teknologi: [{source:"ANTARA Tekno",url:"https://www.antaranews.com/rss/tekno.xml"},{source:"ANTARA Iptek",url:"https://megapolitan.antaranews.com/rss/iptek.xml"},{source:"ScienceDaily Technology",url:"https://www.sciencedaily.com/rss/computers_math.xml",broad:true}],
-  hewan: [{source:"ANTARA Flora & Fauna",url:"https://bengkulu.antaranews.com/rss/flora-fauna.xml"},{source:"ScienceDaily Animals",url:"https://www.sciencedaily.com/rss/plants_animals.xml",broad:true}],
-  alam: [{source:"ANTARA Warta Bumi",url:"https://www.antaranews.com/rss/warta-bumi.xml"},{source:"ANTARA Lingkungan",url:"https://megapolitan.antaranews.com/rss/lingkungan-hidup.xml"},{source:"ScienceDaily Environment",url:"https://www.sciencedaily.com/rss/earth_climate.xml",broad:true}],
-  finansial: [{source:"ANTARA Ekonomi Finansial",url:"https://www.antaranews.com/rss/ekonomi-finansial.xml"},{source:"ANTARA Ekonomi Bisnis",url:"https://www.antaranews.com/rss/ekonomi-bisnis.xml"},{source:"ANTARA Ekonomi",url:"https://www.antaranews.com/rss/ekonomi.xml"}],
-  budaya: [{source:"ANTARA Seni Budaya",url:"https://sulteng.antaranews.com/rss/humaniora-seni-budaya.xml"},{source:"ANTARA Humaniora",url:"https://www.antaranews.com/rss/humaniora.xml",broad:true}],
-  rekayasa: [{source:"ANTARA Tekno",url:"https://www.antaranews.com/rss/tekno.xml"},{source:"ANTARA Iptek",url:"https://megapolitan.antaranews.com/rss/iptek.xml"},{source:"ScienceDaily Technology",url:"https://www.sciencedaily.com/rss/computers_math.xml",broad:true}],
-  geografi: [{source:"ANTARA Warta Bumi",url:"https://www.antaranews.com/rss/warta-bumi.xml"},{source:"ANTARA Lingkungan",url:"https://megapolitan.antaranews.com/rss/lingkungan-hidup.xml",broad:true}],
-};
 const COMMON_FEEDS: Feed[] = [
-  {source:"Detik.com",url:"https://news.detik.com/berita/rss",broad:true},
+  {source:"ANTARA Terkini",url:"https://www.antaranews.com/rss/terkini.xml",broad:true},
   {source:"CNN Indonesia",url:"https://www.cnnindonesia.com/rss",broad:true},
-  {source:"BBC News Indonesia",url:"https://feeds.bbci.co.uk/indonesia/rss.xml",broad:true},
-  {source:"Tempo.co",url:"https://rss.tempo.co/",broad:true},
-  {source:"Kompas.com",url:"https://nasional.kompas.com/rss",broad:true},
+  {source:"Detik Berita",url:"https://news.detik.com/berita/rss",broad:true},
+  {source:"Republika",url:"https://www.republika.co.id/rss",broad:true},
+  {source:"Kumparan",url:"https://lapi.kumparan.com/v2.0/rss/",broad:true},
+  {source:"Liputan6",url:"https://feed.liputan6.com/rss/news",broad:true},
+  {source:"RRI",url:"https://www.rri.co.id/rss",broad:true},
+  {source:"CNA Indonesia",url:"https://www.cna.id/api/v1/rss-outbound-feed?_format=xml",broad:true},
+  {source:"BBC Indonesia",url:"https://feeds.bbci.co.uk/indonesia/rss.xml",broad:true},
+  {source:"BBC World",url:"https://feeds.bbci.co.uk/news/world/rss.xml",broad:true},
+  {source:"BBC Science & Environment",url:"https://feeds.bbci.co.uk/news/science_and_environment/rss.xml",broad:true},
+  {source:"BBC Technology",url:"https://feeds.bbci.co.uk/news/technology/rss.xml",broad:true},
+  {source:"BBC Health",url:"https://feeds.bbci.co.uk/news/health/rss.xml",broad:true},
+  {source:"Tempo Nasional",url:"https://rss.tempo.co/nasional",broad:true},
+  {source:"Tempo Bisnis",url:"https://rss.tempo.co/bisnis",broad:true},
+  {source:"Kompas Nasional",url:"https://nasional.kompas.com/rss",broad:true},
+  {source:"CNBC Indonesia",url:"https://www.cnbcindonesia.com/rss",broad:true},
+  {source:"Kontan",url:"https://www.kontan.co.id/rss",broad:true},
+  {source:"Okezone",url:"https://www.okezone.com/rss",broad:true},
+  {source:"Tribunnews",url:"https://www.tribunnews.com/rss",broad:true},
+  {source:"Sindonews",url:"https://nasional.sindonews.com/rss",broad:true},
+  {source:"VOI",url:"https://www.voi.id/rss",broad:true},
+  {source:"Media Indonesia",url:"https://mediaindonesia.com/feed",broad:true},
+  {source:"JawaPos Nasional",url:"https://www.jawapos.com/nasional/rss",broad:true},
+  {source:"Suara News",url:"https://www.suara.com/rss/news",broad:true},
+  {source:"ScienceDaily All",url:"https://www.sciencedaily.com/rss/all.xml",broad:true},
+  {source:"Phys.org",url:"https://phys.org/rss-feed/",broad:true},
 ];
-const KEYWORDS: Record<string,string[]> = {
-  sains:["sains","ilmiah","riset","penelitian","ilmuwan","fisika","kimia","biologi","eksperimen","laboratorium","jurnal ilmiah","penemuan ilmiah","mikroorganisme","genetika","evolusi"],
-  antariksa:["antariksa","luar angkasa","astronomi","planet","bintang","galaksi","lubang hitam","nasa","teleskop","orbit","asteroid","komet","bulan","mars","eksoplanet","kosmos"],
-  sejarah:["sejarah","arkeologi","museum","warisan sejarah","kerajaan","peradaban","fosil","situs purbakala","artefak","kolonial","naskah kuno","manuskrip","sejarah indonesia"],
-  psikologi:["psikologi","perilaku manusia","perilaku sosial","kognitif","emosi","memori","ingatan","kebiasaan","motivasi","kepribadian","kesehatan mental","neurosains","otak manusia","bias kognitif"],
-  kesehatan:["kesehatan","medis","dokter","rumah sakit","penyakit","gizi","nutrisi","vaksin","obat","pasien","pengobatan","anatomi","organ tubuh","fungsi tubuh","tidur","kebugaran"],
-  teknologi:["teknologi","digital","internet","aplikasi","gadget","ponsel","kecerdasan buatan","artificial intelligence","inovasi digital","startup","software","robot","komputer","siber","perangkat","algoritma"],
-  hewan:["hewan","satwa","fauna","habitat","konservasi satwa","spesies","mamalia","burung","ikan","reptil","kucing","anjing","satwa liar","perilaku hewan","evolusi hewan"],
-  alam:["lingkungan","iklim","hutan","pencemaran","sampah","konservasi","bencana alam","polusi","pemanasan global","ekosistem","keanekaragaman hayati","perubahan iklim","laut","samudra","gunung berapi"],
-  finansial:["ekonomi","keuangan","rupiah","bank","bisnis","pasar keuangan","investasi","inflasi","saham","kripto","crypto","bitcoin","pajak","perbankan","suku bunga","literasi keuangan","uang"],
-  budaya:["budaya","tradisi","antropologi","bahasa","warisan budaya","tari tradisional","adat","masyarakat adat","sosiologi","kebiasaan masyarakat","ritual","seni budaya"],
-  rekayasa:["rekayasa","teknik","insinyur","mesin","konstruksi","infrastruktur","transportasi","kendaraan listrik","jembatan","pesawat","energi terbarukan","material baru","teknologi terapan","robotika"],
-  geografi:["geografi","geografis","peta","benua","negara","wilayah","pegunungan","sungai","danau","gurun","pulau","selat","samudra","topografi","bentang alam","populasi dunia"],
+const FEEDS: Record<string, Feed[]> = {
+  sains: [
+    {source:"ANTARA Iptek",url:"https://megapolitan.antaranews.com/rss/iptek.xml"},
+    {source:"ScienceDaily Science",url:"https://www.sciencedaily.com/rss/top/science.xml"},
+    {source:"ScienceDaily Technology",url:"https://www.sciencedaily.com/rss/top/technology.xml"},
+    {source:"Phys.org Science",url:"https://phys.org/rss-feed/"},
+    {source:"Scientific American",url:"https://rss.sciam.com/ScientificAmerican-Global"},
+    {source:"BBC Science",url:"https://feeds.bbci.co.uk/news/science_and_environment/rss.xml"},
+  ],
+  antariksa: [
+    {source:"NASA News",url:"https://www.nasa.gov/news-release/feed/"},
+    {source:"ScienceDaily Space",url:"https://www.sciencedaily.com/rss/space_time.xml"},
+    {source:"BBC Science",url:"https://feeds.bbci.co.uk/news/science_and_environment/rss.xml"},
+    {source:"Phys.org Space",url:"https://phys.org/rss-feed/space-news/"},
+  ],
+  sejarah: [
+    {source:"ANTARA Cerita Sejarah",url:"https://makassar.antaranews.com/rss/artikel-cerita-sejarah.xml"},
+    {source:"ANTARA Humaniora",url:"https://www.antaranews.com/rss/humaniora.xml"},
+    {source:"BBC History",url:"https://feeds.bbci.co.uk/news/world/rss.xml",broad:true},
+  ],
+  psikologi: [
+    {source:"ScienceDaily Mind & Brain",url:"https://www.sciencedaily.com/rss/mind_brain.xml"},
+    {source:"BBC Health",url:"https://feeds.bbci.co.uk/news/health/rss.xml"},
+    {source:"ANTARA Humaniora",url:"https://www.antaranews.com/rss/humaniora.xml",broad:true},
+  ],
+  kesehatan: [
+    {source:"ANTARA Kesehatan",url:"https://sulteng.antaranews.com/rss/humaniora-kesehatan-lingkungan-hidup.xml"},
+    {source:"ScienceDaily Health",url:"https://www.sciencedaily.com/rss/health_medicine.xml"},
+    {source:"BBC Health",url:"https://feeds.bbci.co.uk/news/health/rss.xml"},
+    {source:"Phys.org Health",url:"https://phys.org/rss-feed/medicine-news/"},
+  ],
+  teknologi: [
+    {source:"ANTARA Tekno",url:"https://www.antaranews.com/rss/tekno.xml"},
+    {source:"CNBC Indonesia",url:"https://www.cnbcindonesia.com/tech/rss"},
+    {source:"BBC Technology",url:"https://feeds.bbci.co.uk/news/technology/rss.xml"},
+    {source:"ScienceDaily Technology",url:"https://www.sciencedaily.com/rss/top/technology.xml"},
+    {source:"Phys.org Technology",url:"https://phys.org/rss-feed/technology-news/"},
+  ],
+  hewan: [
+    {source:"ANTARA Flora & Fauna",url:"https://bengkulu.antaranews.com/rss/flora-fauna.xml"},
+    {source:"ScienceDaily Plants & Animals",url:"https://www.sciencedaily.com/rss/plants_animals.xml"},
+    {source:"BBC Science",url:"https://feeds.bbci.co.uk/news/science_and_environment/rss.xml"},
+    {source:"Phys.org Biology",url:"https://phys.org/rss-feed/biology-news/"},
+  ],
+  alam: [
+    {source:"ANTARA Warta Bumi",url:"https://www.antaranews.com/rss/warta-bumi.xml"},
+    {source:"ANTARA Lingkungan",url:"https://megapolitan.antaranews.com/rss/lingkungan-hidup.xml"},
+    {source:"ScienceDaily Environment",url:"https://www.sciencedaily.com/rss/top/environment.xml"},
+    {source:"BBC Science & Environment",url:"https://feeds.bbci.co.uk/news/science_and_environment/rss.xml"},
+    {source:"Mongabay Indonesia",url:"https://www.mongabay.co.id/feed"},
+    {source:"NASA Earth",url:"https://www.nasa.gov/earth/feed/"},
+  ],
+  finansial: [
+    {source:"ANTARA Ekonomi Finansial",url:"https://www.antaranews.com/rss/ekonomi-finansial.xml"},
+    {source:"ANTARA Ekonomi Bisnis",url:"https://www.antaranews.com/rss/ekonomi-bisnis.xml"},
+    {source:"ANTARA Ekonomi",url:"https://www.antaranews.com/rss/ekonomi.xml"},
+    {source:"CNBC Indonesia",url:"https://www.cnbcindonesia.com/news/rss"},
+    {source:"Kontan Keuangan",url:"https://rss.kontan.co.id/news/keuangan"},
+    {source:"Kontan Nasional",url:"https://rss.kontan.co.id/news/nasional"},
+    {source:"Tempo Bisnis",url:"https://rss.tempo.co/bisnis"},
+    {source:"BBC Business",url:"https://feeds.bbci.co.uk/news/business/rss.xml"},
+  ],
+  budaya: [
+    {source:"ANTARA Seni Budaya",url:"https://sulteng.antaranews.com/rss/humaniora-seni-budaya.xml"},
+    {source:"ANTARA Humaniora",url:"https://www.antaranews.com/rss/humaniora.xml"},
+    {source:"Republika",url:"https://www.republika.co.id/rss",broad:true},
+    {source:"BBC Culture & Arts",url:"https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml"},
+  ],
+  rekayasa: [
+    {source:"ANTARA Tekno",url:"https://www.antaranews.com/rss/tekno.xml"},
+    {source:"ANTARA Iptek",url:"https://megapolitan.antaranews.com/rss/iptek.xml"},
+    {source:"ScienceDaily Engineering",url:"https://www.sciencedaily.com/rss/matter_energy/engineering.xml"},
+    {source:"NASA Technology",url:"https://www.nasa.gov/technology/feed/"},
+    {source:"Phys.org Engineering",url:"https://phys.org/rss-feed/technology-news/"},
+  ],
+  geografi: [
+    {source:"ANTARA Warta Bumi",url:"https://www.antaranews.com/rss/warta-bumi.xml"},
+    {source:"ANTARA Lingkungan",url:"https://megapolitan.antaranews.com/rss/lingkungan-hidup.xml"},
+    {source:"BBC World",url:"https://feeds.bbci.co.uk/news/world/rss.xml"},
+    {source:"NASA Earth",url:"https://www.nasa.gov/earth/feed/"},
+    {source:"ScienceDaily Earth & Climate",url:"https://www.sciencedaily.com/rss/earth_climate.xml"},
+  ],
 };
-function normalizeText(value: string): string {
-  return value.toLocaleLowerCase("id-ID").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^\p{L}\p{N}]+/gu," ").replace(/\s+/g," ").trim();
+const KEYWORDS: Record<string,string[]> = {
+  sains:["sains","ilmiah","riset","penelitian","ilmuwan","fisika","kimia","biologi","eksperimen","laboratorium","jurnal ilmiah","penemuan ilmiah","mikroorganisme","genetika","evolusi","science","scientist","research","study","discovery"],
+  antariksa:["antariksa","luar angkasa","astronomi","planet","bintang","galaksi","lubang hitam","nasa","teleskop","orbit","asteroid","komet","bulan","mars","eksoplanet","kosmos","space","astronomy","rocket","satellite"],
+  sejarah:["sejarah","arkeologi","museum","warisan sejarah","kerajaan","peradaban","fosil","situs purbakala","artefak","kolonial","naskah kuno","manuskrip","sejarah indonesia","history","archaeology","ancient","civilization"],
+  psikologi:["psikologi","perilaku manusia","perilaku sosial","kognitif","emosi","memori","ingatan","kebiasaan","motivasi","kepribadian","kesehatan mental","neurosains","otak manusia","bias kognitif","psychology","brain","mental health","behavior"],
+  kesehatan:["kesehatan","medis","dokter","rumah sakit","penyakit","gizi","nutrisi","vaksin","obat","pasien","pengobatan","anatomi","organ tubuh","fungsi tubuh","tidur","kebugaran","health","medical","medicine","disease","hospital"],
+  teknologi:["teknologi","digital","internet","aplikasi","gadget","ponsel","kecerdasan buatan","artificial intelligence","inovasi digital","startup","software","robot","komputer","siber","perangkat","algoritma","technology","artificial intelligence","cyber","robotics"],
+  hewan:["hewan","satwa","fauna","habitat","konservasi satwa","spesies","mamalia","burung","ikan","reptil","kucing","anjing","satwa liar","perilaku hewan","evolusi hewan","animal","wildlife","species","mammal","bird"],
+  alam:["lingkungan","iklim","hutan","pencemaran","sampah","konservasi","bencana alam","polusi","pemanasan global","ekosistem","keanekaragaman hayati","perubahan iklim","laut","samudra","gunung berapi","environment","climate","forest","pollution","ecosystem","biodiversity"],
+  finansial:["ekonomi","keuangan","rupiah","bank","bisnis","pasar keuangan","investasi","inflasi","saham","kripto","crypto","bitcoin","pajak","perbankan","suku bunga","literasi keuangan","uang","economy","finance","market","investment","inflation","stock","currency"],
+  budaya:["budaya","tradisi","antropologi","bahasa","warisan budaya","tari tradisional","adat","masyarakat adat","sosiologi","kebiasaan masyarakat","ritual","seni budaya","culture","tradition","heritage","anthropology","art"],
+  rekayasa:["rekayasa","teknik","insinyur","mesin","konstruksi","infrastruktur","transportasi","kendaraan listrik","jembatan","pesawat","energi terbarukan","material baru","teknologi terapan","robotika","engineering","engineer","construction","infrastructure","electric vehicle"],
+  geografi:["geografi","geografis","peta","benua","negara","wilayah","pegunungan","sungai","danau","gurun","pulau","selat","samudra","topografi","bentang alam","populasi dunia","geography","continent","mountain","river","island","ocean","earthquake","volcano"],
+};
+function normalizeText(value:string):string {
+ return value.toLocaleLowerCase("id-ID").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^\p{L}\p{N}]+/gu," ").replace(/\s+/g," ").trim();
 }
-function termMatches(text: string, term: string): boolean {
-  const normalizedText = " " + normalizeText(text) + " ";
-  const normalizedTerm = normalizeText(term);
-  return normalizedText.includes(" " + normalizedTerm + " ");
+function termMatches(text:string,term:string):boolean {
+ const normalizedText=" "+normalizeText(text)+" ", normalizedTerm=normalizeText(term);
+ return normalizedText.includes(" "+normalizedTerm+" ");
 }
-function publisherTrust(source: string): number {
-  const name = source.toLocaleLowerCase("id-ID");
-  if (name.includes("antara") || name.includes("bbc") || name.includes("kompas") || name.includes("tempo") || name.includes("cnn")) return 3;
-  if (name.includes("detik")) return 2;
-  return 1;
+function publisherTrust(source:string):number {
+ const name=source.toLocaleLowerCase("id-ID");
+ if(name.includes("antara")||name.includes("bbc")||name.includes("cna")||name.includes("nasa")||name.includes("sciencedaily")||name.includes("phys.org")||name.includes("scientific american")||name.includes("mongabay"))return 4;
+ if(name.includes("tempo")||name.includes("kompas")||name.includes("cnn")||name.includes("cnbc")||name.includes("kontan")||name.includes("rri")||name.includes("republika"))return 3;
+ if(name.includes("detik")||name.includes("kumparan")||name.includes("liputan6")||name.includes("okezone")||name.includes("tribun")||name.includes("sindonews")||name.includes("voi")||name.includes("media indonesia")||name.includes("jawapos")||name.includes("suara"))return 2;
+ return 1;
 }
-function relevance(item: {title:string;summary:string}, category: string) {
-  const terms = KEYWORDS[category] || [];
-  const titleHits = terms.filter(term => termMatches(item.title, term));
-  const summaryHits = terms.filter(term => termMatches(item.summary, term));
-  const score = titleHits.length * 5 + summaryHits.length * 2;
-  const relevant = titleHits.length > 0 || summaryHits.length >= 2;
-  return { relevant, score, matches: [...new Set([...titleHits, ...summaryHits])].slice(0,5) };
+function relevance(item:{title:string;summary:string},category:string) {
+ const terms=KEYWORDS[category]||[];
+ const titleHits=terms.filter(term=>termMatches(item.title,term));
+ const summaryHits=terms.filter(term=>termMatches(item.summary,term));
+ const score=titleHits.length*6+summaryHits.length*2;
+ return {relevant:titleHits.length>0||summaryHits.length>=2,score,matches:[...new Set([...titleHits,...summaryHits])].slice(0,6)};
 }
 function decode(value:string):string {
  return value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,"$1").replace(/<[^>]*>/g," ")
  .replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&lt;/g,"<").replace(/&gt;/g,">")
- .replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n))).replace(/\s+/g," ").trim();
+ .replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n))).replace(/&#x([\da-f]+);/gi,(_,n)=>String.fromCodePoint(parseInt(n,16))).replace(/\s+/g," ").trim();
 }
 function tag(raw:string,name:string):string {
- const match=raw.match(new RegExp("<"+name+"(?:\\s[^>]*)?>([\\s\\S]*?)</"+name+">","i"));
+ const safe=name.replace(":","\\:");
+ const match=raw.match(new RegExp("<(?:[\\w.-]+:)?"+safe+"(?:\\s[^>]*)?>([\\s\\S]*?)</(?:[\\w.-]+:)?"+safe+">","i"));
  return match?decode(match[1]):"";
 }
 function parseFeed(xml:string,feed:Feed) {
- const rss=[...xml.matchAll(/<item(?:\s[^>]*)?>([\s\S]*?)<\/item>/gi)].map(x=>x[1]);
- const entries=rss.length?rss:[...xml.matchAll(/<entry(?:\s[^>]*)?>([\s\S]*?)<\/entry>/gi)].map(x=>x[1]);
- return entries.map(raw=>{
-  const lm=raw.match(/<link(?:\s+[^>]*?href=["']([^"']+)["'][^>]*\/?>|<link[^>]*>([\s\S]*?)<\/link>)/i);
+ const entries=[...xml.matchAll(/<(?:[\w.-]+:)?item(?:\s[^>]*)?>([\s\S]*?)<\/(?:[\w.-]+:)?item>/gi)].map(x=>x[1]);
+ const items=entries.length?entries:[...xml.matchAll(/<(?:[\w.-]+:)?entry(?:\s[^>]*)?>([\s\S]*?)<\/(?:[\w.-]+:)?entry>/gi)].map(x=>x[1]);
+ return items.map(raw=>{
+  const links=[...raw.matchAll(/<(?:[\w.-]+:)?link\b([^>]*)\/?\s*>/gi)];
+  const alternate=links.find(x=>/rel=["']alternate["']/i.test(x[1]))||links.find(x=>/href=/i.test(x[1]));
+  const href=alternate?.[1].match(/href=["']([^"']+)["']/i)?.[1]||"";
+  const linkTag=raw.match(/<(?:[\w.-]+:)?link[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?link>/i);
   const guid=tag(raw,"guid");
-  const encoded=tag(raw,"description")||tag(raw,"summary");
-  return {title:tag(raw,"title"),summary:encoded.slice(0,500),
-   url:(lm?.[1]||decode(lm?.[2]||"")||(guid.startsWith("http")?guid:"")).trim(),publishedAt:tag(raw,"pubDate")||tag(raw,"published")||tag(raw,"updated"),source:feed.source,sourceUrl:feed.url,broad:feed.broad};
- }).filter(x=>x.title&&/^https?:\/\//i.test(x.url));
+  const summary=tag(raw,"description")||tag(raw,"summary")||tag(raw,"content:encoded")||tag(raw,"encoded");
+  const date=tag(raw,"pubDate")||tag(raw,"published")||tag(raw,"updated")||tag(raw,"dc:date")||tag(raw,"date");
+  return {title:tag(raw,"title"),summary:summary.slice(0,1200),url:(href||decode(linkTag?.[1]||"")||(guid.startsWith("http")?guid:"")).trim(),publishedAt:date,source:feed.source,sourceUrl:feed.url};
+ }).filter(item=>item.title&&/^https?:\/\//i.test(item.url));
+}
+function json(data:unknown,status=200):Response {
+ return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store, max-age=0","CDN-Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 }
 export async function onRequestGet({request}:{request:Request}):Promise<Response>{
- const category=(new URL(request.url).searchParams.get("category")||"").toLowerCase(), feeds=FEEDS[category];
- if(!feeds)return Response.json({category,error:"Unsupported category",news:[]},{status:400,headers:{"Cache-Control":"no-store"}});
+ const url=new URL(request.url),category=(url.searchParams.get("category")||"").toLowerCase(),focus=normalizeText(url.searchParams.get("q")||"");
+ const feeds=FEEDS[category];
+ if(!feeds)return json({category,error:"Unsupported category",news:[]},400);
  const fetchedAt=new Date().toISOString();
- const selectedFeeds=[...feeds,...COMMON_FEEDS.filter(common=>!feeds.some(feed=>feed.source===common.source))];
+ const selectedFeeds=[...new Map([...feeds,...COMMON_FEEDS].map(feed=>[feed.url,feed])).values()];
  const results=await Promise.allSettled(selectedFeeds.map(async feed=>{
-  const response=await fetch(feed.url,{headers:{Accept:"application/rss+xml, application/xml, text/xml"},signal:AbortSignal.timeout(7000)});
-  if(!response.ok)throw new Error("Feed returned "+response.status);
-  return {source:feed.source,items:parseFeed(await response.text(),feed)};
+  const response=await fetch(feed.url,{headers:{Accept:"application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9,*/*;q=0.5","User-Agent":"ShareApaAjaNewsBot/1.0 (+https://share-apa-aja.pages.dev)"} ,signal:AbortSignal.timeout(8500)});
+  if(!response.ok)throw new Error("HTTP "+response.status);
+  const xml=await response.text();
+  if(!xml.trim()||(!xml.includes("<rss")&&!xml.includes("<feed")&&!xml.includes("<rdf:RDF")))throw new Error("Invalid RSS/Atom");
+  return {source:feed.source,items:parseFeed(xml,feed)};
  }));
- const good=results.filter((x): x is PromiseFulfilledResult<{source:string;items:ReturnType<typeof parseFeed>}> => x.status==="fulfilled");
- const succeededSources=[...new Set(good.map(result=>result.value.source))];
+ const good=results.filter((x):x is PromiseFulfilledResult<{source:string;items:ReturnType<typeof parseFeed>}>=>x.status==="fulfilled");
  const failedSources=results.flatMap((result,index)=>result.status==="rejected"?[selectedFeeds[index].source]:[]);
- const candidates=good.flatMap(x=>x.value.items).map(item=>{
-  const match=relevance(item,category);
-  const trust=publisherTrust(item.source);
-  const completeness=Math.min(3,Math.floor((item.summary||"").length/180));
-  const parsedDate=Date.parse(item.publishedAt);
-  const ageHours=Number.isFinite(parsedDate)?Math.max(0,(Date.now()-parsedDate)/3600000):Infinity;
-  const freshness=Number.isFinite(ageHours)?Math.max(0,Math.round(12-Math.min(12,ageHours/24))):0;
-  return {...item,relevanceScore:match.score,matchedTerms:match.matches,freshnessScore:freshness,publisherScore:trust,completenessScore:completeness,rankingScore:match.score*10+freshness+trust*2+completeness,relevant:match.relevant};
- }).filter(item=>item.relevant);
+ const allItems=good.flatMap(x=>x.value.items);
+ const now=Date.now();
+ const candidates=allItems.map(item=>{
+  const match=relevance(item,category),trust=publisherTrust(item.source),date=Date.parse(item.publishedAt);
+  const ageHours=Number.isFinite(date)?(now-date)/3600000:Infinity;
+  const freshnessHours=Math.max(0,ageHours);
+  return {...item,relevanceScore:match.score,matchedTerms:match.matches,publisherScore:trust,ageHours:freshnessHours,ageDays:Number.isFinite(freshnessHours)?Math.round(freshnessHours/24*10)/10:null,
+   freshnessTier:freshnessHours<=48?"fresh":freshnessHours<=168?"archive": "expired",relevant:match.relevant};
+ }).filter(item=>item.relevant&&Number.isFinite(item.ageHours)&&item.ageHours>=-3&&item.ageHours<=168)
+ .filter(item=>!focus||normalizeText(item.title+" "+item.summary).includes(focus));
  const seenUrls=new Set<string>(),seenTitles=new Set<string>();
  const unique=candidates.filter(item=>{
-  const canonical=item.url.toLowerCase().replace(/[#?].*$/,"");
+  const canonical=item.url.toLowerCase().replace(/[?#].*$/,"").replace(/\/$/,"");
   const title=normalizeText(item.title);
   if(seenUrls.has(canonical)||seenTitles.has(title))return false;
   seenUrls.add(canonical);seenTitles.add(title);return true;
- }).sort((a,b)=>b.rankingScore-a.rankingScore||(Date.parse(b.publishedAt)||0)-(Date.parse(a.publishedAt)||0));
- const news=unique.slice(0,7);
- if(!good.length)return Response.json({category,fetchedAt,sourcesAttempted:selectedFeeds.length,sourcesSucceeded:[],failedSources,newsCount:0,news:[],error:"Semua sumber berita sedang tidak dapat diakses."},{status:502,headers:{"Cache-Control":"no-store"}});
- return Response.json({category,fetchedAt,sourcesAttempted:selectedFeeds.length,sourcesSucceeded:succeededSources,failedSources,newsCount:news.length,maxResults:7,ranking:"category-relevance+publisher-trust+freshness+summary-completeness",news},{headers:{"Cache-Control":"public, max-age=300"}});
+ });
+ const fresh=unique.filter(item=>item.ageHours<=48).sort((a,b)=>a.ageHours-b.ageHours||b.publisherScore-a.publisherScore||b.relevanceScore-a.relevanceScore);
+ const archive=unique.filter(item=>item.ageHours>48).sort((a,b)=>a.ageHours-b.ageHours||b.publisherScore-a.publisherScore||b.relevanceScore-a.relevanceScore);
+ const selected=fresh.length>=3?fresh.slice(0,7):[...fresh,...archive.slice(0,Math.max(0,7-fresh.length))].slice(0,7);
+ const news=selected.map(item=>({...item, freshnessLabel:item.freshnessTier==="fresh"?"Terbaru · ≤48 jam":"Arsip terbaru · 2–7 hari"}));
+ const sourcesSucceeded=good.filter(result=>result.value.items.length>0).map(result=>result.value.source);
+ return json({category,fetchedAt,sourcesAttempted:selectedFeeds.length,sourcesSucceeded,failedSources,sourceCount:good.length,rawItems:allItems.length,matchedItems:unique.length,freshCount:fresh.length,archiveCount:archive.length,newsCount:news.length,maxResults:7, freshnessPolicy:"Prioritas 48 jam; arsip 2–7 hari hanya sebagai pengisi bila berita terbaru kurang dari 3; tanpa tanggal valid dikecualikan.",news});
 }

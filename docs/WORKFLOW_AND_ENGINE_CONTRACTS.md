@@ -146,3 +146,96 @@ AI Story Engine drafts are persisted in browser IndexedDB under the Share Apa Aj
 - Persistence is local to the current browser profile and device; it is not cloud sync and does not require a server database or authentication.
 - Clearing site data/browser storage or using a different browser/device can remove or hide the local records. The UI must communicate this limitation.
 - A visible save state reports saving, saved, or failed persistence. Do not claim a script is saved if IndexedDB write fails.
+
+
+## 3. AI Director Engine — Scene Breakdown Contract
+
+**Input:** approved Narration Engine script (15–900-second VO), idea/source context, and five-phase story structure.
+
+**Purpose:** translate the approved narration into a psychologically intentional scene breakdown for the Storyboard Engine. The Director decides what the audience should feel, understand, anticipate, and notice; it does not design the final image or camera execution.
+
+**Mandatory framework:** combine Alfred Hitchcock's information control, suspense, juxtaposition, and evidence-led visual storytelling with Steven Spielberg's eye-trace, human scale, emotional attention, and pacing control.
+
+**Three non-negotiable adjustments:**
+1. **Zero-Edit Rule:** every scene's VO excerpt must be a contiguous, verbatim substring of the Phase 2 narration. Preserve spelling, punctuation, capitalization, whitespace, and order. Concatenating all excerpts with no inserted separator must reproduce the original script byte-for-byte. Server-side validation blocks output when this invariant fails.
+2. **Engine boundary:** Director may define psychological intent, suspense/information strategy, contrast, audience focus, eye-trace, human scale, and pacing. It must not specify camera/lens/framing/movement techniques or detailed image composition. Those belong to the Cinematographer and Storyboard Artist contracts respectively.
+3. **Mid-video retention:** Director chooses the scene count freely based on narrative beats, information changes, emotional turns, pacing, and source length. There is no fixed minimum, target, or maximum scene count. The selected duration controls the total timeline, not an eligibility range for word count. Phase 3 (Fun & Games + Complications) must be broken into dynamic visual beats rather than one long block. Data/complication beats may move quickly; emotional turns and reveals may be held when justified.
+
+**Per-scene output:** sequential scene number; source phase (1–5); estimated duration; exact VO excerpt; Director's Intent; Hitchcock/Spielberg visual strategy; one primary attention focus for vertical 9:16 eye-trace; and pacing (`Cepat`, `Sedang`, `Melambat`, `Jeda Tahan`).
+
+**Timing and validation:** scene durations must total exactly the Narration Engine input duration (15–900 seconds); all five phases must be represented in non-decreasing order; there must be at least one scene; there is no fixed scene-count limit. Every scene must have a positive integer duration, so the exact total-duration rule naturally constrains the timeline. The Director must not invent evidence, people, events, props, or visual facts not supported by the narration/source. Suspense may delay a visual reveal but must not mislead or hide material evidence manipulatively.
+
+**Output boundary:** the Director output is a structured handoff to Phase 4. It does not generate storyboard frames, shot composition, camera/lens directions, VO performance/recording, music, SFX, editing, or rendered media.
+
+**Preview implementation:** `/api/director-generate` uses the preview Workers AI binding. The endpoint accepts the Narration Engine duration (15–900 seconds) and treats source word count as informational only and validates a non-empty scene list without imposing a scene-count target or cap, phase order, timing total, required fields, pacing enum, and exact VO reconstruction. It must not reject a script because its word count differs from a duration-based speaking-rate estimate. A failed Zero-Edit validation is returned as an error; no altered narration is accepted as valid.
+
+
+## Narrative Quality Gate — Anti-Repetition & Ending Payoff
+
+Story Engine generation and full-script revision run an additional server-side narrative quality check before returning the draft. The check compares sentence-level content across the five phases and compares the opening with the ending to flag likely repeated ideas. When issues are detected, the system requests one constrained AI repair pass using the original idea context and existing five-phase draft; the repair must preserve the five-phase order and must not invent facts. The ending must answer the opening's specific open loop and add a new insight, consequence, or value shift rather than restating the hook. The check is a heuristic safeguard, not a guarantee of editorial perfection; any remaining detected issue is returned as a warning for user review. The quality gate applies to generation and full-script revision, not isolated phase revision, because isolated revision must preserve all untouched phases.
+
+
+## Phase 1 — Idea Engine Creative Brief
+
+After a user selects a news article or trend idea, Phase 1 can generate a structured Creative Brief through `POST /api/idea-analyze`. The brief contains: working title, core angle, personal impact and relevance, dominant emotion and language direction, evidence-based conflict map, one Open Loop, three distinct hooks with a recommended option, audience value, practical action classification, and a handoff contract for Story Engine.
+
+The analyzer must treat supplied title/summary/metadata as the available evidence. A URL is a reference only; the analyzer must not claim it has read the linked article unless article text is actually supplied. Trend records are treated as trend signals, not verified news. It must distinguish facts, claims, interpretation, and unknowns; avoid invented conflict, impact, urgency, figures, quotes, or solutions; and return verification warnings when source context is insufficient.
+
+A selected idea must have a generated Creative Brief before continuing from a fresh Idea Discovery session into Story Engine. The brief is attached to the selected idea and passed into Story Engine as editorial guidance, not as an independent source of facts. Story Engine must prioritize the raw source context if it conflicts with the brief, preserve required facts, follow the emotional direction, develop the evidence-based conflict, and pay off the specified Open Loop. Existing saved scripts without a Creative Brief remain reopenable; the brief is optional for legacy records.
+
+
+The Idea Discovery UI also allows the user to paste up to 9,000 characters of article/source text before analysis. When supplied, this text is included as primary evidence alongside the selected article metadata; when absent, the analyzer must explicitly limit its conclusions to the available title and summary. The generated brief is shown for review before handoff to Phase 2.
+
+
+## News ingestion freshness and source coverage
+
+Phase 1 news ingestion uses a multi-publisher RSS/Atom registry: Indonesian newsrooms and public broadcasters (including ANTARA, CNN Indonesia, Detik, Republika, Kumparan, Liputan6, RRI, CNA Indonesia, CNBC Indonesia and Kontan), plus international/public-science sources (BBC section feeds, NASA, ScienceDaily, Phys.org, Scientific American and Mongabay). Feeds are selected by the 12 education categories; shared feeds broaden coverage but do not bypass category relevance checks. A source is considered operational only when its feed fetch and parse succeeds; configured feed count must never be presented as live-source count.
+
+Freshness policy: valid publication timestamps are required; items more than 3 hours in the future or older than 7 days are excluded. Articles up to 48 hours are prioritized and sorted newest-first. Articles 2–7 days old may fill remaining slots only when fewer than three fresh articles exist, and must be labeled as archive. Maximum seven articles; do not pad results with unrelated or undated content. Response and CDN caching are disabled for the news endpoint. Diagnostics expose attempted feeds, feeds that returned parseable items, failed feeds, raw items, matched items and fresh-item counts. RSS/Atom parsing must support namespaced elements, CDATA, HTML entities, RSS and Atom link/date variants.
+
+This registry is an initial verified-source candidate set, not a guarantee that every publisher feed remains reachable. Runtime failures must be reported and used to maintain the source registry; never silently claim all configured feeds are active.
+
+
+## Phase 1 — Idea Engine research-only contract
+
+**Purpose:** discover and evaluate content ideas, conduct source research, verify the available evidence, and produce the concise Creative Brief defined by the user's editorial prompt. Phase 1 is not a writing engine.
+
+**Autonomous research is mandatory before a news Creative Brief is produced:**
+- Start from the selected news item and search for independent coverage using the available free search/RSS sources.
+- Attempt to open and read article content, not just titles, snippets, or feed metadata.
+- Compare at least two independently published sources where accessible; identify agreement, disagreement, single-source claims, and missing context.
+- Preserve publisher, article title, publication date when available, and the exact URL for every source actually read.
+- Do not treat a search result, URL, title, or RSS snippet as proof that an article was read.
+- If fewer than two independent article sources can be read, or evidence is materially insufficient/contradictory, block the final Creative Brief and return a clear research-insufficient status with diagnostics. Never fabricate research or silently downgrade to title-only analysis.
+- User-supplied source text is optional supporting material. It does not replace the autonomous research requirement.
+
+**Required Creative Brief content:** Working Title (maximum seven words), Core Angle (one or two analytical sentences), dominant emotion and three language-style adjectives, factual conflict map (one sentence per point), and three distinct one-sentence hook options with a selected strongest option. Supporting fields may carry audience impact, audience value, practical-value classification, source evidence, handoff facts, claims to avoid, and unresolved verification items.
+
+**Hard boundary — no writing:** Phase 1 must not create or develop a script, narrative, story prose, dialogue, voice-over, opening/closing paragraphs, transitions, scene sequence, or five-act narration. Hooks are only three alternative one-sentence openings. Core Angle is editorial analysis, not a synopsis or narration. Phase 1 hands factual research and concise editorial direction to Narration Engine Phase 2; all scriptwriting belongs exclusively to Phase 2.
+
+**Preview implementation note:** the Phase 1 endpoint searches Google News RSS for independent coverage, attempts to fetch readable article content, deduplicates by publisher domain, and requires at least two successfully read independent sources before invoking Workers AI. Article extraction and source access vary by publisher; failed or inaccessible sources are not counted as read evidence. This is an initial free-source research implementation, not a guarantee that every publisher permits automated reading.
+
+
+## Phase 2 — Educational Story Engine
+
+Phase 2 is an Educational Storyteller and TikTok Scriptwriter. Its purpose is to turn one selected learning topic into a light, visual, curiosity-driven, accurate explanation for the intended Indonesian audience. The default target duration remains 120 seconds; the user may choose another supported duration. For 90–120 seconds, the editorial target is approximately 220–280 words, while other durations use the existing proportional word-range calibration.
+
+The five-stage structure and Snyder/McKee pairings remain fixed and in order:
+1. **Hook & Open Loop** — Opening Image + Inciting Incident: break a relevant myth or introduce a relatable problem, then plant one specific question to answer at the end.
+2. **Stakes: Why It Matters** — Save the Cat + Object of Desire: connect the topic to the audience's everyday life and define the learning goal.
+3. **Core Concept & Aha Moment** — Fun & Games + Progressive Complications: explain one central concept step by step, using accurate everyday analogies for difficult terms, and build toward an Aha Moment.
+4. **The Twist: Common Misconception** — All Is Lost + The Gap: reveal a genuine misconception, mistaken assumption, limitation, or exception. Do not manufacture tragedy or a false conflict.
+5. **Payoff & Actionable Step** — Final Image + Value Shift: answer the opening Open Loop directly, add a new insight/value shift, and give exactly one relevant, safe practical action.
+
+Language must be conversational, anti-lecturing, concise, and easy to understand on first listen. Micro-hooks may connect major beats but must be varied and not formulaic. Analogies must clarify rather than distort the underlying concept. Accuracy takes priority over drama: distinguish established facts, theories, hypotheses, and disputed claims; do not invent figures, studies, quotes, mechanisms, outcomes, or advice. Sensitive/high-stakes topics require safe general education and clear limits, not individualized high-risk advice.
+
+The AI response retains five internal structured sections for downstream engines. The Story Engine UI presents them as **Segmen 1–5**, each with a calculated timestamp and a **Narasi Voiceover (VO)** label. Timestamp labels are presentation metadata and are not included in the spoken script. Joining the five VO texts in order remains the source script passed to AI Director. Manual edits are displayed as one continuous segment because their internal segmentation may no longer be reliable.
+
+Phase 2 remains writing-only. It does not create voice production, voice selection, storyboard, shot list, production visual direction, images/video, music, SFX, subtitles, editing, or rendering. All five internal stages remain present even for short durations; duration changes allocation and depth, not the stage order.
+
+
+### Phase 1 research resilience — independent publisher RSS fallback
+
+If web-news search providers return zero results, time out, or are temporarily unavailable, Idea Engine also searches a small category-specific set of public publisher RSS/Atom feeds (for example ScienceDaily, BBC, NASA, Scientific American, Smithsonian, Mongabay, and relevant Indonesian publishers). Feed entries are candidate discovery only: matching titles are used to locate original publisher articles, which must still be fetched and have substantive article text extracted before counting as read evidence. Feed metadata alone is not treated as article verification.
+
+The selected article's direct URL remains the first candidate. A publisher HTTP 403 or extraction failure does not count as a successful read; the system continues with other candidate publishers. The two-independent-publisher gate remains mandatory, with final publisher identity determined from the resolved article URL after redirects. Diagnostics distinguish search-provider results, publisher-feed matches, article fetch failures, and successful article reads. This fallback is best-effort and does not guarantee that every topic will have two accessible independent articles.
