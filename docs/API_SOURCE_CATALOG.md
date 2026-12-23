@@ -45,16 +45,29 @@
 |---|---|
 | NASA | Public demo access; respect rate limits and current endpoint lifecycle |
 | Wikimedia | Public API; follow Wikimedia access policy and attribution requirements |
-| JokeAPI | No key; rate limit applies |
+| JokeAPI + Official Joke API | No key; rate limit applies |
 | TheMealDB | Test key 1 for development/education; production/public app may require supporter access |
 | TheSportsDB | Public V1 key 123; 30 requests/minute currently documented; V2 is premium |
 | The Met | No API key; Open Access records may be used under CC0, but check each item's rights metadata |
-| UNESCO DataHub | Public dataset/API documentation; check current API authentication and CC BY-SA 4.0 attribution/share-alike obligations |
+| UNESCO DataHub | Code is gated behind server-side UNESCO_API_KEY; not called until access key and CC BY-SA 4.0 attribution/share-alike obligations are reviewed |
 | The Dog API / The Cat API | Account key required; free tier is limited to learning/hobby use and commercial license must be checked |
 | Reddit | Official API access approval and terms required |
 | API Ninjas | Commercial use requires paid subscription |
 | Nutritionix | No public free tier for new users |
 | Spoonacular | Free plan is limited to 50 points/day and requires a key; not enabled |
+
+## Code integration state
+
+The preview branch contains server-side discovery adapters for:
+- Wikimedia / Wikipedia search and On This Day.
+- NASA APOD current Science endpoint (Alam).
+- JokeAPI and Official Joke API (Humor).
+- Hugging Face Daily Papers (Konten Buatan AI).
+- TheSportsDB public V1 (Olahraga).
+- The Metropolitan Museum Collection API (Seni Kreatif).
+- REST Countries (Perjalanan).
+
+TheMealDB and UNESCO are implemented as optional server-side adapters but remain inactive until their secrets and usage terms are approved. The Dog API, The Cat API, Reddit Data API, API Ninjas, Nutritionix, and Spoonacular remain catalogued but are not activated. No credentialed source key is stored in repository code.
 
 ## Verification state
 
