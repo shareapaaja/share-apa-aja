@@ -75,22 +75,29 @@ function parseGoogleNews(xml: string): Array<{ title: string; url: string; publi
     return { title: tag(raw, "title"), url: safeUrl(decodeHtml(linkMatch?.[1] || "")), publisher: decodeHtml(sourceMatch?.[1] || ""), publishedAt: tag(raw, "pubDate") };
   }).filter((item) => item.title && item.url);
 }
-async function readSource(urlValue: string, fallbackTitle: string, fallbackPublisher: string, publishedAt: string): Promise<ResearchSource | null> {
+async function readSource(urlValue: string, fallbackTitle: string, fallbackPublisher: string, publishedAt: string, diagnostics: string[]): Promise<ResearchSource | null> {
   const url = safeUrl(urlValue);
-  if (!url) return null;
+  if (!url) { diagnostics.push("URL sumber tidak valid atau ditolak."); return null; }
   try {
     const response = await fetch(url, { headers: { Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.7", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, redirect: "follow", signal: AbortSignal.timeout(9000) });
-    if (!response.ok) return null;
     const finalUrl = safeUrl(response.url) || url;
+    const host = publisherFromUrl(finalUrl, "unknown");
+    if (!response.ok) { diagnostics.push(host + ": HTTP " + response.status); return null; }
     const contentType = response.headers.get("content-type") || "";
-    if (!contentType.includes("text/html") && !contentType.includes("xml")) return null;
+    if (!contentType.includes("text/html") && !contentType.includes("xml")) { diagnostics.push(host + ": tipe konten " + (contentType || "tidak diketahui")); return null; }
     const html = (await response.text()).slice(0, 1_200_000);
     const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || fallbackTitle;
     const text = extractArticle(html);
-    if (text.length < 350) return null;
-    return { title: decodeHtml(title).slice(0, 300) || fallbackTitle, publisher: publisherFromUrl(finalUrl, fallbackPublisher), url: finalUrl, publishedAt, text };
-  } catch { return null; }
+    if (text.length < 350) { diagnostics.push(host + ": isi artikel hanya " + text.length + " karakter setelah ekstraksi"); return null; }
+    diagnostics.push(host + ": berhasil dibaca (" + text.length + " karakter)");
+    return { title: decodeHtml(title).slice(0, 300) || fallbackTitle, publisher: host || fallbackPublisher, url: finalUrl, publishedAt, text };
+  } catch (error) {
+    const message = error instanceof Error ? error.name : "FetchError";
+    diagnostics.push(publisherFromUrl(url, "unknown") + ": " + message);
+    return null;
+  }
 }
+
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const origin = request.headers.get("Origin");
   if (origin && new URL(origin).host !== new URL(request.url).host) return json({ error: "Origin tidak diizinkan." }, 403);
@@ -115,12 +122,16 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     "https://news.google.com/rss/search?q=" + encodeURIComponent(query) + "&hl=en&gl=US&ceid=US:en",
     "https://news.google.com/rss/search?q=" + encodeURIComponent(query) + "&hl=id&gl=ID&ceid=ID:id",
   ]);
+  const searchDiagnostics: string[] = [];
   const searchResults = await Promise.allSettled(searchRequests.map(async (searchUrl) => {
     const response = await fetch(searchUrl, { headers: { Accept: "application/rss+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(7000) });
-    if (!response.ok) return [];
-    return parseGoogleNews(await response.text());
+    if (!response.ok) { searchDiagnostics.push("Google News HTTP " + response.status); return []; }
+    const items = parseGoogleNews(await response.text());
+    searchDiagnostics.push("Google News: " + items.length + " hasil");
+    return items;
   }));
   const searchItems = searchResults.flatMap((result) => result.status === "fulfilled" ? result.value : []);
+  searchResults.forEach((result) => { if (result.status === "rejected") searchDiagnostics.push("Pencarian gagal: " + (result.reason instanceof Error ? result.reason.name : "FetchError")); });
   const candidates = [
     { url: primaryUrl, title, publisher: clean(idea.source, 200) || "Sumber berita pilihan", publishedAt: clean(idea.publishedAt, 100) },
     { url: contextUrl, title: clean(idea.title, 300), publisher: clean(idea.contextSource, 200) || "Sumber kontekstual", publishedAt: "" },
@@ -135,7 +146,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     seenUrls.add(key);
     return true;
   }).slice(0, 12);
-  const read = await Promise.all(unique.map((item) => readSource(item.url, item.title, item.publisher, item.publishedAt)));
+  const readDiagnostics: string[] = [];
+  const read = await Promise.all(unique.map((item) => readSource(item.url, item.title, item.publisher, item.publishedAt, readDiagnostics)));
   const readCandidates = read.filter((item): item is ResearchSource => !!item);
   const seenPublishers = new Set<string>();
   const sources = readCandidates.filter((item) => {
@@ -148,7 +160,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (sources.length < 2 || sourceDomains.size < 2) {
     return json({
       error: "Riset belum memiliki cukup bukti independen untuk membuat Creative Brief. Saya berhasil membaca " + sources.length + " sumber. Coba lagi nanti. Materi tambahan pengguna dapat memberi konteks, tetapi tidak menggantikan kewajiban riset dari sumber independen.",
-      research: { status: "insufficient_evidence", sourcesRead: sources.map(({ title, publisher, url, publishedAt, text }) => ({ title, publisher, url, publishedAt, excerpt: text.slice(0, 500) })), sourcesFound: unique.length, fetchableArticles: readCandidates.length, sourcesReadCount: sources.length, failedReads: unique.length - readCandidates.length, requiredIndependentSources: 2 }
+      research: { status: "insufficient_evidence", sourcesRead: sources.map(({ title, publisher, url, publishedAt, text }) => ({ title, publisher, url, publishedAt, excerpt: text.slice(0, 500) })), selectedArticleUrlProvided: !!primaryUrl, selectedArticleHost: primaryUrl ? publisherFromUrl(primaryUrl, "unknown") : "none", searchResultsCount: searchItems.length, sourcesFound: unique.length, fetchableArticles: readCandidates.length, sourcesReadCount: sources.length, failedReads: unique.length - readCandidates.length, requiredIndependentSources: 2, searchDiagnostics: searchDiagnostics.slice(0, 12), readDiagnostics: readDiagnostics.slice(0, 12) }
     }, 422);
   }
   const source = {
