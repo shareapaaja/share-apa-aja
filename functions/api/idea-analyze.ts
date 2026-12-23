@@ -606,7 +606,7 @@ Pilih bestHookIndex 0–2. Gunakan hanya sumber yang benar-benar diberikan. Jang
       },
       warnings: asStringArray(raw.warnings, 6),
     };
-    if (!brief.rawSeed.coreFact || !brief.rawSeed.educationalAngle || !brief.rawSeed.motivationalAngle || brief.rawSeed.evidence.length < 2 || new Set(brief.rawSeed.evidence.map((item) => item.url)).size < 2 || !brief.coreAngle || !brief.openLoop || brief.hooks.length !== 3 || !brief.research.crossCheckSummary) return json({ error: "Analisis belum lengkap. Raw Seed wajib didukung bukti dari minimal dua penerbit independen.", research: { sourcesRead: sources.length, verifiedEvidenceCount: brief.rawSeed.evidence.length } }, 502);
+    if (!brief.rawSeed.coreFact || !brief.rawSeed.educationalAngle || !brief.rawSeed.motivationalAngle || brief.rawSeed.evidence.length < 2 || new Set(brief.rawSeed.evidence.map((item: { url: string }) => item.url)).size < 2 || !brief.coreAngle || !brief.openLoop || brief.hooks.length !== 3 || !brief.research.crossCheckSummary) return json({ error: "Analisis belum lengkap. Raw Seed wajib didukung bukti dari minimal dua penerbit independen.", research: { sourcesRead: sources.length, verifiedEvidenceCount: brief.rawSeed.evidence.length } }, 502);
     return json({ brief, model: MODEL });
   } catch (error) {
     return json({ error: error instanceof Error ? error.message : "Analisis ide gagal." }, 502);
