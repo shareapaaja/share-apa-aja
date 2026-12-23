@@ -34,13 +34,33 @@ function tag(raw: string, name: string): string {
   const match = raw.match(new RegExp("<(?:[\\w.-]+:)?" + safe + "(?:\\s[^>]*)?>([\\s\\S]*?)</(?:[\\w.-]+:)?" + safe + ">", "i"));
   return match ? decodeHtml(match[1]) : "";
 }
-function safeUrl(value: string): string {
+function safePublicUrl(value: string): URL | null {
   try {
     const url = new URL(value);
-    if (!["http:", "https:"].includes(url.protocol) || /^(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.)/i.test(url.hostname) ||
-      /^172\.(1[6-9]|2[0-9]|3[01])\./.test(url.hostname) || url.hostname.endsWith(".local")) return "";
-    return url.toString();
-  } catch { return ""; }
+    const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || !host ||
+      host.includes(":") || /^\d+(?:\.\d+){3}$/.test(host) ||
+      !host.includes(".") ||
+      /(?:^|\.)(?:localhost|local|internal|home\.arpa|test|invalid|example|arpa|onion)$/.test(host)) return null;
+    return url;
+  } catch { return null; }
+}
+async function fetchPublicUrl(value: string, init: RequestInit = {}): Promise<{ response: Response; url: string }> {
+  let current = value;
+  for (let hop = 0; hop <= 5; hop++) {
+    const target = safePublicUrl(current);
+    if (!target) throw new Error("URL tujuan tidak publik atau tidak diizinkan.");
+    const response = await fetch(target.toString(), { ...init, redirect: "manual" });
+    if (![301, 302, 303, 307, 308].includes(response.status)) return { response, url: target.toString() };
+    const location = response.headers.get("location");
+    await response.body?.cancel();
+    if (!location || hop === 5) throw new Error("Pengalihan URL tidak valid atau melewati batas.");
+    current = new URL(location, target).toString();
+  }
+  throw new Error("Terlalu banyak pengalihan URL.");
+}
+function safeUrl(value: string): string {
+  return safePublicUrl(value)?.toString() || "";
 }
 function extractArticle(html: string): string {
   const jsonBodies: string[] = [];
@@ -273,8 +293,9 @@ async function readSource(urlValue: string, fallbackTitle: string, fallbackPubli
   const url = safeUrl(urlValue);
   if (!url) { diagnostics.push("URL sumber tidak valid atau ditolak."); return null; }
   try {
-    const response = await fetch(url, { headers: { Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.7", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, redirect: "follow", signal: AbortSignal.timeout(9000) });
-    const finalUrl = safeUrl(response.url) || url;
+    const fetched = await fetchPublicUrl(url, { headers: { Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.7", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(9000) });
+    const response = fetched.response;
+    const finalUrl = safeUrl(fetched.url) || url;
     const host = publisherFromUrl(finalUrl, "unknown");
     if (!response.ok) { diagnostics.push(host + ": HTTP " + response.status); return null; }
     const contentType = response.headers.get("content-type") || "";
