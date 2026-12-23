@@ -30,7 +30,26 @@ const ANGLES: Record<string, Angle> = {
   sundanese: { category: "budaya", title: "Mengangkat bahasa dan budaya Sunda lewat konten pendek", hook: "Ungkapan Sunda apa yang punya makna menarik untuk generasi sekarang?", summary: "Jadikan perhatian pada hashtag budaya sebagai inspirasi konten bahasa, tradisi, dan cerita lokal dengan pengecekan konteks budaya.", format: "Budaya lokal · explainer" },
 };
 
+const LEGACY_CATEGORY: Record<string, string> = {
+  "alam":"alam","fesyen-kecantikan":"budaya","gaya-hidup":"psikologi","hewan-peliharaan":"hewan",
+  "humor":"budaya","kesehatan-kebugaran":"kesehatan","konten-buatan-ai":"teknologi",
+  "makanan-minuman":"budaya","olahraga":"budaya","perjalanan":"geografi","seni-kreatif":"budaya","tarian":"budaya",
+};
+
 const CATEGORY_TERMS: Record<string, string[]> = {
+
+  "fesyen-kecantikan":["fashion","beauty","style","makeup","skincare","cosmetic","fesyen","kecantikan"],
+  "gaya-hidup":["lifestyle","habit","productivity","wellness","psychology","personal growth","gaya hidup","kebiasaan","motivasi"],
+  "hewan-peliharaan":["pet","pets","cat","dog","kucing","anjing","hewan","animal","veterinary"],
+  "humor":["humor","humour","comic","comics","xkcd","satire","komedi","lucu"],
+  "kesehatan-kebugaran":["health","fitness","wellness","nutrition","exercise","kesehatan","kebugaran","nutrisi"],
+  "konten-buatan-ai":["ai","artificialintelligence","machinelearning","generativeai","robot","teknologi"],
+  "makanan-minuman":["food","cooking","recipe","culinary","makanan","minuman","kuliner","resep"],
+  "olahraga":["sport","sports","football","soccer","basketball","tennis","cricket","olahraga","atlet"],
+  "perjalanan":["travel","tourism","destination","geography","perjalanan","wisata","destinasi"],
+  "seni-kreatif":["art","design","creative","illustration","photography","music","seni","desain","kreatif"],
+  "tarian":["dance","dancing","choreography","tari","tarian","penari","koreografi"],
+
   sains:["science","sains","physics","fisika","biology","biologi","chemistry","kimia","research","ilmiah","experiment","eksperimen","scientific","genetics","evolution"],
   antariksa:["space","antariksa","astronomy","astronomi","nasa","planet","galaxy","galaksi","universe","cosmos","telescope","teleskop","mars","moon","bulan","stars"],
   sejarah:["history","sejarah","heritage","museum","arkeologi","ancient","kerajaan","civilization","peradaban","artifact","artefak","timeline","2026recap"],
@@ -102,7 +121,8 @@ function toIdea(item: TrendRecord, angle: Angle, asOf: string, trendPeriod: stri
 export async function onRequestGet({ request }: { request: Request }): Promise<Response> {
   const url = new URL(request.url);
   const category = (url.searchParams.get("category") || "").toLowerCase();
-  const allowed = new Set(["sains", "antariksa", "sejarah", "psikologi", "kesehatan", "teknologi", "hewan", "alam", "finansial", "budaya", "rekayasa", "geografi"]);
+  const legacyCategory = LEGACY_CATEGORY[category] || category;
+  const allowed = new Set(["sains", "antariksa", "sejarah", "psikologi", "kesehatan", "teknologi", "hewan", "alam", "finansial", "budaya", "rekayasa", "geografi", ...Object.keys(LEGACY_CATEGORY)]);
   if (!allowed.has(category)) {
     return Response.json({ error: "Unsupported category", ideas: [] }, { status: 400, headers: { "Cache-Control": "no-store" } });
   }
@@ -124,7 +144,8 @@ export async function onRequestGet({ request }: { request: Request }): Promise<R
     const records = [...recordsByName.values()];
     const ideas = records
       .map(({ item, asOf, trendPeriod }) => {
-        const angle = ANGLES[item.name]?.category === category ? ANGLES[item.name] : inferAngle(item.name, category);
+        const legacyAngle = ANGLES[item.name]?.category === legacyCategory ? { ...ANGLES[item.name], category } : null;
+        const angle = legacyAngle || inferAngle(item.name, category);
         return angle ? toIdea(item, angle, asOf, trendPeriod, feed, now) : null;
       })
       .filter((idea): idea is NonNullable<typeof idea> => idea !== null)
