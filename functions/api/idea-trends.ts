@@ -158,7 +158,7 @@ export async function onRequestGet({ request }: { request: Request }): Promise<R
   try {
     const response = await fetch("https://tokconnect.com/data/trends-markets/ID.json", {
       headers: { "Accept": "application/json" },
-      redirect: "manual",
+      redirect: "error",
       signal: AbortSignal.timeout(8000),
     });
     if (!response.ok) { await response.body?.cancel(); throw new Error("Trend source returned " + response.status); }
