@@ -194,3 +194,23 @@ Phase 1 news ingestion uses a multi-publisher RSS/Atom registry: Indonesian news
 Freshness policy: valid publication timestamps are required; items more than 3 hours in the future or older than 7 days are excluded. Articles up to 48 hours are prioritized and sorted newest-first. Articles 2–7 days old may fill remaining slots only when fewer than three fresh articles exist, and must be labeled as archive. Maximum seven articles; do not pad results with unrelated or undated content. Response and CDN caching are disabled for the news endpoint. Diagnostics expose attempted feeds, feeds that returned parseable items, failed feeds, raw items, matched items and fresh-item counts. RSS/Atom parsing must support namespaced elements, CDATA, HTML entities, RSS and Atom link/date variants.
 
 This registry is an initial verified-source candidate set, not a guarantee that every publisher feed remains reachable. Runtime failures must be reported and used to maintain the source registry; never silently claim all configured feeds are active.
+
+
+## Phase 1 — Idea Engine research-only contract
+
+**Purpose:** discover and evaluate content ideas, conduct source research, verify the available evidence, and produce the concise Creative Brief defined by the user's editorial prompt. Phase 1 is not a writing engine.
+
+**Autonomous research is mandatory before a news Creative Brief is produced:**
+- Start from the selected news item and search for independent coverage using the available free search/RSS sources.
+- Attempt to open and read article content, not just titles, snippets, or feed metadata.
+- Compare at least two independently published sources where accessible; identify agreement, disagreement, single-source claims, and missing context.
+- Preserve publisher, article title, publication date when available, and the exact URL for every source actually read.
+- Do not treat a search result, URL, title, or RSS snippet as proof that an article was read.
+- If fewer than two independent article sources can be read, or evidence is materially insufficient/contradictory, block the final Creative Brief and return a clear research-insufficient status with diagnostics. Never fabricate research or silently downgrade to title-only analysis.
+- User-supplied source text is optional supporting material. It does not replace the autonomous research requirement.
+
+**Required Creative Brief content:** Working Title (maximum seven words), Core Angle (one or two analytical sentences), dominant emotion and three language-style adjectives, factual conflict map (one sentence per point), and three distinct one-sentence hook options with a selected strongest option. Supporting fields may carry audience impact, audience value, practical-value classification, source evidence, handoff facts, claims to avoid, and unresolved verification items.
+
+**Hard boundary — no writing:** Phase 1 must not create or develop a script, narrative, story prose, dialogue, voice-over, opening/closing paragraphs, transitions, scene sequence, or five-act narration. Hooks are only three alternative one-sentence openings. Core Angle is editorial analysis, not a synopsis or narration. Phase 1 hands factual research and concise editorial direction to Narration Engine Phase 2; all scriptwriting belongs exclusively to Phase 2.
+
+**Preview implementation note:** the Phase 1 endpoint searches Google News RSS for independent coverage, attempts to fetch readable article content, deduplicates by publisher domain, and requires at least two successfully read independent sources before invoking Workers AI. Article extraction and source access vary by publisher; failed or inaccessible sources are not counted as read evidence. This is an initial free-source research implementation, not a guarantee that every publisher permits automated reading.
