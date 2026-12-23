@@ -36,6 +36,89 @@ const CATEGORY_TERMS: Record<string, string[]> = {
 function stripMarkup(value: string): string {
   return value.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/\s+/g, " ").trim();
 }
+type ApiIdea = { title: string; summary: string; url: string; source: string; publishedAt: string; sourceKind: "api"; };
+const CATEGORY_SEARCH: Record<string, string> = {
+  "alam":"nature environment climate ecology earth science",
+  "fesyen-kecantikan":"fashion beauty cosmetics skin care design",
+  "gaya-hidup":"habits productivity psychology lifestyle wellbeing",
+  "hewan-peliharaan":"pets animal behavior dogs cats animal welfare",
+  "humor":"humor comedy psychology laughter",
+  "kesehatan-kebugaran":"human health fitness nutrition physiology",
+  "konten-buatan-ai":"artificial intelligence machine learning generative AI",
+  "makanan-minuman":"food culinary cooking nutrition food science",
+  "olahraga":"sports athlete sport science training",
+  "perjalanan":"travel geography culture countries",
+  "seni-kreatif":"art creativity artists painting design",
+  "tarian":"dance choreography traditional dance performing arts",
+};
+async function fetchJson(url: string, timeout = 6500): Promise<any> {
+  const response = await fetch(url, { headers: { Accept: "application/json", "User-Agent": "ShareApaAjaStudio/1.0" }, signal: AbortSignal.timeout(timeout) });
+  if (!response.ok) throw new Error("HTTP " + response.status);
+  return response.json();
+}
+async function discoverApiIdeas(category: string): Promise<{ ideas: ApiIdea[]; diagnostics: string[] }> {
+  const ideas: ApiIdea[] = [];
+  const diagnostics: string[] = [];
+  const add = (title: unknown, summary: unknown, url: unknown, source: string, publishedAt = "") => {
+    if (typeof title !== "string" || !title.trim() || typeof summary !== "string" || !summary.trim() || typeof url !== "string" || !/^https?:\/\//i.test(url)) return;
+    ideas.push({ title: title.trim().slice(0, 220), summary: summary.trim().slice(0, 900), url, source, publishedAt, sourceKind: "api" });
+  };
+  const query = CATEGORY_SEARCH[category];
+  if (!query) return { ideas, diagnostics };
+  const tasks: Array<{ name: string; run: () => Promise<void> }> = [
+    { name: "Wikipedia", run: async () => {
+      const endpoint = "https://id.wikipedia.org/w/api.php?action=query&list=search&srsearch=" + encodeURIComponent(query) + "&srlimit=5&format=json&utf8=1";
+      const data = await fetchJson(endpoint);
+      for (const item of data?.query?.search || []) add(item.title, (item.snippet || "").replace(/<[^>]+>/g, " ").replace(/&quot;/g, '"').replace(/&amp;/g, "&"), "https://id.wikipedia.org/wiki/" + encodeURIComponent(String(item.title).replace(/ /g, "_")), "Wikipedia API");
+    }},
+  ];
+  if (category === "alam") tasks.push({ name: "NASA APOD", run: async () => {
+    const data = await fetchJson("https://science.nasa.gov/wp-json/wp/v2/apod-basic?per_page=5");
+    for (const item of Array.isArray(data) ? data : []) add(item.title?.rendered || item.title, item.excerpt?.rendered || item.description || item.content?.rendered || "", item.link || item.url, "NASA APOD", item.date || item.date_gmt || "");
+  }});
+  if (category === "humor") tasks.push({ name: "JokeAPI", run: async () => {
+    const data = await fetchJson("https://v2.jokeapi.dev/joke/Any?safe-mode&type=single&amount=5");
+    const jokes = data.jokes || [data];
+    for (const item of jokes) add("Joke: " + (item.category || "General"), item.joke || [item.setup, item.delivery].filter(Boolean).join(" — "), "https://v2.jokeapi.dev/", "JokeAPI");
+  }});
+  if (category === "makanan-minuman") tasks.push({ name: "TheMealDB", run: async () => {
+    const data = await fetchJson("https://www.themealdb.com/api/json/v1/1/random.php");
+    for (const item of data.meals || []) add(item.strMeal, "Contoh hidangan dari " + (item.strArea || "berbagai budaya") + ". Kategori: " + (item.strCategory || "makanan") + ". Bahan utama: " + [item.strIngredient1, item.strIngredient2, item.strIngredient3].filter(Boolean).join(", ") + ".", item.strSource || item.strMealThumb || "https://www.themealdb.com/", "TheMealDB");
+  }});
+  if (category === "olahraga") tasks.push({ name: "TheSportsDB", run: async () => {
+    const data = await fetchJson("https://www.thesportsdb.com/api/v1/json/123/search_all_leagues.php?c=England&s=Soccer");
+    for (const item of (data.countries || []).slice(0, 5)) add("Liga " + item.strLeague, "Kompetisi " + (item.strSport || "olahraga") + " di " + (item.strCountry || "berbagai negara") + ". Data liga dapat menjadi titik awal untuk riset sejarah, atlet, dan sport science.", "https://www.thesportsdb.com/", "TheSportsDB");
+  }});
+  if (category === "seni-kreatif") tasks.push({ name: "The Met Museum", run: async () => {
+    const data = await fetchJson("https://collectionapi.metmuseum.org/public/collection/v1.1/search?q=art&hasImages=true&limit=5");
+    const ids = (data.objectIDs || []).slice(0, 4);
+    const objects = await Promise.allSettled(ids.map((id: number) => fetchJson("https://collectionapi.metmuseum.org/public/collection/v1/objects/" + id)));
+    for (const result of objects) if (result.status === "fulfilled") {
+      const item = result.value;
+      add(item.title, [item.objectDate, item.medium, item.artistDisplayName, item.department].filter(Boolean).join(" · "), item.objectURL, "The Metropolitan Museum of Art");
+    }
+  }});
+  if (category === "konten-buatan-ai") tasks.push({ name: "Hugging Face Daily Papers", run: async () => {
+    const data = await fetchJson("https://huggingface.co/api/daily_papers");
+    for (const item of Array.isArray(data) ? data.slice(0, 6) : []) {
+      const paper = item.paper || item;
+      add(paper.title, paper.summary || paper.abstract || item.title || "Paper riset AI terbaru; buka halaman untuk membaca abstrak dan metodologi.", "https://huggingface.co/papers/" + (paper.id || item.id), "Hugging Face Daily Papers", item.date || "");
+    }
+  }});
+  if (category === "perjalanan") tasks.push({ name: "REST Countries", run: async () => {
+    const data = await fetchJson("https://restcountries.com/v3.1/region/asia?fields=name,capital,region,population,languages,cca3");
+    for (const item of (Array.isArray(data) ? data : []).slice(0, 5)) add(item.name?.common, "Fakta geografi: ibu kota " + (item.capital?.join(", ") || "tidak tercatat") + "; populasi sekitar " + Number(item.population || 0).toLocaleString("id-ID") + "; bahasa " + Object.values(item.languages || {}).join(", ") + ".", "https://www.worlddata.info/asia/" + String(item.cca3 || "").toLowerCase() + ".php", "REST Countries");
+  }});
+  if (category === "tarian") tasks.push({ name: "UNESCO Intangible Heritage", run: async () => {
+    const data = await fetchJson("https://data.unesco.org/api/explore/v2.1/catalog/datasets/ich001/records?limit=10&where=title_en%20like%20%27%25dance%25%27");
+    for (const item of data.results || []) add(item.title_en, item.description_en || "Warisan budaya takbenda yang tercatat dalam basis data UNESCO.", "https://ich.unesco.org/en/lists", "UNESCO Intangible Cultural Heritage");
+  }});
+  const results = await Promise.allSettled(tasks.map(async task => { await task.run(); return task.name; }));
+  results.forEach((result, index) => diagnostics.push(result.status === "fulfilled" ? result.value + ": berhasil" : tasks[index].name + ": " + (result.reason instanceof Error ? result.reason.message : "gagal")));
+  const unique = new Map<string, ApiIdea>();
+  for (const item of ideas) unique.set(item.url, item);
+  return { ideas: [...unique.values()].slice(0, 8), diagnostics };
+}
 function normalizeFeedKey(value: string): string {
   const url = new URL(value);
   url.hash = "";
@@ -320,5 +403,5 @@ export async function onRequestGet({request}:{request:Request}):Promise<Response
  const selected=fresh.length>=3?fresh.slice(0,7):[...fresh,...archive.slice(0,Math.max(0,7-fresh.length))].slice(0,7);
  const news=selected.map(item=>({...item, freshnessLabel:item.freshnessTier==="fresh"?"Terbaru · ≤48 jam":"Arsip terbaru · 2–7 hari"}));
  const sourcesSucceeded=good.filter(result=>result.value.items.length>0).map(result=>result.value.source);
- return json({category,fetchedAt,directoryFeedsDiscovered:directoryFeeds.length,sourcesAttempted:selectedFeeds.length,sourcesSucceeded,failedSources,sourceCount:good.length,rawItems:allItems.length,matchedItems:unique.length,freshCount:fresh.length,archiveCount:archive.length,newsCount:news.length,maxResults:7, freshnessPolicy:"Prioritas 48 jam; arsip 2–7 hari hanya sebagai pengisi bila berita terbaru kurang dari 3; tanpa tanggal valid dikecualikan.",news});
+ return json({category,fetchedAt,apiSources:apiDiscovery.diagnostics,apiIdeas:apiDiscovery.ideas,directoryFeedsDiscovered:directoryFeeds.length,sourcesAttempted:selectedFeeds.length,sourcesSucceeded,failedSources,sourceCount:good.length,rawItems:allItems.length,matchedItems:unique.length,freshCount:fresh.length,archiveCount:archive.length,newsCount:news.length,maxResults:7, freshnessPolicy:"Prioritas 48 jam; arsip 2–7 hari hanya sebagai pengisi bila berita terbaru kurang dari 3; tanpa tanggal valid dikecualikan.",news});
 }
