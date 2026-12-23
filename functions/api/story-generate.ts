@@ -22,7 +22,9 @@ function getWordRange(seconds: number): { min: number; max: number; target: numb
     120: [260, 310], 150: [325, 385], 180: [390, 465],
     240: [520, 620], 300: [650, 775],
   };
-  const range = presets[seconds] || [Math.floor(seconds * 130 / 60), Math.ceil(seconds * 155 / 60)];
+  const range = seconds >= 90 && seconds <= 120
+    ? [Math.round(220 + ((seconds - 90) * 40) / 30), Math.round(240 + ((seconds - 90) * 40) / 30)]
+    : presets[seconds] || [Math.floor(seconds * 130 / 60), Math.ceil(seconds * 155 / 60)];
   return { min: range[0], max: range[1], target: Math.round((range[0] + range[1]) / 2) };
 }
 function countWords(value: string): number {
