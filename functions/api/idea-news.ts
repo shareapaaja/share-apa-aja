@@ -54,7 +54,7 @@ const CATEGORY_SEARCH: Record<string, string> = {
   "tarian":"dance choreography traditional dance performing arts",
 };
 async function fetchJson(url: string, timeout = 6500): Promise<any> {
-  const response = await fetch(url, { headers: { Accept: "application/json", "User-Agent": "ShareApaAjaStudio/1.0" }, signal: AbortSignal.timeout(timeout) });
+  const { response } = await fetchPublicUrl(url, { headers: { Accept: "application/json", "User-Agent": "ShareApaAjaStudio/1.0" }, signal: AbortSignal.timeout(timeout) });
   if (!response.ok) throw new Error("HTTP " + response.status);
   return response.json();
 }
@@ -149,21 +149,38 @@ function normalizeFeedKey(value: string): string {
   for (const [key, val] of params) url.searchParams.append(key, val);
   return url.toString();
 }
-function validFeedUrl(value: string): string {
+function safePublicUrl(value: string): URL | null {
   try {
     const url = new URL(value);
-    const host = url.hostname.toLowerCase();
-    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password ||
-      host === "localhost" || host.endsWith(".local") || host.endsWith(".internal") ||
-      /^(127\.|10\.|192\.168\.|169\.254\.|0\.)/.test(host) ||
-      /^172\.(1[6-9]|2[0-9]|3[01])\./.test(host)) return "";
-    return url.toString();
-  } catch { return ""; }
+    const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || !host ||
+      host.includes(":") || /^\d+(?:\.\d+){3}$/.test(host) ||
+      !host.includes(".") ||
+      /(?:^|\.)(?:localhost|local|internal|home\.arpa|test|invalid|example|arpa|onion)$/.test(host)) return null;
+    return url;
+  } catch { return null; }
+}
+async function fetchPublicUrl(value: string, init: RequestInit = {}): Promise<{ response: Response; url: string }> {
+  let current = value;
+  for (let hop = 0; hop <= 5; hop++) {
+    const target = safePublicUrl(current);
+    if (!target) throw new Error("URL tujuan tidak publik atau tidak diizinkan.");
+    const response = await fetch(target.toString(), { ...init, redirect: "manual" });
+    if (![301, 302, 303, 307, 308].includes(response.status)) return { response, url: target.toString() };
+    const location = response.headers.get("location");
+    await response.body?.cancel();
+    if (!location || hop === 5) throw new Error("Pengalihan URL tidak valid atau melewati batas.");
+    current = new URL(location, target).toString();
+  }
+  throw new Error("Terlalu banyak pengalihan URL.");
+}
+function validFeedUrl(value: string): string {
+  return safePublicUrl(value)?.toString() || "";
 }
 async function discoverDirectoryFeeds(category: string): Promise<Feed[]> {
   const pages = CATEGORY_RSSLY_PAGES[category] || [];
   const rsslyResults = await Promise.allSettled(pages.map(async (page) => {
-    const response = await fetch("https://rssly.io/feeds/" + page, { signal: AbortSignal.timeout(5000), headers: { Accept: "text/html" } });
+    const { response } = await fetchPublicUrl("https://rssly.io/feeds/" + page, { signal: AbortSignal.timeout(5000), headers: { Accept: "text/html" } });
     if (!response.ok) throw new Error("RSSly " + page + " HTTP " + response.status);
     return { page, html: await response.text() };
   }));
@@ -179,7 +196,7 @@ async function discoverDirectoryFeeds(category: string): Promise<Feed[]> {
     }
   }
   try {
-    const response = await fetch("https://feeder.co/knowledge-base/rss-content/popular-rss-feeds/", { signal: AbortSignal.timeout(6000), headers: { Accept: "text/html" } });
+    const { response } = await fetchPublicUrl("https://feeder.co/knowledge-base/rss-content/popular-rss-feeds/", { signal: AbortSignal.timeout(6000), headers: { Accept: "text/html" } });
     if (response.ok) {
       const html = await response.text();
       const links = [...html.matchAll(/<a\b[^>]*href=["']([^"']*(?:add-feed|feeds\/new)[^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi)];
@@ -439,7 +456,7 @@ export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
  const selectedFeeds=[...new Map([...feeds,...(CATEGORY_EXTRA_FEEDS[category] || []),...COMMON_FEEDS,...directoryFeeds].map(feed=>[normalizeFeedKey(feed.url),feed])).values()];
  const apiDiscoveryTask=discoverApiIdeas(category, env);
  const results=await Promise.allSettled(selectedFeeds.map(async feed=>{
-  const response=await fetch(feed.url,{headers:{Accept:"application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9,*/*;q=0.5","User-Agent":"ShareApaAjaNewsBot/1.0 (+https://share-apa-aja.pages.dev)"} ,signal:AbortSignal.timeout(8500)});
+  const { response } = await fetchPublicUrl(feed.url,{headers:{Accept:"application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9,*/*;q=0.5","User-Agent":"ShareApaAjaNewsBot/1.0 (+https://share-apa-aja.pages.dev)"} ,signal:AbortSignal.timeout(8500)});
   if(!response.ok)throw new Error("HTTP "+response.status);
   const xml=await response.text();
   if(!xml.trim()||(!xml.includes("<rss")&&!xml.includes("<feed")&&!xml.includes("<rdf:RDF")))throw new Error("Invalid RSS/Atom");
@@ -468,7 +485,7 @@ export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
   try {
    const query = categoryQuery[category] || category;
    const url = "https://news.google.com/rss/search?q=" + encodeURIComponent(query + " when:7d") + "&hl=id&gl=ID&ceid=ID:id";
-   const response = await fetch(url,{headers:{Accept:"application/rss+xml, application/xml;q=0.9,*/*;q=0.5","User-Agent":"ShareApaAjaStudio/1.0"},signal:AbortSignal.timeout(7000)});
+   const { response } = await fetchPublicUrl(url,{headers:{Accept:"application/rss+xml, application/xml;q=0.9,*/*;q=0.5","User-Agent":"ShareApaAjaStudio/1.0"},signal:AbortSignal.timeout(7000)});
    if (!response.ok) throw new Error("HTTP " + response.status);
    const fallbackItems = parseFeed(await response.text(),{source:"Google News RSS Indonesia",url});
    allItems.push(...fallbackItems);
