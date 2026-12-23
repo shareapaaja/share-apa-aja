@@ -10,7 +10,7 @@ function clean(value: unknown, max: number): string { return typeof value === "s
 function extractJson(result: any): any {
   const raw = typeof result?.response === "string" ? result.response : typeof result?.choices?.[0]?.message?.content === "string" ? result.choices[0].message.content : "";
   if (!raw) throw new Error("AI tidak mengembalikan hasil yang dapat dibaca.");
-  const text = raw.replace(/^\`\`\`(?:json)?\\s*/i, "").replace(/\\s*\`\`\`$/, "").trim();
+  const text = raw.replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "").trim();
   try { return JSON.parse(text); } catch {
     const first = text.indexOf("{"), last = text.lastIndexOf("}");
     if (first >= 0 && last > first) return JSON.parse(text.slice(first, last + 1));
@@ -22,12 +22,12 @@ function asStringArray(value: unknown, maxItems = 8): string[] {
   return Array.isArray(value) ? value.slice(0, maxItems).map((item) => clean(item, 500)).filter(Boolean) : [];
 }
 function decodeHtml(value: string): string {
-  return value.replace(/<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>/g, "$1").replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, " ")
-    .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, " ").replace(/<noscript\\b[^>]*>[\\s\\S]*?<\\/noscript>/gi, " ")
+  return value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ").replace(/<noscript\b[^>]*>[\s\S]*?<\/noscript>/gi, " ")
     .replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/gi, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"')
     .replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
-    .replace(/&#(\\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&#x([\\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
-    .replace(/\\s+/g, " ").trim();
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/\s+/g, " ").trim();
 }
 function tag(raw: string, name: string): string {
   const safe = name.replace(":", "\\:");
@@ -37,14 +37,14 @@ function tag(raw: string, name: string): string {
 function safeUrl(value: string): string {
   try {
     const url = new URL(value);
-    if (!["http:", "https:"].includes(url.protocol) || /^(localhost|127\\.|10\\.|192\\.168\\.|169\\.254\\.|0\\.)/i.test(url.hostname) ||
-      /^172\\.(1[6-9]|2[0-9]|3[01])\\./.test(url.hostname) || url.hostname.endsWith(".local")) return "";
+    if (!["http:", "https:"].includes(url.protocol) || /^(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.)/i.test(url.hostname) ||
+      /^172\.(1[6-9]|2[0-9]|3[01])\./.test(url.hostname) || url.hostname.endsWith(".local")) return "";
     return url.toString();
   } catch { return ""; }
 }
 function extractArticle(html: string): string {
   const jsonBodies: string[] = [];
-  for (const match of html.matchAll(/<script[^>]*type=["']application\\/ld\\+json["'][^>]*>([\\s\\S]*?)<\\/script>/gi)) {
+  for (const match of html.matchAll(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
     try {
       const parsed = JSON.parse(match[1]);
       const visit = (value: any) => {
@@ -55,7 +55,7 @@ function extractArticle(html: string): string {
       visit(parsed);
     } catch { /* Ignore malformed publisher metadata. */ }
   }
-  const articleMatch = html.match(/<(article|main)\\b[^>]*>([\\s\\S]*?)<\\/\\1>/i);
+  const articleMatch = html.match(/<(article|main)\b[^>]*>([\s\S]*?)<\/\1>/i);
   const selected = articleMatch?.[2] || "";
   const candidates = [...jsonBodies, selected].map(decodeHtml).filter((value) => value.length >= 350);
   if (candidates.length) return candidates.sort((a, b) => b.length - a.length)[0].slice(0, 9000);
@@ -63,12 +63,12 @@ function extractArticle(html: string): string {
   return decodeHtml(description).slice(0, 1200);
 }
 function publisherFromUrl(value: string, fallback: string): string {
-  try { return new URL(value).hostname.replace(/^www\\./, ""); } catch { return fallback; }
+  try { return new URL(value).hostname.replace(/^www\./, ""); } catch { return fallback; }
 }
 function parseGoogleNews(xml: string): Array<{ title: string; url: string; publisher: string; publishedAt: string }> {
-  return [...xml.matchAll(/<item>([\\s\\S]*?)<\\/item>/gi)].map((match) => {
-    const raw = match[1], linkMatch = raw.match(/<link[^>]*>([\\s\\S]*?)<\\/link>/i);
-    const sourceMatch = raw.match(/<source[^>]*>([\\s\\S]*?)<\\/source>/i);
+  return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)].map((match) => {
+    const raw = match[1], linkMatch = raw.match(/<link[^>]*>([\s\S]*?)<\/link>/i);
+    const sourceMatch = raw.match(/<source[^>]*>([\s\S]*?)<\/source>/i);
     return { title: tag(raw, "title"), url: safeUrl(decodeHtml(linkMatch?.[1] || "")), publisher: decodeHtml(sourceMatch?.[1] || ""), publishedAt: tag(raw, "pubDate") };
   }).filter((item) => item.title && item.url);
 }
@@ -82,7 +82,7 @@ async function readSource(urlValue: string, fallbackTitle: string, fallbackPubli
     const contentType = response.headers.get("content-type") || "";
     if (!contentType.includes("text/html") && !contentType.includes("xml")) return null;
     const html = (await response.text()).slice(0, 1_200_000);
-    const title = html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1] || fallbackTitle;
+    const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || fallbackTitle;
     const text = extractArticle(html);
     if (text.length < 350) return null;
     return { title: decodeHtml(title).slice(0, 300) || fallbackTitle, publisher: publisherFromUrl(finalUrl, fallbackPublisher), url: finalUrl, publishedAt, text };
@@ -118,7 +118,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   ].filter((item) => item.url);
   const seen = new Set<string>();
   const unique = candidates.filter((item) => {
-    const key = new URL(item.url).hostname.replace(/^www\\./, "");
+    const key = new URL(item.url).hostname.replace(/^www\./, "");
     if (seen.has(key)) return false;
     seen.add(key); return true;
   }).slice(0, 8);
