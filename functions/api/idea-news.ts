@@ -176,6 +176,45 @@ async function discoverDirectoryFeeds(category: string): Promise<Feed[]> {
   for (const feed of discovered) if (feed.url) unique.set(normalizeFeedKey(feed.url), feed);
   return [...unique.values()];
 }
+const CATEGORY_EXTRA_FEEDS: Record<string, Feed[]> = {
+  "fesyen-kecantikan": [
+    { source: "Vogue Business", url: "https://www.voguebusiness.com/rss" },
+    { source: "Allure", url: "https://www.allure.com/feed/rss" },
+  ],
+  "gaya-hidup": [
+    { source: "Lifehacker", url: "https://lifehacker.com/feed/rss" },
+    { source: "Zen Habits", url: "https://zenhabits.net/feed/" },
+  ],
+  "hewan-peliharaan": [
+    { source: "PetMD", url: "https://www.petmd.com/rss.xml" },
+    { source: "ScienceDaily Animals", url: "https://www.sciencedaily.com/rss/plants_animals.xml" },
+  ],
+  "kesehatan-kebugaran": [
+    { source: "ScienceDaily Health", url: "https://www.sciencedaily.com/rss/top/health.xml" },
+  ],
+  "konten-buatan-ai": [
+    { source: "OpenAI News", url: "https://openai.com/news/rss.xml" },
+    { source: "Hugging Face Blog", url: "https://huggingface.co/blog/feed.xml" },
+  ],
+  "makanan-minuman": [
+    { source: "Bon Appetit", url: "https://www.bonappetit.com/feed/rss" },
+    { source: "Eater", url: "https://www.eater.com/rss/index.xml" },
+  ],
+  "olahraga": [
+    { source: "ESPN", url: "https://www.espn.com/espn/rss/news" },
+    { source: "BBC Sport", url: "https://feeds.bbci.co.uk/sport/rss.xml" },
+  ],
+  "perjalanan": [
+    { source: "Atlas Obscura", url: "https://www.atlasobscura.com/feeds/latest" },
+  ],
+  "seni-kreatif": [
+    { source: "Colossal", url: "https://www.thisiscolossal.com/feed/" },
+  ],
+  "tarian": [
+    { source: "Dance Magazine", url: "https://www.dancemagazine.com/feed/" },
+    { source: "UNESCO Intangible Heritage", url: "https://ich.unesco.org/en/news?rss=1" },
+  ],
+};
 const COMMON_FEEDS: Feed[] = [
   {source:"ANTARA Terkini",url:"https://www.antaranews.com/rss/terkini.xml",broad:true},
   {source:"CNN Indonesia",url:"https://www.cnnindonesia.com/rss",broad:true},
@@ -371,7 +410,7 @@ export async function onRequestGet({request}:{request:Request}):Promise<Response
  if(!feeds)return json({category,error:"Unsupported category",news:[]},400);
  const fetchedAt=new Date().toISOString();
  const directoryFeeds=await discoverDirectoryFeeds(category);
- const selectedFeeds=[...new Map([...feeds,...COMMON_FEEDS,...directoryFeeds].map(feed=>[normalizeFeedKey(feed.url),feed])).values()];
+ const selectedFeeds=[...new Map([...feeds,...(CATEGORY_EXTRA_FEEDS[category] || []),...COMMON_FEEDS,...directoryFeeds].map(feed=>[normalizeFeedKey(feed.url),feed])).values()];
  const results=await Promise.allSettled(selectedFeeds.map(async feed=>{
   const response=await fetch(feed.url,{headers:{Accept:"application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9,*/*;q=0.5","User-Agent":"ShareApaAjaNewsBot/1.0 (+https://share-apa-aja.pages.dev)"} ,signal:AbortSignal.timeout(8500)});
   if(!response.ok)throw new Error("HTTP "+response.status);
