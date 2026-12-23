@@ -352,7 +352,7 @@ async function readSource(urlValue: string, fallbackTitle: string, fallbackPubli
     const response = fetched.response;
     const finalUrl = safeUrl(fetched.url) || url;
     const host = publisherFromUrl(finalUrl, "unknown");
-    if (!response.ok) { diagnostics.push(host + ": HTTP " + response.status); return null; }
+    if (!response.ok) { await response.body?.cancel(); diagnostics.push(host + ": HTTP " + response.status); return null; }
     const contentType = response.headers.get("content-type") || "";
     if (!contentType.includes("text/html") && !contentType.includes("xml")) { diagnostics.push(host + ": tipe konten " + (contentType || "tidak diketahui")); return null; }
     const html = await readLimitedText(response, 1_200_000);
@@ -400,7 +400,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const searchDiagnostics: string[] = [];
   const searchResults = await Promise.allSettled(searchRequests.map(async ({ provider, url }) => {
     const { response } = await fetchPublicUrl(url, { headers: { Accept: "application/rss+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(6500) }, fetchBudget);
-    if (!response.ok) { searchDiagnostics.push(provider + " HTTP " + response.status); return []; }
+    if (!response.ok) { await response.body?.cancel(); searchDiagnostics.push(provider + " HTTP " + response.status); return []; }
     const xml = await readLimitedText(response, 600_000);
     const items = provider === "Bing News" ? parseBingNews(xml) : parseGoogleNews(xml);
     searchDiagnostics.push(provider + ": " + items.length + " hasil");
@@ -411,7 +411,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const categoryFeeds = fallbackPublisherFeeds(clean(idea.category, 120));
   const feedResults = await Promise.allSettled(categoryFeeds.map(async (feed) => {
     const { response } = await fetchPublicUrl(feed.url, { headers: { Accept: "application/rss+xml, application/atom+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(6500) }, fetchBudget);
-    if (!response.ok) throw new Error("HTTP " + response.status);
+    if (!response.ok) { await response.body?.cancel(); throw new Error("HTTP " + response.status); }
     return { feed, items: parsePublisherFeed(await readLimitedText(response, 500_000), feed.publisher) };
   }));
   const feedItems: SearchCandidate[] = [];
