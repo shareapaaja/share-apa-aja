@@ -94,6 +94,105 @@ function parseBingNews(xml: string): Array<{ title: string; url: string; publish
     };
   }).filter((item) => item.title && item.url);
 }
+
+
+type SearchCandidate = { title: string; url: string; publisher: string; publishedAt: string };
+function parsePublisherFeed(xml: string, publisher: string): SearchCandidate[] {
+  const blocks = [...xml.matchAll(/<(?:[\w.-]+:)?item(?:\s[^>]*)?>([\s\S]*?)<\/(?:[\w.-]+:)?item>/gi)].map((m) => m[1]);
+  const entries = blocks.length ? blocks : [...xml.matchAll(/<(?:[\w.-]+:)?entry(?:\s[^>]*)?>([\s\S]*?)<\/(?:[\w.-]+:)?entry>/gi)].map((m) => m[1]);
+  return entries.map((raw) => {
+    const links = [...raw.matchAll(/<(?:[\w.-]+:)?link\b([^>]*)\/?\s*>/gi)];
+    const alternate = links.find((m) => /rel=["']alternate["']/i.test(m[1])) || links.find((m) => /href=/i.test(m[1]));
+    const href = alternate?.[1].match(/href=["']([^"']+)["']/i)?.[1] || "";
+    const linkText = raw.match(/<(?:[\w.-]+:)?link[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?link>/i)?.[1] || "";
+    return { title: tag(raw, "title"), url: safeUrl(href || decodeHtml(linkText)), publisher, publishedAt: tag(raw, "pubDate") || tag(raw, "published") || tag(raw, "updated") || tag(raw, "date") };
+  }).filter((item) => item.title && item.url);
+}
+function fallbackPublisherFeeds(category: string): Array<{ publisher: string; url: string }> {
+  const value = category.toLowerCase();
+  if (/antariksa|space|astronomi/.test(value)) return [
+    { publisher: "ScienceDaily Space", url: "https://www.sciencedaily.com/rss/space_time.xml" },
+    { publisher: "NASA", url: "https://www.nasa.gov/news-release/feed/" },
+    { publisher: "BBC Science", url: "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml" },
+    { publisher: "Phys.org Space", url: "https://phys.org/rss-feed/space-news/" },
+  ];
+  if (/kesehatan|health|tubuh/.test(value)) return [
+    { publisher: "ScienceDaily Health", url: "https://www.sciencedaily.com/rss/health_medicine.xml" },
+    { publisher: "BBC Health", url: "https://feeds.bbci.co.uk/news/health/rss.xml" },
+    { publisher: "Scientific American", url: "https://rss.sciam.com/ScientificAmerican-Global" },
+    { publisher: "Phys.org Medicine", url: "https://phys.org/rss-feed/medicine-news/" },
+  ];
+  if (/teknologi|technology|kecerdasan/.test(value)) return [
+    { publisher: "ScienceDaily Technology", url: "https://www.sciencedaily.com/rss/top/technology.xml" },
+    { publisher: "BBC Technology", url: "https://feeds.bbci.co.uk/news/technology/rss.xml" },
+    { publisher: "Scientific American", url: "https://rss.sciam.com/ScientificAmerican-Global" },
+    { publisher: "Phys.org Technology", url: "https://phys.org/rss-feed/technology-news/" },
+  ];
+  if (/hewan|satwa|animal/.test(value)) return [
+    { publisher: "ScienceDaily Animals", url: "https://www.sciencedaily.com/rss/plants_animals.xml" },
+    { publisher: "BBC Science", url: "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml" },
+    { publisher: "Mongabay", url: "https://news.mongabay.com/feed/" },
+    { publisher: "Phys.org Biology", url: "https://phys.org/rss-feed/biology-news/" },
+  ];
+  if (/alam|lingkungan|environment/.test(value)) return [
+    { publisher: "ScienceDaily Environment", url: "https://www.sciencedaily.com/rss/top/environment.xml" },
+    { publisher: "BBC Environment", url: "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml" },
+    { publisher: "Mongabay", url: "https://www.mongabay.co.id/feed" },
+    { publisher: "NASA Earth", url: "https://www.nasa.gov/earth/feed/" },
+  ];
+  if (/sejarah|history|peradaban/.test(value)) return [
+    { publisher: "BBC World", url: "https://feeds.bbci.co.uk/news/world/rss.xml" },
+    { publisher: "Smithsonian Magazine", url: "https://www.smithsonianmag.com/rss/latest_articles/" },
+    { publisher: "Archaeology Magazine", url: "https://www.archaeology.org/feed" },
+    { publisher: "ScienceDaily", url: "https://www.sciencedaily.com/rss/top/science.xml" },
+  ];
+  if (/psikologi|perilaku|psychology/.test(value)) return [
+    { publisher: "ScienceDaily Mind & Brain", url: "https://www.sciencedaily.com/rss/mind_brain.xml" },
+    { publisher: "BBC Health", url: "https://feeds.bbci.co.uk/news/health/rss.xml" },
+    { publisher: "Scientific American", url: "https://rss.sciam.com/ScientificAmerican-Global" },
+    { publisher: "Phys.org Psychology", url: "https://phys.org/rss-feed/psychology-news/" },
+  ];
+  if (/finansial|ekonomi|keuangan|finance/.test(value)) return [
+    { publisher: "BBC Business", url: "https://feeds.bbci.co.uk/news/business/rss.xml" },
+    { publisher: "CNBC Indonesia", url: "https://www.cnbcindonesia.com/rss" },
+    { publisher: "Kontan", url: "https://www.kontan.co.id/rss" },
+    { publisher: "Reuters", url: "https://www.reutersagency.com/feed/" },
+  ];
+  if (/budaya|culture|sosial/.test(value)) return [
+    { publisher: "BBC Culture", url: "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml" },
+    { publisher: "Smithsonian Magazine", url: "https://www.smithsonianmag.com/rss/latest_articles/" },
+    { publisher: "The Conversation", url: "https://theconversation.com/global/articles.atom" },
+    { publisher: "ANTARA Humaniora", url: "https://www.antaranews.com/rss/humaniora.xml" },
+  ];
+  if (/rekayasa|engineering|penemuan/.test(value)) return [
+    { publisher: "ScienceDaily Engineering", url: "https://www.sciencedaily.com/rss/matter_energy/engineering.xml" },
+    { publisher: "BBC Technology", url: "https://feeds.bbci.co.uk/news/technology/rss.xml" },
+    { publisher: "NASA Technology", url: "https://www.nasa.gov/technology/feed/" },
+    { publisher: "Phys.org Technology", url: "https://phys.org/rss-feed/technology-news/" },
+  ];
+  if (/geografi|geography|dunia/.test(value)) return [
+    { publisher: "BBC World", url: "https://feeds.bbci.co.uk/news/world/rss.xml" },
+    { publisher: "NASA Earth", url: "https://www.nasa.gov/earth/feed/" },
+    { publisher: "ScienceDaily Earth", url: "https://www.sciencedaily.com/rss/earth_climate.xml" },
+    { publisher: "Mongabay", url: "https://www.mongabay.co.id/feed" },
+  ];
+  return [
+    { publisher: "ScienceDaily", url: "https://www.sciencedaily.com/rss/all.xml" },
+    { publisher: "BBC Science", url: "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml" },
+    { publisher: "Scientific American", url: "https://rss.sciam.com/ScientificAmerican-Global" },
+    { publisher: "Phys.org", url: "https://phys.org/rss-feed/" },
+  ];
+}
+function titleSimilarityScore(articleTitle: string, targetTitle: string): number {
+  const stop = new Set(["study","examines","researchers","research","could","would","about","after","before","their","there","these","those","people","using","with","from","into","yang","dari","untuk","pada","dengan","tentang","dalam","oleh","sebuah","this","that"]);
+  const tokens = (value: string) => value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^\p{L}\p{N}]+/u).filter((x) => x.length > 3 && !stop.has(x));
+  const target = new Set(tokens(targetTitle));
+  const candidate = new Set(tokens(articleTitle));
+  if (!target.size || !candidate.size) return 0;
+  const overlap = [...target].filter((x) => candidate.has(x)).length;
+  return overlap / Math.min(target.size, candidate.size);
+}
+
 async function readSource(urlValue: string, fallbackTitle: string, fallbackPublisher: string, publishedAt: string, diagnostics: string[]): Promise<ResearchSource | null> {
   const url = safeUrl(urlValue);
   if (!url) { diagnostics.push("URL sumber tidak valid atau ditolak."); return null; }
@@ -154,10 +253,26 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   }));
   const searchItems = searchResults.flatMap((result) => result.status === "fulfilled" ? result.value : []);
   searchResults.forEach((result) => { if (result.status === "rejected") searchDiagnostics.push("Pencarian gagal: " + (result.reason instanceof Error ? result.reason.name : "FetchError")); });
+  const categoryFeeds = fallbackPublisherFeeds(clean(idea.category, 120));
+  const feedResults = await Promise.allSettled(categoryFeeds.map(async (feed) => {
+    const response = await fetch(feed.url, { headers: { Accept: "application/rss+xml, application/atom+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(6500) });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    return { feed, items: parsePublisherFeed(await response.text(), feed.publisher) };
+  }));
+  const feedItems: SearchCandidate[] = [];
+  feedResults.forEach((result, index) => {
+    if (result.status === "fulfilled") {
+      const matched = result.value.items.map((item) => ({ ...item, matchScore: titleSimilarityScore(item.title, title) }))
+        .filter((item) => item.matchScore >= 0.34).sort((a, b) => b.matchScore - a.matchScore).slice(0, 3);
+      feedItems.push(...matched);
+      searchDiagnostics.push(categoryFeeds[index].publisher + " RSS: " + result.value.items.length + " item, " + matched.length + " cocok");
+    } else searchDiagnostics.push(categoryFeeds[index].publisher + " RSS gagal: " + (result.reason instanceof Error ? result.reason.name : "FetchError"));
+  });
   const candidates = [
     { url: primaryUrl, title, publisher: clean(idea.source, 200) || "Sumber berita pilihan", publishedAt: clean(idea.publishedAt, 100) },
     { url: contextUrl, title: clean(idea.title, 300), publisher: clean(idea.contextSource, 200) || "Sumber kontekstual", publishedAt: "" },
     ...searchItems.map((item) => ({ url: item.url, title: item.title, publisher: item.publisher, publishedAt: item.publishedAt })),
+    ...feedItems,
   ].filter((item) => item.url);
   // Google News RSS links often share news.google.com before redirecting.
   // Deduplicate by full URL first; identify distinct publishers only after redirects.
