@@ -102,8 +102,9 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const sourceText = clean(body?.sourceText, 9000);
   const title = clean(idea.title, 300);
   if (!title) return json({ error: "Pilih ide terlebih dahulu." }, 400);
-  const primaryUrl = safeUrl(clean(idea.sourceUrl, 1000)) || safeUrl(clean(idea.evidenceUrl, 1000));
+  const primaryUrl = safeUrl(clean(idea.evidenceUrl, 1000)) || safeUrl(clean(idea.articleUrl, 1000));
   const contextUrl = safeUrl(clean(idea.contextUrl, 1000));
+  // idea.sourceUrl is the publisher RSS feed URL, not the selected article URL; never fetch it as article evidence.
   const query = '"' + title.replace(/["']/g, " ").slice(0, 180) + '"';
   const searchUrl = "https://news.google.com/rss/search?q=" + encodeURIComponent(query) + "&hl=id&gl=ID&ceid=ID:id";
   let searchItems: ReturnType<typeof parseGoogleNews> = [];
