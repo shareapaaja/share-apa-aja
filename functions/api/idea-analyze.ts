@@ -102,7 +102,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const sourceText = clean(body?.sourceText, 9000);
   const title = clean(idea.title, 300);
   if (!title) return json({ error: "Pilih ide terlebih dahulu." }, 400);
-  const primaryUrl = safeUrl(clean(idea.evidenceUrl, 1000));
+  const primaryUrl = safeUrl(clean(idea.sourceUrl, 1000)) || safeUrl(clean(idea.evidenceUrl, 1000));
   const contextUrl = safeUrl(clean(idea.contextUrl, 1000));
   const query = '"' + title.replace(/["']/g, " ").slice(0, 180) + '"';
   const searchUrl = "https://news.google.com/rss/search?q=" + encodeURIComponent(query) + "&hl=id&gl=ID&ceid=ID:id";
@@ -116,19 +116,29 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     { url: contextUrl, title: clean(idea.title, 300), publisher: clean(idea.contextSource, 200) || "Sumber kontekstual", publishedAt: "" },
     ...searchItems.map((item) => ({ url: item.url, title: item.title, publisher: item.publisher, publishedAt: item.publishedAt })),
   ].filter((item) => item.url);
-  const seen = new Set<string>();
+  // Google News RSS links often share news.google.com before redirecting.
+  // Deduplicate by full URL first; identify distinct publishers only after redirects.
+  const seenUrls = new Set<string>();
   const unique = candidates.filter((item) => {
-    const key = new URL(item.url).hostname.replace(/^www\./, "");
-    if (seen.has(key)) return false;
-    seen.add(key); return true;
-  }).slice(0, 8);
+    const key = item.url.split("#")[0];
+    if (seenUrls.has(key)) return false;
+    seenUrls.add(key);
+    return true;
+  }).slice(0, 12);
   const read = await Promise.all(unique.map((item) => readSource(item.url, item.title, item.publisher, item.publishedAt)));
-  const sources = read.filter((item): item is ResearchSource => !!item);
+  const readCandidates = read.filter((item): item is ResearchSource => !!item);
+  const seenPublishers = new Set<string>();
+  const sources = readCandidates.filter((item) => {
+    const publisher = publisherFromUrl(item.url, item.publisher).replace(/^www\\./, "").toLowerCase();
+    if (seenPublishers.has(publisher)) return false;
+    seenPublishers.add(publisher);
+    return true;
+  });
   const sourceDomains = new Set(sources.map((item) => publisherFromUrl(item.url, item.publisher)));
   if (sources.length < 2 || sourceDomains.size < 2) {
     return json({
       error: "Riset belum memiliki cukup bukti independen untuk membuat Creative Brief. Saya berhasil membaca " + sources.length + " sumber. Coba lagi nanti. Materi tambahan pengguna dapat memberi konteks, tetapi tidak menggantikan kewajiban riset dari sumber independen.",
-      research: { status: "insufficient_evidence", sourcesRead: sources.map(({ title, publisher, url, publishedAt, text }) => ({ title, publisher, url, publishedAt, excerpt: text.slice(0, 500) })), sourcesFound: unique.length, sourcesReadCount: sources.length, requiredIndependentSources: 2 }
+      research: { status: "insufficient_evidence", sourcesRead: sources.map(({ title, publisher, url, publishedAt, text }) => ({ title, publisher, url, publishedAt, excerpt: text.slice(0, 500) })), sourcesFound: unique.length, fetchableArticles: readCandidates.length, sourcesReadCount: sources.length, failedReads: unique.length - readCandidates.length, requiredIndependentSources: 2 }
     }, 422);
   }
   const source = {
