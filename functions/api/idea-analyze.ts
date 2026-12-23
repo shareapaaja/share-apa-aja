@@ -75,6 +75,25 @@ function parseGoogleNews(xml: string): Array<{ title: string; url: string; publi
     return { title: tag(raw, "title"), url: safeUrl(decodeHtml(linkMatch?.[1] || "")), publisher: decodeHtml(sourceMatch?.[1] || ""), publishedAt: tag(raw, "pubDate") };
   }).filter((item) => item.title && item.url);
 }
+function parseBingNews(xml: string): Array<{ title: string; url: string; publisher: string; publishedAt: string }> {
+  if (!/<item\\b/i.test(xml)) return [];
+  return [...xml.matchAll(/<item\\b[^>]*>([\\s\\S]*?)<\\/item>/gi)].map((match) => {
+    const raw = match[1];
+    const rawLink = tag(raw, "link");
+    let articleUrl = rawLink;
+    try {
+      const parsed = new URL(rawLink);
+      const target = parsed.searchParams.get("url");
+      if (target) articleUrl = target;
+    } catch { /* Keep the feed link if it is already a publisher URL. */ }
+    return {
+      title: tag(raw, "title"),
+      url: safeUrl(articleUrl),
+      publisher: tag(raw, "Source") || tag(raw, "source") || "Bing News",
+      publishedAt: tag(raw, "pubDate"),
+    };
+  }).filter((item) => item.title && item.url);
+}
 async function readSource(urlValue: string, fallbackTitle: string, fallbackPublisher: string, publishedAt: string, diagnostics: string[]): Promise<ResearchSource | null> {
   const url = safeUrl(urlValue);
   if (!url) { diagnostics.push("URL sumber tidak valid atau ditolak."); return null; }
@@ -118,16 +137,19 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const normalizedWords = title.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((word) => word.length > 3 && !["that","could","with","from","this","into","their","about","after","before","study","researchers"].includes(word));
   const broadQuery = normalizedWords.slice(0, 10).join(" ");
   const searchQueries = [...new Set([title, broadQuery, normalizedWords.slice(0, 6).join(" ")].filter(Boolean))];
-  const searchRequests = searchQueries.flatMap((query) => [
-    "https://news.google.com/rss/search?q=" + encodeURIComponent(query) + "&hl=en&gl=US&ceid=US:en",
-    "https://news.google.com/rss/search?q=" + encodeURIComponent(query) + "&hl=id&gl=ID&ceid=ID:id",
+  // Google News can return HTTP 503 from Cloudflare Workers egress. Use Bing News RSS as an independent fallback, not a paid API.
+  const selectedQueries = searchQueries.slice(0, 2);
+  const searchRequests = selectedQueries.flatMap((query) => [
+    { provider: "Google News", url: "https://news.google.com/rss/search?q=" + encodeURIComponent(query) + "&hl=id&gl=ID&ceid=ID:id" },
+    { provider: "Bing News", url: "https://www.bing.com/news/search?q=" + encodeURIComponent(query) + "&format=rss&setmkt=id-ID" },
   ]);
   const searchDiagnostics: string[] = [];
-  const searchResults = await Promise.allSettled(searchRequests.map(async (searchUrl) => {
-    const response = await fetch(searchUrl, { headers: { Accept: "application/rss+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(7000) });
-    if (!response.ok) { searchDiagnostics.push("Google News HTTP " + response.status); return []; }
-    const items = parseGoogleNews(await response.text());
-    searchDiagnostics.push("Google News: " + items.length + " hasil");
+  const searchResults = await Promise.allSettled(searchRequests.map(async ({ provider, url }) => {
+    const response = await fetch(url, { headers: { Accept: "application/rss+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(6500) });
+    if (!response.ok) { searchDiagnostics.push(provider + " HTTP " + response.status); return []; }
+    const xml = await response.text();
+    const items = provider === "Bing News" ? parseBingNews(xml) : parseGoogleNews(xml);
+    searchDiagnostics.push(provider + ": " + items.length + " hasil");
     return items;
   }));
   const searchItems = searchResults.flatMap((result) => result.status === "fulfilled" ? result.value : []);
