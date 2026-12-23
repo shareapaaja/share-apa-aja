@@ -57,8 +57,11 @@ function extractArticle(html: string): string {
   }
   const articleMatch = html.match(/<(article|main)\b[^>]*>([\s\S]*?)<\/\1>/i);
   const selected = articleMatch?.[2] || "";
-  const candidates = [...jsonBodies, selected].map(decodeHtml).filter((value) => value.length >= 350);
-  if (candidates.length) return candidates.sort((a, b) => b.length - a.length)[0].slice(0, 9000);
+  const paragraphBlocks = [...html.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)].map((match) => match[1]);
+  const cleanBlocks = (value: string) => decodeHtml(value.replace(/<(?:script|style|nav|footer|header|aside|form)\b[^>]*>[\s\S]*?<\/(?:script|style|nav|footer|header|aside|form)>/gi, " "));
+  const paragraphText = paragraphBlocks.map(cleanBlocks).filter((value) => value.length > 35).join(" ");
+  const candidates = [...jsonBodies.map(cleanBlocks), cleanBlocks(selected), paragraphText].filter((value) => value.length >= 350);
+  if (candidates.length) return candidates.sort((x, y) => y.length - x.length)[0].slice(0, 9000);
   const description = html.match(/<meta[^>]+(?:name|property)=["'](?:description|og:description)["'][^>]+content=["']([^"']+)["']/i)?.[1] || "";
   return decodeHtml(description).slice(0, 1200);
 }
@@ -105,13 +108,19 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const primaryUrl = safeUrl(clean(idea.evidenceUrl, 1000)) || safeUrl(clean(idea.articleUrl, 1000));
   const contextUrl = safeUrl(clean(idea.contextUrl, 1000));
   // idea.sourceUrl is the publisher RSS feed URL, not the selected article URL; never fetch it as article evidence.
-  const query = '"' + title.replace(/["']/g, " ").slice(0, 180) + '"';
-  const searchUrl = "https://news.google.com/rss/search?q=" + encodeURIComponent(query) + "&hl=id&gl=ID&ceid=ID:id";
-  let searchItems: ReturnType<typeof parseGoogleNews> = [];
-  try {
+  const normalizedWords = title.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((word) => word.length > 3 && !["that","could","with","from","this","into","their","about","after","before","study","researchers"].includes(word));
+  const broadQuery = normalizedWords.slice(0, 10).join(" ");
+  const searchQueries = [...new Set([title, broadQuery, normalizedWords.slice(0, 6).join(" ")].filter(Boolean))];
+  const searchRequests = searchQueries.flatMap((query) => [
+    "https://news.google.com/rss/search?q=" + encodeURIComponent(query) + "&hl=en&gl=US&ceid=US:en",
+    "https://news.google.com/rss/search?q=" + encodeURIComponent(query) + "&hl=id&gl=ID&ceid=ID:id",
+  ]);
+  const searchResults = await Promise.allSettled(searchRequests.map(async (searchUrl) => {
     const response = await fetch(searchUrl, { headers: { Accept: "application/rss+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(7000) });
-    if (response.ok) searchItems = parseGoogleNews(await response.text());
-  } catch { /* Research may continue from supplied source URLs. */ }
+    if (!response.ok) return [];
+    return parseGoogleNews(await response.text());
+  }));
+  const searchItems = searchResults.flatMap((result) => result.status === "fulfilled" ? result.value : []);
   const candidates = [
     { url: primaryUrl, title, publisher: clean(idea.source, 200) || "Sumber berita pilihan", publishedAt: clean(idea.publishedAt, 100) },
     { url: contextUrl, title: clean(idea.title, 300), publisher: clean(idea.contextSource, 200) || "Sumber kontekstual", publishedAt: "" },
