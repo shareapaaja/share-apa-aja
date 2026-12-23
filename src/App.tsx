@@ -113,6 +113,8 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
   const [sourceError, setSourceError] = useState("");
   const [isAnalyzingIdea, setIsAnalyzingIdea] = useState(false);
   const [analysisError, setAnalysisError] = useState("");
+  const [sourceText, setSourceText] = useState("");
+  useEffect(() => { setSourceText(""); setAnalysisError(""); }, [savedIdea?.id]);
 
   const visibleCategories = useMemo(() => {
     const query = categoryQuery.trim().toLocaleLowerCase("id-ID");
@@ -130,7 +132,7 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
     if (!savedIdea || isAnalyzingIdea || savedIdea.creativeBrief) return;
     setIsAnalyzingIdea(true); setAnalysisError("");
     try {
-      const response = await fetch("/api/idea-analyze", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ idea: savedIdea, durationSeconds: 120 }) });
+      const response = await fetch("/api/idea-analyze", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ idea: savedIdea, sourceText, durationSeconds: 120 }) });
       const payload = await response.json() as { brief?: IdeaBrief; error?: string };
       if (!response.ok || !payload.brief) throw new Error(payload.error || "AI belum berhasil menganalisis ide.");
       onSaveIdea({ ...savedIdea, creativeBrief: payload.brief });
@@ -208,7 +210,7 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
         {newsIdeas.map((idea, index) => <article className="idea-card news-idea-card" key={idea.id}><div className="idea-card-top"><span className="idea-rank">BERITA {String(index + 1).padStart(2,"0")}</span><span className="format-tag">{idea.source}</span></div><h3>{idea.title}</h3><p className="idea-summary">{idea.summary}</p><div className="idea-reason"><span>DITERBITKAN</span>{idea.publishedAt ? new Date(idea.publishedAt).toLocaleString("id-ID") : "Tanggal tidak disediakan sumber"} · Diambil {idea.checkedAt ? new Date(idea.checkedAt).toLocaleString("id-ID") : "baru saja"}</div><div className="idea-card-bottom"><a href={idea.sourceUrl} target="_blank" rel="noreferrer">Feed sumber ↗</a><a href={idea.evidenceUrl} target="_blank" rel="noreferrer">Baca artikel asli ↗</a><button onClick={() => onSaveIdea(idea)}>Pilih ide ini <b>→</b></button></div></article>)}
       </section>}
       {savedIdea && <section className="saved-idea-panel"><div className="saved-idea-content"><span className="eyebrow">IDE DIPILIH · CREATIVE BRIEF FASE 1</span><h2>{savedIdea.creativeBrief?.workingTitle || savedIdea.title}</h2><p>{savedIdea.title}</p>
-        {!savedIdea.creativeBrief && <><p>Analisis ide akan memetakan dampak audiens, emosi, konflik, Open Loop, hook, dan bahan yang wajib dipertahankan oleh AI Story Engine.</p>{analysisError && <div className="story-ai-error" role="alert">{analysisError}</div>}<div className="saved-idea-actions"><button className="button-primary" onClick={analyzeSelectedIdea} disabled={isAnalyzingIdea}>{isAnalyzingIdea ? "Menganalisis ide..." : "Analisis ide & buat Creative Brief ↗"}</button></div></>}
+        {!savedIdea.creativeBrief && <><label className="field-label" htmlFor="idea-source-text">Teks berita / materi sumber tambahan <span>Opsional, disarankan untuk berita</span></label><textarea id="idea-source-text" className="idea-source-text" value={sourceText} onChange={(event) => setSourceText(event.target.value)} maxLength={9000} placeholder="Tempel isi artikel atau bagian penting sumber di sini agar analisis lebih akurat. Jika kosong, AI hanya menggunakan judul dan ringkasan yang tersedia." /><p>Semakin lengkap bahan sumber, semakin kuat pemeriksaan fakta dan peta konfliknya. URL saja tidak dianggap sebagai isi artikel yang sudah dibaca.</p><p>Analisis ide akan memetakan dampak audiens, emosi, konflik, Open Loop, hook, dan bahan yang wajib dipertahankan oleh AI Story Engine.</p>{analysisError && <div className="story-ai-error" role="alert">{analysisError}</div>}<div className="saved-idea-actions"><button className="button-primary" onClick={analyzeSelectedIdea} disabled={isAnalyzingIdea}>{isAnalyzingIdea ? "Menganalisis ide..." : "Analisis ide & buat Creative Brief ↗"}</button></div></>}
         {savedIdea.creativeBrief && <div className="idea-brief">
           <section><span className="eyebrow">CORE ANGLE</span><p>{savedIdea.creativeBrief.coreAngle}</p></section>
           <div className="idea-brief-grid">
