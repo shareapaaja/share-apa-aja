@@ -34,6 +34,34 @@ function tag(raw: string, name: string): string {
   const match = raw.match(new RegExp("<(?:[\\w.-]+:)?" + safe + "(?:\\s[^>]*)?>([\\s\\S]*?)</(?:[\\w.-]+:)?" + safe + ">", "i"));
   return match ? decodeHtml(match[1]) : "";
 }
+
+async function readLimitedText(response: Response, maxBytes: number): Promise<string> {
+  const declaredLength = Number(response.headers.get("content-length"));
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+    await response.body?.cancel();
+    throw new Error("Respons sumber melewati batas ukuran yang diizinkan.");
+  }
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new Error("Respons sumber melewati batas ukuran yang diizinkan.");
+      }
+      chunks.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return new TextDecoder().decode(bytes);
+}
 function safePublicUrl(value: string): URL | null {
   try {
     const url = new URL(value);
@@ -300,7 +328,7 @@ async function readSource(urlValue: string, fallbackTitle: string, fallbackPubli
     if (!response.ok) { diagnostics.push(host + ": HTTP " + response.status); return null; }
     const contentType = response.headers.get("content-type") || "";
     if (!contentType.includes("text/html") && !contentType.includes("xml")) { diagnostics.push(host + ": tipe konten " + (contentType || "tidak diketahui")); return null; }
-    const html = (await response.text()).slice(0, 1_200_000);
+    const html = await readLimitedText(response, 1_200_000);
     const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || fallbackTitle;
     const text = extractArticle(html);
     if (text.length < 350) { diagnostics.push(host + ": isi artikel hanya " + text.length + " karakter setelah ekstraksi"); return null; }
@@ -319,8 +347,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (!env.AI) return json({ error: "Workers AI belum terhubung pada deployment Preview." }, 503);
   let body: any;
   try {
-    const raw = await request.text();
-    if (raw.length > 18000) return json({ error: "Data sumber terlalu besar." }, 413);
+    const raw = await readLimitedText(request, 18_000);
     body = JSON.parse(raw);
   } catch { return json({ error: "Format permintaan tidak valid." }, 400); }
   const idea = body?.idea || {};
@@ -343,7 +370,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const searchResults = await Promise.allSettled(searchRequests.map(async ({ provider, url }) => {
     const { response } = await fetchPublicUrl(url, { headers: { Accept: "application/rss+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(6500) });
     if (!response.ok) { searchDiagnostics.push(provider + " HTTP " + response.status); return []; }
-    const xml = await response.text();
+    const xml = await readLimitedText(response, 600_000);
     const items = provider === "Bing News" ? parseBingNews(xml) : parseGoogleNews(xml);
     searchDiagnostics.push(provider + ": " + items.length + " hasil");
     return items;
@@ -354,7 +381,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const feedResults = await Promise.allSettled(categoryFeeds.map(async (feed) => {
     const { response } = await fetchPublicUrl(feed.url, { headers: { Accept: "application/rss+xml, application/atom+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(6500) });
     if (!response.ok) throw new Error("HTTP " + response.status);
-    return { feed, items: parsePublisherFeed(await response.text(), feed.publisher) };
+    return { feed, items: parsePublisherFeed(await readLimitedText(response, 500_000), feed.publisher) };
   }));
   const feedItems: SearchCandidate[] = [];
   feedResults.forEach((result, index) => {
@@ -385,7 +412,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const readCandidates = read.filter((item): item is ResearchSource => !!item);
   const seenPublishers = new Set<string>();
   const sources = readCandidates.filter((item) => {
-    const publisher = publisherFromUrl(item.url, item.publisher).replace(/^www\\./, "").toLowerCase();
+    const publisher = publisherFromUrl(item.url, item.publisher).replace(/^www\./, "").toLowerCase();
     if (seenPublishers.has(publisher)) return false;
     seenPublishers.add(publisher);
     return true;
