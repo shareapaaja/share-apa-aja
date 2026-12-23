@@ -164,7 +164,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       "\nNASKAH FASE SAAT INI: " + clean(currentSection.script, 12000) +
       "\nKONTEKS FASE LAIN (hanya untuk kesinambungan, jangan diubah): " + JSON.stringify(surrounding) +
       "\nINSTRUKSI PENGGUNA: " + revisionInstruction +
-      "\n\nPertahankan Open Loop dan kesinambungan cerita. Jangan menambahkan fakta yang tidak ada di konteks. Jika merevisi fase 1, tanam pertanyaan utama yang spesifik; jika merevisi fase 5, bayar pertanyaan utama tersebut. Untuk fase 4, jangan membuat tragedi palsu." +
+      "\n\nPertahankan prinsip Educational Storytelling: bahasa conversational dan anti-gurui; jelaskan istilah rumit dengan analogi sehari-hari yang akurat; buat micro-hook jika diperlukan; jaga satu konsep utama tetap jelas. Jika merevisi fase 1, tanam satu pertanyaan belajar yang spesifik; fase 2 jelaskan stakes bagi audiens; fase 3 berikan penjelasan bertahap dan Aha Moment; fase 4 bongkar miskonsepsi/limitasi yang benar-benar ada tanpa konflik palsu; fase 5 jawab Open Loop dan berikan satu langkah praktis. Jangan menambahkan fakta, studi, angka, atau nasihat yang tidak ada di konteks." +
       "\n\nPertahankan fase tetap sesuai fungsi dan pasangan tekniknya. Jangan menambah VO produksi, visual direction, storyboard, sound, subtitle, editing atau rendering. Keluarkan JSON valid saja berbentuk {\"section\":{\"script\":\"...\",\"narrative\":\"...\",\"transition\":\"...\",\"subBeats\":[{\"label\":\"...\"}]}}.";
   }
   try {
