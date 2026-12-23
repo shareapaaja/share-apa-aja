@@ -3,7 +3,17 @@ import { deleteScript, listScripts, saveScript, type ScriptRecord, type ScriptVe
 
 type Page = "home" | "ideas" | "story" | "library" | "director";
 type Category = { slug: string; name: string; icon: string; description: string; coverage: string };
-type Idea = { id: string; title: string; hook: string; summary: string; format: string; score: number; reason: string; category: string; sourceType?: "trend" | "news"; publishedAt?: string; source?: string; sourceUrl?: string; evidenceUrl?: string; hashtag?: string; posts?: number; views?: number; rank?: number; trendPeriod?: string; checkedAt?: string; strongTrend?: boolean; contextSource?: string; contextUrl?: string; subcategories?: string[] };
+type IdeaBrief = {
+  workingTitle: string; coreAngle: string;
+  personalImpact: { directImpact: string; mostAffected: string; relevance: string; evidenceBasis: string };
+  emotion: { primary: string; supporting: string[]; styleWords: string[]; reason: string };
+  conflictMap: { incitingIncident: string; expectation: string; development: string; gap: string; payoff: string };
+  openLoop: string; hooks: Array<{ type: string; text: string }>; bestHookIndex: number;
+  audienceValue: string; practicalValue: { steps: string[]; classification: string; note: string };
+  handoff: { factsToPreserve: string[]; claimsToAvoid: string[]; conflictToDevelop: string; emotionalDirection: string; openLoopToPay: string; payoff: string; verifyBeforeScript: string[] };
+  warnings: string[];
+};
+type Idea = { id: string; title: string; hook: string; summary: string; format: string; score: number; reason: string; category: string; sourceType?: "trend" | "news"; publishedAt?: string; source?: string; sourceUrl?: string; evidenceUrl?: string; hashtag?: string; posts?: number; views?: number; rank?: number; trendPeriod?: string; checkedAt?: string; strongTrend?: boolean; contextSource?: string; contextUrl?: string; creativeBrief?: IdeaBrief; subcategories?: string[] };
 
 const categories: Category[] = [
   { slug: "sains", name: "Sains & Eksperimen", icon: "⚗", description: "Penemuan ilmiah, eksperimen, biologi, fisika, dan kimia.", coverage: "Ilmu pengetahuan" },
@@ -101,6 +111,8 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
   const [hasSearched, setHasSearched] = useState(false);
   const [lastUpdated, setLastUpdated] = useState("");
   const [sourceError, setSourceError] = useState("");
+  const [isAnalyzingIdea, setIsAnalyzingIdea] = useState(false);
+  const [analysisError, setAnalysisError] = useState("");
 
   const visibleCategories = useMemo(() => {
     const query = categoryQuery.trim().toLocaleLowerCase("id-ID");
@@ -112,6 +124,19 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
     setIdeas([]);
     setNewsIdeas([]); setNewsError(""); setNewsSourceStatus("");
     setHasSearched(false);
+  }
+
+  async function analyzeSelectedIdea() {
+    if (!savedIdea || isAnalyzingIdea || savedIdea.creativeBrief) return;
+    setIsAnalyzingIdea(true); setAnalysisError("");
+    try {
+      const response = await fetch("/api/idea-analyze", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ idea: savedIdea, durationSeconds: 120 }) });
+      const payload = await response.json() as { brief?: IdeaBrief; error?: string };
+      if (!response.ok || !payload.brief) throw new Error(payload.error || "AI belum berhasil menganalisis ide.");
+      onSaveIdea({ ...savedIdea, creativeBrief: payload.brief });
+    } catch (error) {
+      setAnalysisError(error instanceof Error ? error.message : "Tidak dapat menghubungi Idea Engine.");
+    } finally { setIsAnalyzingIdea(false); }
   }
 
   async function discover() {
@@ -182,7 +207,23 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
         {newsError && <div className="empty-state">{newsError}</div>}
         {newsIdeas.map((idea, index) => <article className="idea-card news-idea-card" key={idea.id}><div className="idea-card-top"><span className="idea-rank">BERITA {String(index + 1).padStart(2,"0")}</span><span className="format-tag">{idea.source}</span></div><h3>{idea.title}</h3><p className="idea-summary">{idea.summary}</p><div className="idea-reason"><span>DITERBITKAN</span>{idea.publishedAt ? new Date(idea.publishedAt).toLocaleString("id-ID") : "Tanggal tidak disediakan sumber"} · Diambil {idea.checkedAt ? new Date(idea.checkedAt).toLocaleString("id-ID") : "baru saja"}</div><div className="idea-card-bottom"><a href={idea.sourceUrl} target="_blank" rel="noreferrer">Feed sumber ↗</a><a href={idea.evidenceUrl} target="_blank" rel="noreferrer">Baca artikel asli ↗</a><button onClick={() => onSaveIdea(idea)}>Pilih ide ini <b>→</b></button></div></article>)}
       </section>}
-      {savedIdea && <section className="saved-idea-panel"><div><span className="eyebrow">IDE DIPILIH · TERSIMPAN DI SESI INI</span><h2>{savedIdea.title}</h2><p>Ide ini siap menjadi input untuk AI Story Engine.</p><div className="saved-idea-actions"><button className="button-primary" onClick={onContinue}>Lanjut ke AI Story Engine <span>→</span></button></div></div><span className="saved-check">✓</span></section>}
+      {savedIdea && <section className="saved-idea-panel"><div className="saved-idea-content"><span className="eyebrow">IDE DIPILIH · CREATIVE BRIEF FASE 1</span><h2>{savedIdea.creativeBrief?.workingTitle || savedIdea.title}</h2><p>{savedIdea.title}</p>
+        {!savedIdea.creativeBrief && <><p>Analisis ide akan memetakan dampak audiens, emosi, konflik, Open Loop, hook, dan bahan yang wajib dipertahankan oleh AI Story Engine.</p>{analysisError && <div className="story-ai-error" role="alert">{analysisError}</div>}<div className="saved-idea-actions"><button className="button-primary" onClick={analyzeSelectedIdea} disabled={isAnalyzingIdea}>{isAnalyzingIdea ? "Menganalisis ide..." : "Analisis ide & buat Creative Brief ↗"}</button></div></>}
+        {savedIdea.creativeBrief && <div className="idea-brief">
+          <section><span className="eyebrow">CORE ANGLE</span><p>{savedIdea.creativeBrief.coreAngle}</p></section>
+          <div className="idea-brief-grid">
+            <section><strong>Dampak personal · {savedIdea.creativeBrief.personalImpact.relevance}</strong><p>{savedIdea.creativeBrief.personalImpact.directImpact}</p><small>Kelompok: {savedIdea.creativeBrief.personalImpact.mostAffected}</small></section>
+            <section><strong>Emosi & gaya bahasa</strong><p>{savedIdea.creativeBrief.emotion.primary} · {savedIdea.creativeBrief.emotion.styleWords.join(", ")}</p><small>{savedIdea.creativeBrief.emotion.reason}</small></section>
+          </div>
+          <section><strong>Peta konflik</strong><ul><li><b>Pemicu:</b> {savedIdea.creativeBrief.conflictMap.incitingIncident}</li><li><b>Ekspektasi:</b> {savedIdea.creativeBrief.conflictMap.expectation}</li><li><b>Perkembangan:</b> {savedIdea.creativeBrief.conflictMap.development}</li><li><b>The Gap:</b> {savedIdea.creativeBrief.conflictMap.gap}</li><li><b>Payoff:</b> {savedIdea.creativeBrief.conflictMap.payoff}</li></ul></section>
+          <section><strong>Open Loop</strong><p>{savedIdea.creativeBrief.openLoop}</p></section>
+          <section><strong>Tiga opsi hook</strong>{savedIdea.creativeBrief.hooks.map((hook,index)=><p key={index}><b>{index===savedIdea.creativeBrief!.bestHookIndex?"★ Pilihan terbaik · ":""}{hook.type}:</b> {hook.text}</p>)}</section>
+          <section><strong>Nilai audiens & langkah praktis</strong><p>{savedIdea.creativeBrief.audienceValue}</p><p>{savedIdea.creativeBrief.practicalValue.classification}: {savedIdea.creativeBrief.practicalValue.note}</p>{savedIdea.creativeBrief.practicalValue.steps.length>0 && <ul>{savedIdea.creativeBrief.practicalValue.steps.map((step,index)=><li key={index}>{step}</li>)}</ul>}</section>
+          <section><strong>Brief untuk AI Story Engine</strong><p>{savedIdea.creativeBrief.handoff.conflictToDevelop}</p><p><b>Emosi:</b> {savedIdea.creativeBrief.handoff.emotionalDirection}</p><p><b>Payoff wajib:</b> {savedIdea.creativeBrief.handoff.payoff}</p><p><b>Fakta dipertahankan:</b> {savedIdea.creativeBrief.handoff.factsToPreserve.join(" · ")}</p>{savedIdea.creativeBrief.handoff.verifyBeforeScript.length>0 && <p><b>Perlu diverifikasi:</b> {savedIdea.creativeBrief.handoff.verifyBeforeScript.join(" · ")}</p>}</section>
+          {savedIdea.creativeBrief.warnings.length>0 && <section className="story-ai-warning"><strong>Batasan sumber & verifikasi</strong>{savedIdea.creativeBrief.warnings.map((warning,index)=><p key={index}>{warning}</p>)}</section>}
+          <div className="saved-idea-actions"><button className="button-primary" onClick={onContinue}>Lanjut ke AI Story Engine <span>→</span></button><button className="back-home" onClick={()=>onSaveIdea({...savedIdea,creativeBrief:undefined})}>Analisis ulang</button></div>
+        </div>}
+      </div><span className="saved-check">✓</span></section>}
       <div className="discovery-footnote"><span>ⓘ</span> Sumber tren diperbarui oleh penyedia data secara berkala dan diambil saat pencarian. Skor 60/100 adalah ambang kualitas internal, bukan probabilitas viral. Jika tidak ada data kategori yang lolos, hasil dibiarkan kosong.</div>
     </main>
   </div>;
@@ -339,7 +380,7 @@ function StoryEngine({ idea, initialRecord, onBack, onHome, onLibrary, onDirecto
     <main className="wrap story-main">
       <div className="breadcrumb"><button onClick={onHome}>Beranda</button><span>/</span><button onClick={onBack}>01 · Idea Discovery</button><span>/</span><strong>02 · AI Story Engine</strong></div>
       <section className="story-intro"><div><span className="eyebrow">PHASE 02 · AI STORY ENGINE</span><h1>Naskah cerita<br /><em>dibangun dari ide.</em></h1><p>AI menyusun satu naskah utuh yang mengalir dari pembukaan hingga penutup. Teknik penulisan bekerja di balik layar.</p></div><div className="story-duration"><strong>{Math.floor(draft.totalSeconds / 60) > 0 ? Math.floor(draft.totalSeconds / 60) + "m" : draft.totalSeconds + "s"}</strong><span>TARGET</span><small>DURASI NASKAH</small></div></section>
-      <section className="story-source-card"><div><span className="eyebrow">IDE TERPILIH DARI IDEA DISCOVERY</span><h2>{idea.title}</h2><p>{idea.summary}</p><div className="story-source-meta">{idea.sourceType === "news" ? <><span>Berita · {idea.source}</span><span>{idea.publishedAt ? new Date(idea.publishedAt).toLocaleDateString("id-ID") : "Tanggal tidak tersedia"}</span></> : <><span>{idea.hashtag || idea.category}</span><span>Skor tren {idea.score}/100</span>{idea.trendPeriod && <span>Data {idea.trendPeriod}</span>}</>}</div></div></section>
+      <section className="story-source-card"><div><span className="eyebrow">IDE TERPILIH DARI IDEA DISCOVERY</span><h2>{idea.creativeBrief?.workingTitle || idea.title}</h2><p>{idea.creativeBrief?.coreAngle || idea.summary}</p>{idea.creativeBrief && <p><strong>Arah emosi:</strong> {idea.creativeBrief.emotion.primary} · {idea.creativeBrief.emotion.styleWords.join(", ")}. <strong>Open Loop:</strong> {idea.creativeBrief.openLoop}</p>}<div className="story-source-meta">{idea.sourceType === "news" ? <><span>Berita · {idea.source}</span><span>{idea.publishedAt ? new Date(idea.publishedAt).toLocaleDateString("id-ID") : "Tanggal tidak tersedia"}</span></> : <><span>{idea.hashtag || idea.category}</span><span>Skor tren {idea.score}/100</span>{idea.trendPeriod && <span>Data {idea.trendPeriod}</span>}</>}</div></div></section>
       <section className="story-duration-control"><div><label htmlFor="story-duration-input">Target durasi video</label><p>Default 120 detik. Durasi dapat diubah sesuai kebutuhan cerita.</p></div><div className="story-duration-options"><select id="story-duration-input" value={duration} onChange={(event) => setDuration(event.target.value)}><option value="30">30 detik</option><option value="45">45 detik</option><option value="60">60 detik</option><option value="90">90 detik</option><option value="120">120 detik (default)</option><option value="150">2 menit 30 detik</option><option value="180">3 menit</option><option value="240">4 menit</option><option value="300">5 menit</option><option value="custom">Durasi khusus</option></select>{duration === "custom" && <input aria-label="Durasi khusus dalam detik" type="number" min="15" max="900" value={customSeconds} onChange={(event) => setCustomSeconds(Math.max(15, Math.min(900, Number(event.target.value) || 15)))} />}<button className="button-primary" onClick={generateStory} disabled={isGenerating}>{isGenerating ? "AI sedang menulis..." : aiGenerated ? "Generate ulang naskah ↻" : "Generate naskah dengan AI ✦"}</button></div></section>
       {!aiGenerated && <section className="story-preview-notice"><div><strong>Naskah belum dibuat</strong><p>Pilih Generate naskah dengan AI. Sistem akan menulis naskah lengkap dan menyimpan kelima bagian cerita secara terstruktur untuk tahap berikutnya.</p></div></section>}
       {aiGenerated && <section className="story-preview-notice story-ai-success"><div><strong>Naskah berhasil dibuat oleh AI</strong><p>Model: Cloudflare Workers AI. Naskah dapat direvisi secara keseluruhan. Hasil tetap berupa draft sampai kamu menyetujuinya.</p></div></section>}
