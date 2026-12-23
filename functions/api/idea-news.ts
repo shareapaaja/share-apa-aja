@@ -449,7 +449,13 @@ export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
  const failedSources=results.flatMap((result,index)=>result.status==="rejected"?[selectedFeeds[index].source]:[]);
  const allItems=good.flatMap(x=>x.value.items);
  let googleNewsFallbackUsed = false;
- if (allItems.filter(item => relevance(item, category).relevant).length < 3) {
+ const fallbackCheckNow = Date.now();
+ const usableCategoryItems = allItems.filter(item => {
+  const date = Date.parse(item.publishedAt);
+  const ageHours = (fallbackCheckNow - date) / 3600000;
+  return relevance(item, category).relevant && Number.isFinite(date) && ageHours >= -3 && ageHours <= 168;
+ }).length;
+ if (usableCategoryItems < 3) {
   googleNewsFallbackUsed = true;
   const categoryQuery: Record<string,string> = {
    "alam":"alam lingkungan iklim fenomena alam", "fesyen-kecantikan":"fesyen kecantikan fashion beauty",
