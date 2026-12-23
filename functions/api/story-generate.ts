@@ -13,6 +13,34 @@ const PHASES = [
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
 }
+
+async function readLimitedText(response: { headers: Headers; body: ReadableStream<Uint8Array> | null }, maxBytes: number): Promise<string> {
+  const declaredLength = Number(response.headers.get("content-length"));
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+    await response.body?.cancel();
+    throw new Error("Permintaan melewati batas ukuran.");
+  }
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new Error("Permintaan melewati batas ukuran.");
+      }
+      chunks.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return new TextDecoder().decode(bytes);
+}
 function clean(value: unknown, max: number): string {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
@@ -72,7 +100,7 @@ function validCurrentDraft(value: any): boolean {
 }
 function extractModelJson(result: any): any {
   const response = result?.response;
-  if (typeof response === "string") { const text = response.replace(/^```(?:json)?\\s*/i, "").replace(/\\s*```$/, "").trim(); try { return JSON.parse(text); } catch { const first = text.indexOf("{"), last = text.lastIndexOf("}"); if (first >= 0 && last > first) return JSON.parse(text.slice(first, last + 1)); throw new Error("Model tidak mengembalikan JSON yang valid."); } }
+  if (typeof response === "string") { const text = response.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim(); try { return JSON.parse(text); } catch { const first = text.indexOf("{"), last = text.lastIndexOf("}"); if (first >= 0 && last > first) return JSON.parse(text.slice(first, last + 1)); throw new Error("Model tidak mengembalikan JSON yang valid."); } }
   if (response && typeof response === "object") return response;
   const content = result?.choices?.[0]?.message?.content;
   if (typeof content === "string") return JSON.parse(content);
@@ -119,10 +147,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   if (!env.AI) return json({ error: "Workers AI belum terhubung pada deployment Preview. Periksa binding AI." }, 503);
   let body: any;
   try {
-    const raw = await request.text();
-    if (raw.length > 30000) return json({ error: "Permintaan terlalu besar." }, 413);
+    const raw = await readLimitedText(request, 30000);
     body = JSON.parse(raw);
-  } catch { return json({ error: "Format permintaan tidak valid." }, 400); }
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("melewati batas ukuran")) return json({ error: "Permintaan terlalu besar." }, 413);
+    return json({ error: "Format permintaan tidak valid." }, 400);
+  }
   const mode = body?.mode === "revise-phase" ? "revise-phase" : body?.mode === "revise-script" ? "revise-script" : "generate";
   const idea = body?.idea || {};
   const ideaTitle = clean(idea.title, 300);
