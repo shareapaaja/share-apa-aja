@@ -128,7 +128,7 @@ async function discoverApiIdeas(category: string, env: Env): Promise<{ ideas: Ap
     for (const item of (Array.isArray(data) ? data : []).slice(0, 5)) add(item.name?.common, "Fakta geografi: ibu kota " + (item.capital?.join(", ") || "tidak tercatat") + "; populasi sekitar " + Number(item.population || 0).toLocaleString("id-ID") + "; bahasa " + Object.values(item.languages || {}).join(", ") + ".", "https://restcountries.com/v3.1/alpha/" + String(item.cca3 || ""), "REST Countries");
   }});
   if (category === "tarian" && env.UNESCO_API_KEY) tasks.push({ name: "UNESCO Intangible Heritage", run: async () => {
-    const response = await fetch("https://data.unesco.org/api/explore/v2.1/catalog/datasets/ich001/records?limit=10&where=title_en%20like%20%27%25dance%25%27", { headers: { Accept: "application/json", Authorization: "Apikey " + env.UNESCO_API_KEY }, signal: AbortSignal.timeout(6500) });
+    const { response } = await fetchPublicUrl("https://data.unesco.org/api/explore/v2.1/catalog/datasets/ich001/records?limit=10&where=title_en%20like%20%27%25dance%25%27", { headers: { Accept: "application/json", Authorization: "Apikey " + env.UNESCO_API_KEY }, signal: AbortSignal.timeout(6500) });
     if (!response.ok) throw new Error("HTTP " + response.status);
     const data = await response.json();
     for (const item of data.results || []) add(item.title_en, item.description_en || "Warisan budaya takbenda yang tercatat dalam basis data UNESCO.", "https://ich.unesco.org/en/lists", "UNESCO Intangible Cultural Heritage");
