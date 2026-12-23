@@ -118,6 +118,34 @@ function toIdea(item: TrendRecord, angle: Angle, asOf: string, trendPeriod: stri
   };
 }
 
+
+async function readLimitedText(response: Response, maxBytes: number): Promise<string> {
+  const declaredLength = Number(response.headers.get("content-length"));
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+    await response.body?.cancel();
+    throw new Error("Respons sumber melewati batas ukuran yang diizinkan.");
+  }
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new Error("Respons sumber melewati batas ukuran yang diizinkan.");
+      }
+      chunks.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return new TextDecoder().decode(bytes);
+}
 export async function onRequestGet({ request }: { request: Request }): Promise<Response> {
   const url = new URL(request.url);
   const category = (url.searchParams.get("category") || "").toLowerCase();
@@ -130,9 +158,11 @@ export async function onRequestGet({ request }: { request: Request }): Promise<R
   try {
     const response = await fetch("https://tokconnect.com/data/trends-markets/ID.json", {
       headers: { "Accept": "application/json" },
+      redirect: "error",
+      signal: AbortSignal.timeout(8000),
     });
     if (!response.ok) throw new Error("Trend source returned " + response.status);
-    const feed = await response.json() as TrendFeed;
+    const feed = JSON.parse(await readLimitedText(response, 3_000_000)) as TrendFeed;
     if (feed.market !== "ID" || typeof feed.retrievedOn !== "string" || typeof feed.hashtagsAsOf !== "string" || typeof feed.hashtags30AsOf !== "string" || !Array.isArray(feed.hashtags7) || !Array.isArray(feed.hashtags30)) {
       throw new Error("Trend source returned an unexpected data format");
     }
