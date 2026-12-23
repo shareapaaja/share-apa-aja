@@ -214,3 +214,21 @@ This registry is an initial verified-source candidate set, not a guarantee that 
 **Hard boundary — no writing:** Phase 1 must not create or develop a script, narrative, story prose, dialogue, voice-over, opening/closing paragraphs, transitions, scene sequence, or five-act narration. Hooks are only three alternative one-sentence openings. Core Angle is editorial analysis, not a synopsis or narration. Phase 1 hands factual research and concise editorial direction to Narration Engine Phase 2; all scriptwriting belongs exclusively to Phase 2.
 
 **Preview implementation note:** the Phase 1 endpoint searches Google News RSS for independent coverage, attempts to fetch readable article content, deduplicates by publisher domain, and requires at least two successfully read independent sources before invoking Workers AI. Article extraction and source access vary by publisher; failed or inaccessible sources are not counted as read evidence. This is an initial free-source research implementation, not a guarantee that every publisher permits automated reading.
+
+
+## Phase 2 — Educational Story Engine
+
+Phase 2 is an Educational Storyteller and TikTok Scriptwriter. Its purpose is to turn one selected learning topic into a light, visual, curiosity-driven, accurate explanation for the intended Indonesian audience. The default target duration remains 120 seconds; the user may choose another supported duration. For 90–120 seconds, the editorial target is approximately 220–280 words, while other durations use the existing proportional word-range calibration.
+
+The five-stage structure and Snyder/McKee pairings remain fixed and in order:
+1. **Hook & Open Loop** — Opening Image + Inciting Incident: break a relevant myth or introduce a relatable problem, then plant one specific question to answer at the end.
+2. **Stakes: Why It Matters** — Save the Cat + Object of Desire: connect the topic to the audience's everyday life and define the learning goal.
+3. **Core Concept & Aha Moment** — Fun & Games + Progressive Complications: explain one central concept step by step, using accurate everyday analogies for difficult terms, and build toward an Aha Moment.
+4. **The Twist: Common Misconception** — All Is Lost + The Gap: reveal a genuine misconception, mistaken assumption, limitation, or exception. Do not manufacture tragedy or a false conflict.
+5. **Payoff & Actionable Step** — Final Image + Value Shift: answer the opening Open Loop directly, add a new insight/value shift, and give exactly one relevant, safe practical action.
+
+Language must be conversational, anti-lecturing, concise, and easy to understand on first listen. Micro-hooks may connect major beats but must be varied and not formulaic. Analogies must clarify rather than distort the underlying concept. Accuracy takes priority over drama: distinguish established facts, theories, hypotheses, and disputed claims; do not invent figures, studies, quotes, mechanisms, outcomes, or advice. Sensitive/high-stakes topics require safe general education and clear limits, not individualized high-risk advice.
+
+The AI response retains five internal structured sections for downstream engines. The Story Engine UI presents them as **Segmen 1–5**, each with a calculated timestamp and a **Narasi Voiceover (VO)** label. Timestamp labels are presentation metadata and are not included in the spoken script. Joining the five VO texts in order remains the source script passed to AI Director. Manual edits are displayed as one continuous segment because their internal segmentation may no longer be reliable.
+
+Phase 2 remains writing-only. It does not create voice production, voice selection, storyboard, shot list, production visual direction, images/video, music, SFX, subtitles, editing, or rendering. All five internal stages remain present even for short durations; duration changes allocation and depth, not the stage order.
