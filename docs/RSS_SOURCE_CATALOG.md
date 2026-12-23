@@ -46,3 +46,22 @@ RSSly currently presents 152 curated feeds across 15 source topics (Tech, News, 
 ## Verification status
 
 The directory pages and feed URLs have been reviewed as source candidates. Runtime availability, parser compatibility, and article readability still require live endpoint testing. A directory URL is not considered validated until the deployed preview successfully fetches and parses it.
+
+## Additional category-specific publisher feeds
+
+The following feeds were added as candidate sources alongside RSSly and Feeder directory discovery. Their operational status is not yet confirmed by a live preview test.
+
+| Category | Candidate feeds |
+|---|---|
+| Fesyen & Kecantikan | Vogue Business; Allure |
+| Gaya hidup | Lifehacker; Zen Habits |
+| Hewan Peliharaan | PetMD; ScienceDaily Animals |
+| Kesehatan & Kebugaran | ScienceDaily Health |
+| Konten Buatan AI | OpenAI News; Hugging Face Blog |
+| Makanan & Minuman | Bon Appetit; Eater |
+| Olahraga | ESPN; BBC Sport |
+| Perjalanan | Atlas Obscura |
+| Seni Kreatif | Colossal |
+| Tarian | Dance Magazine; UNESCO news feed |
+
+See [API_SOURCE_CATALOG.md](./API_SOURCE_CATALOG.md) for structured API sources, activation conditions, credentials, and license restrictions.
