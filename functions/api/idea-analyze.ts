@@ -341,7 +341,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   ]);
   const searchDiagnostics: string[] = [];
   const searchResults = await Promise.allSettled(searchRequests.map(async ({ provider, url }) => {
-    const response = await fetch(url, { headers: { Accept: "application/rss+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(6500) });
+    const { response } = await fetchPublicUrl(url, { headers: { Accept: "application/rss+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(6500) });
     if (!response.ok) { searchDiagnostics.push(provider + " HTTP " + response.status); return []; }
     const xml = await response.text();
     const items = provider === "Bing News" ? parseBingNews(xml) : parseGoogleNews(xml);
@@ -352,7 +352,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   searchResults.forEach((result) => { if (result.status === "rejected") searchDiagnostics.push("Pencarian gagal: " + (result.reason instanceof Error ? result.reason.name : "FetchError")); });
   const categoryFeeds = fallbackPublisherFeeds(clean(idea.category, 120));
   const feedResults = await Promise.allSettled(categoryFeeds.map(async (feed) => {
-    const response = await fetch(feed.url, { headers: { Accept: "application/rss+xml, application/atom+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(6500) });
+    const { response } = await fetchPublicUrl(feed.url, { headers: { Accept: "application/rss+xml, application/atom+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(6500) });
     if (!response.ok) throw new Error("HTTP " + response.status);
     return { feed, items: parsePublisherFeed(await response.text(), feed.publisher) };
   }));
