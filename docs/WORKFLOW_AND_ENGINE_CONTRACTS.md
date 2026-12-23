@@ -129,14 +129,23 @@ A failed gate blocks final approval but should explain the issue and point to th
 - The Preview does not persist scripts to a database. Drafts and approvals remain in the current browser session until a persistence workflow is separately designed and approved.
 
 
-## Idea Discovery — Education-first catalog
+## Share Apa Aja Studio — Education & Motivation
 
-The Idea Discovery catalog is organized around 12 knowledge domains: Science & Experiments, Space & Universe, History & Civilization, Psychology & Human Behavior, Health & the Human Body, Technology & AI, Animals & Wildlife, Nature & Environment, Economics & Financial Literacy, Culture & Social Life, Inventions & Engineering, and Geography & the World.
+Share Apa Aja Studio focuses on educational and motivational short-form content. The top-level product workflow has two clear phases before downstream creative production:
 
-- Categories are knowledge domains, not broad entertainment verticals. Gaming, sports, travel, and food are no longer top-level catalog categories; they may appear only when a specific story has a defensible educational angle within one of the 12 domains.
-- News discovery uses category-specific feeds plus the shared multi-publisher sources, then applies category relevance filtering, source credibility, freshness, summary completeness, and deduplication. Return at most seven relevant articles; never pad the list with unrelated content.
-- TikTok trends remain a separate evidence stream. A hashtag must match the selected knowledge domain and pass the existing minimum trend score of 60/100. News popularity must never be presented as TikTok virality.
-- Category changes must be applied consistently to the UI, news endpoint, trend endpoint, and validation allowlists.
+1. **Phase 1 — Pencari Ide:** contains the twelve user-facing categories, discovers category-matched ideas, researches and verifies sources, and prepares a concise Creative Brief for the selected idea. It must not write narration, story prose, dialogue, or VO.
+2. **Phase 2 — Penulis Narasi:** receives only the idea selected from Phase 1 and writes the educational or motivational narration. It owns script structure, hooks, progression, emotional arc, and payoff. It does not perform source discovery or replace the upstream evidence record.
+
+The twelve categories are exactly: Alam; Fesyen & Kecantikan; Gaya hidup; Hewan Peliharaan; Humor; Kesehatan & Kebugaran; Konten Buatan AI; Makanan & Minuman; Olahraga; Perjalanan; Seni Kreatif; Tarian.
+
+- The category selected in the UI is passed unchanged to the news and trend endpoints. Each endpoint must map it to relevant sources and category-specific terms; legacy category slugs must not leak into the user-facing category picker.
+- A category may use more than one RSSly directory topic where necessary. Feeder's popular-feed directory is also searched for feeds whose names match the selected category. The source registry deduplicates normalized feed URLs across RSSly, Feeder, and existing publisher feeds.
+- RSSly currently describes its directory as 152 curated feeds across 15 topics. Directory content may change; do not hardcode the directory count as a permanent total. Feeder's list is a separate popular-feed collection. Feed URLs discovered from either directory are candidates, not proof of operational status.
+- A feed is operational only when its fetch succeeds and RSS/Atom parsing returns entries. A listed feed that is blocked, malformed, or unavailable must be reported as failed and must not be counted as a successful source.
+- After ingestion, filter by the selected category's relevance terms, freshness, source credibility, and content quality. Deduplicate articles by canonical URL and normalized title. Never fill the results with unrelated items.
+- RSS metadata is discovery evidence only. Before a news Creative Brief is accepted, read substantive article text and compare at least two independently published sources. If the minimum research gate is not met, return diagnostics and block the final brief.
+- Trend data, if available, is a separate signal from publisher RSS. Do not present news frequency or RSS popularity as TikTok virality.
+- Motivation content must remain grounded and constructive. Do not fabricate personal success stories, quotations, statistics, guarantees, or manipulative fear/shame-based hooks.
 
 
 ## Local script persistence and history
