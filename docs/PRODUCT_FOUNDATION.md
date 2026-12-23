@@ -1,19 +1,19 @@
-# Share Apa Aja — Product Foundation
+# Share Apa Aja Studio — Product Foundation
 
 **Document status:** Foundation v1.0 (proposal baseline)  
-**Product:** TikTok-first AI pre-production studio  
+**Product:** AI-powered short-form Education & Motivation creative studio  
 **Primary output:** A production-ready pre-production package — not a rendered MP4.
 
 ## 1. Product intent
 
-Help a creator turn a rough idea, topic, or brief into a coherent short-form video plan. The system should make the creative decisions traceable and editable instead of returning disconnected AI outputs.
+Help a creator turn a selected topic into accurate, engaging educational and motivational short-form content, from idea discovery through narration and production planning. The system should make the creative decisions traceable and editable instead of returning disconnected AI outputs.
 
 The first target is vertical short-form content (TikTok-style 9:16). The architecture should leave room for other platforms later, without allowing that flexibility to delay the first usable version.
 
 ## 2. Core user journey
 
-1. **Brief** — user supplies an idea, audience, goal, tone, language, target duration, and any constraints.
-2. **Story** — create a hook-led script with a clear narrative promise and payoff.
+1. **Pencari Ide (Phase 1)** — user selects one of the 12 content categories; the system discovers relevant ideas, researches and verifies sources, and presents selectable ideas with a Creative Brief. Phase 1 does not write narration.
+2. **Penulis Narasi (Phase 2)** — turn the selected, reviewed idea into an educational or motivational narration with a clear hook, logical progression, and payoff.
 3. **Direction** — choose the delivery approach, emotional arc, pacing, and visual grammar.
 4. **Storyboard** — translate the script into ordered scenes and shots.
 5. **Visual plan** — define moodboard, framing, lighting, palette, locations, and reference needs.
@@ -23,13 +23,13 @@ The first target is vertical short-form content (TikTok-style 9:16). The archite
 
 Every stage must support revision without silently overwriting approved work from other stages.
 
-## 3. Six creative engines
+## 3. Creative engines after idea discovery and narration
 
 The engines represent specialist responsibilities and review methods. Named filmmakers and practitioners are methodological references, not claims of affiliation, endorsement, or exact imitation.
 
 | Engine | Responsibility | Method references |
 |---|---|---|
-| Story Engine | Hook, premise, conflict, escalation, reveal, payoff | Blake Snyder (beat structure), Robert McKee (causal story progression) |
+| Penulis Narasi (Phase 2) | Hook, premise, conflict, escalation, reveal, payoff | Blake Snyder (beat structure), Robert McKee (causal story progression) |
 | Direction Engine | Audience perspective, emotional delivery, suspense, staging | Alfred Hitchcock (controlled information), Steven Spielberg (visual/emotional clarity) |
 | Storyboard Engine | Scene/shot breakdown, composition, performance, continuity | Glen Keane (character performance), Walt Stanchfield (gesture and staging) |
 | Editing Blueprint Engine | Rhythm, shot length, transitions, visual emphasis, retention | Walter Murch (Rule of Six), Sergei Eisenstein (montage principles) |
