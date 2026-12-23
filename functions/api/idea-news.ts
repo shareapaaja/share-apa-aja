@@ -82,8 +82,8 @@ async function readLimitedText(response: Response, maxBytes: number): Promise<st
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
   return new TextDecoder().decode(bytes);
 }
-async function fetchJson(url: string, timeout = 6500, budget?: FetchBudget): Promise<any> {
-  const { response } = await fetchPublicUrl(url, { headers: { Accept: "application/json", "User-Agent": "ShareApaAjaStudio/1.0" }, signal: AbortSignal.timeout(timeout) }, budget);
+async function fetchJson(url: string, timeout = 6500, budget?: FetchBudget, rejectCrossOriginRedirect = false): Promise<any> {
+  const { response } = await fetchPublicUrl(url, { headers: { Accept: "application/json", "User-Agent": "ShareApaAjaStudio/1.0" }, signal: AbortSignal.timeout(timeout) }, budget, rejectCrossOriginRedirect);
   if (!response.ok) { await response.body?.cancel(); throw new Error("HTTP " + response.status); }
   return JSON.parse(await readLimitedText(response, 1_000_000));
 }
@@ -130,7 +130,7 @@ async function discoverApiIdeas(category: string, env: Env, budget: FetchBudget)
   }});
   const mealDbApiKey = env.THEMEALDB_API_KEY;
   if (category === "makanan-minuman" && mealDbApiKey) tasks.push({ name: "TheMealDB", run: async () => {
-    const data = await fetchJson("https://www.themealdb.com/api/json/v1/" + encodeURIComponent(mealDbApiKey) + "/random.php", 6500, budget);
+    const data = await fetchJson("https://www.themealdb.com/api/json/v1/" + encodeURIComponent(mealDbApiKey) + "/random.php", 6500, budget, true);
     for (const item of data.meals || []) add(item.strMeal, "Contoh hidangan dari " + (item.strArea || "berbagai budaya") + ". Kategori: " + (item.strCategory || "makanan") + ". Bahan utama: " + [item.strIngredient1, item.strIngredient2, item.strIngredient3].filter(Boolean).join(", ") + ".", item.strSource || "https://www.themealdb.com/", "TheMealDB");
   }});
   if (category === "olahraga") tasks.push({ name: "TheSportsDB", run: async () => {
@@ -190,7 +190,7 @@ function safePublicUrl(value: string): URL | null {
     return url;
   } catch { return null; }
 }
-async function fetchPublicUrl(value: string, init: RequestInit = {}, budget?: FetchBudget): Promise<{ response: Response; url: string }> {
+async function fetchPublicUrl(value: string, init: RequestInit = {}, budget?: FetchBudget, rejectCrossOriginRedirect = false): Promise<{ response: Response; url: string }> {
   let current = value;
   let requestInit = init;
   for (let hop = 0; hop <= 5; hop++) {
@@ -207,6 +207,7 @@ async function fetchPublicUrl(value: string, init: RequestInit = {}, budget?: Fe
     if (!location || hop === 5) throw new Error("Pengalihan URL tidak valid atau melewati batas.");
     const next = new URL(location, target);
     if (next.origin !== target.origin) {
+      if (rejectCrossOriginRedirect) throw new Error("Pengalihan lintas domain ditolak untuk URL ber-kredensial.");
       const headers = new Headers(requestInit.headers);
       headers.delete("authorization");
       headers.delete("proxy-authorization");
