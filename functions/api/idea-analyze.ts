@@ -321,8 +321,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     trendEvidence: clean(idea.reason, 1000),
   };
   const researchPack = sources.map(({ title, publisher, url, publishedAt, text }) => ({ title, publisher, url, publishedAt, text }));
-  const prompt = `Bertindaklah sebagai Creative Producer & News Strategist khusus penemuan ide konten berita/edukasi pendek untuk audiens Indonesia.
-TUGAS FASE 1 HANYA: meneliti dan menganalisis ide, lalu menghasilkan Creative Brief ringkas untuk Narration Engine Fase 2. Anda BUKAN penulis naskah.
+  const prompt = `Bertindaklah sebagai Creative Producer & Idea Research Strategist untuk penemuan ide konten edukasi dan motivasi pendek untuk audiens Indonesia.
+TUGAS FASE 1 — PENCARI IDE: meneliti dan memverifikasi ide sesuai kategori terpilih, lalu menghasilkan Creative Brief ringkas untuk Penulis Narasi Fase 2. Anda BUKAN penulis naskah.
 
 IDE / METADATA:
 ${JSON.stringify(source)}
@@ -353,7 +353,7 @@ BATAS KERAS FASE 1 — DILARANG MENULIS:
 - Hook hanya boleh berupa tiga kalimat pembuka alternatif satu kalimat per opsi; bukan paragraf atau naskah.
 - Core Angle hanya 1–2 kalimat analitis, bukan sinopsis cerita atau narasi.
 - Peta konflik setiap poin maksimal satu kalimat faktual/analitis.
-- Jangan menulis materi yang menjadi tanggung jawab Narration Engine Fase 2.
+- Jangan menulis materi yang menjadi tanggung jawab Penulis Narasi Fase 2.
 
 FORMAT OUTPUT JSON VALID SAJA:
 {
