@@ -638,3 +638,13 @@ button:focus-visible,a:focus-visible,input:focus-visible{
 .research-source-item p{margin:7px 0;color:var(--ink,#25232a);font-size:.9rem;line-height:1.55}
 .research-source-item small{display:block;color:var(--muted,#666);font-size:.75rem}
 .research-source-item a{display:inline-block;margin-top:8px;font-weight:700;font-size:.8rem}
+
+
+/* Educational VO segments and timestamps */
+.story-script-segment{padding:16px 0;border-bottom:1px solid rgba(110,120,130,.22)}
+.story-script-segment:last-child{border-bottom:0}
+.story-script-segment-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:9px}
+.story-script-segment-heading strong{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#8b4058}
+.story-script-segment-heading span{font-variant-numeric:tabular-nums;font-size:12px;font-weight:800;color:#66505a;background:rgba(139,64,88,.09);padding:5px 9px;border-radius:999px}
+.story-script-segment h3{margin:0 0 8px;font-size:12px;letter-spacing:.04em;color:#59616a}
+.story-script-segment p{margin:0 0 10px}
