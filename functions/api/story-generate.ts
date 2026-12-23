@@ -101,7 +101,13 @@ function normalizeSections(rawSections: any[], totalSeconds: number) {
       subElapsed += subDuration;
       return { id: phase.id + "-sub-" + (subIndex + 1), label: clean(rawSubBeats[subIndex]?.label, 100) || ("Pengembangan " + (subIndex + 1)), duration: subDuration };
     });
-    const fallbackTransitions = [\n      "Buka pertanyaan yang membuat audiens ingin memahami topik ini.",\n      "Hubungkan rasa ingin tahu dengan alasan topik ini penting bagi kehidupan audiens.",\n      "Bangun penjelasan inti secara bertahap hingga konsepnya terasa masuk akal.",\n      "Uji pemahaman dengan membongkar miskonsepsi atau batasan yang relevan.",\n      "Tutup lingkaran pertanyaan dengan pemahaman baru dan satu langkah praktis.",\n    ];\n    return { id: phase.id, title: phase.title, duration, script: clean(raw.script, 12000), narrative: clean(raw.narrative, 1600) || phase.fn, transition: clean(raw.transition, 1000) || fallbackTransitions[index], subBeats };
+    const fallbackTransitions = [
+      "Buka pertanyaan yang membuat audiens ingin memahami topik ini.",
+      "Hubungkan rasa ingin tahu dengan alasan topik ini penting bagi kehidupan audiens.",
+      "Bangun penjelasan inti secara bertahap hingga konsepnya terasa masuk akal.",
+      "Uji pemahaman dengan membongkar miskonsepsi atau batasan yang relevan.",
+      "Tutup lingkaran pertanyaan dengan pemahaman baru dan satu langkah praktis.",
+    ];\n    return { id: phase.id, title: phase.title, duration, script: clean(raw.script, 12000), narrative: clean(raw.narrative, 1600) || phase.fn, transition: clean(raw.transition, 1000) || fallbackTransitions[index], subBeats };
   });
 }
 
