@@ -512,7 +512,7 @@ export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
   const batch = await Promise.allSettled(selectedFeeds.slice(offset, offset + 5).map(async feed=>{
   const { response } = await fetchPublicUrl(feed.url,{headers:{Accept:"application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9,*/*;q=0.5","User-Agent":"ShareApaAjaNewsBot/1.0 (+https://share-apa-aja.pages.dev)"} ,signal:AbortSignal.timeout(8500)}, fetchBudget);
   if(!response.ok){await response.body?.cancel();throw new Error("HTTP "+response.status);}
-  const xml=await readLimitedText(response, 1_000_000);
+  const xml=await readLimitedText(response, 500_000);
   if(!xml.trim()||!/<(?:[\w.-]+:)?(?:rss|feed|rdf:RDF)\b/i.test(xml))throw new Error("Invalid RSS/Atom");
   return {source:feed.source,items:parseFeed(xml,feed)};
  }));
@@ -543,7 +543,7 @@ export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
    const url = "https://news.google.com/rss/search?q=" + encodeURIComponent(query + " when:7d") + "&hl=id&gl=ID&ceid=ID:id";
    const { response } = await fetchPublicUrl(url,{headers:{Accept:"application/rss+xml, application/xml;q=0.9,*/*;q=0.5","User-Agent":"ShareApaAjaStudio/1.0"},signal:AbortSignal.timeout(7000)}, fetchBudget);
    if (!response.ok) { await response.body?.cancel(); throw new Error("HTTP " + response.status); }
-   const fallbackXml = await readLimitedText(response, 750_000);
+   const fallbackXml = await readLimitedText(response, 500_000);
    const fallbackItems = parseFeed(fallbackXml,{source:"Google News RSS Indonesia",url});
    allItems.push(...fallbackItems);
   } catch (error) { failedSources.push("Google News RSS fallback" + (error instanceof Error ? ": " + error.message : ": gagal")); }
