@@ -29,8 +29,8 @@ Engines must return structured output with:
 
 ## Engine contracts
 
-### 1. Story Engine
-**Input:** selected Idea Discovery artifact, brief, audience, platform, target duration (default 120 seconds), language and constraints.
+### 1. Penulis Narasi
+**Input:** selected Pencari Ide artifact, brief, audience, platform, target duration (default 120 seconds), language and constraints.
 
 **Scope:** scriptwriting only. VO production, voice selection, visual direction, storyboard, image/video assets, sound design, editing, subtitles and rendering belong to later engines.
 
@@ -118,7 +118,7 @@ Before handoff, verify:
 A failed gate blocks final approval but should explain the issue and point to the affected item.
 
 
-### Story Engine AI runtime — Preview implementation
+### Penulis Narasi AI runtime — Preview implementation
 - Provider: Cloudflare Workers AI, invoked only from the Pages Function `/api/story-generate`; browser code never receives provider credentials.
 - Preview model: `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, requested in JSON mode and validated server-side before returning the draft.
 - The server enforces the immutable five-phase Snyder + McKee sequence and normalizes the five phase durations to the requested total. The model may add internal sub-beats only within their parent phase.
@@ -150,7 +150,7 @@ The twelve categories are exactly: Alam; Fesyen & Kecantikan; Gaya hidup; Hewan 
 
 ## Local script persistence and history
 
-AI Story Engine drafts are persisted in browser IndexedDB under the Share Apa Aja local database. A script record stores the source idea, complete structured five-phase draft, full-script override when present, target duration, approval status, creation/update timestamps, and up to 50 script versions. Successful AI generation, AI revision, manual edit, and approval changes trigger automatic persistence. The Script Library lists saved scripts, supports reopening and continuing a draft, restoring an earlier version, and deleting a script with confirmation.
+Penulis Narasi drafts are persisted in browser IndexedDB under the Share Apa Aja local database. A script record stores the source idea, complete structured five-phase draft, full-script override when present, target duration, approval status, creation/update timestamps, and up to 50 script versions. Successful AI generation, AI revision, manual edit, and approval changes trigger automatic persistence. The Script Library lists saved scripts, supports reopening and continuing a draft, restoring an earlier version, and deleting a script with confirmation.
 
 - Persistence is local to the current browser profile and device; it is not cloud sync and does not require a server database or authentication.
 - Clearing site data/browser storage or using a different browser/device can remove or hide the local records. The UI must communicate this limitation.
@@ -181,16 +181,16 @@ AI Story Engine drafts are persisted in browser IndexedDB under the Share Apa Aj
 
 ## Narrative Quality Gate — Anti-Repetition & Ending Payoff
 
-Story Engine generation and full-script revision run an additional server-side narrative quality check before returning the draft. The check compares sentence-level content across the five phases and compares the opening with the ending to flag likely repeated ideas. When issues are detected, the system requests one constrained AI repair pass using the original idea context and existing five-phase draft; the repair must preserve the five-phase order and must not invent facts. The ending must answer the opening's specific open loop and add a new insight, consequence, or value shift rather than restating the hook. The check is a heuristic safeguard, not a guarantee of editorial perfection; any remaining detected issue is returned as a warning for user review. The quality gate applies to generation and full-script revision, not isolated phase revision, because isolated revision must preserve all untouched phases.
+Penulis Narasi generation and full-script revision run an additional server-side narrative quality check before returning the draft. The check compares sentence-level content across the five phases and compares the opening with the ending to flag likely repeated ideas. When issues are detected, the system requests one constrained AI repair pass using the original idea context and existing five-phase draft; the repair must preserve the five-phase order and must not invent facts. The ending must answer the opening's specific open loop and add a new insight, consequence, or value shift rather than restating the hook. The check is a heuristic safeguard, not a guarantee of editorial perfection; any remaining detected issue is returned as a warning for user review. The quality gate applies to generation and full-script revision, not isolated phase revision, because isolated revision must preserve all untouched phases.
 
 
-## Phase 1 — Idea Engine Creative Brief
+## Phase 1 — Pencari Ide Creative Brief
 
-After a user selects a news article or trend idea, Phase 1 can generate a structured Creative Brief through `POST /api/idea-analyze`. The brief contains: working title, core angle, personal impact and relevance, dominant emotion and language direction, evidence-based conflict map, one Open Loop, three distinct hooks with a recommended option, audience value, practical action classification, and a handoff contract for Story Engine.
+After a user selects a news article or trend idea, Phase 1 can generate a structured Creative Brief through `POST /api/idea-analyze`. The brief contains: working title, core angle, personal impact and relevance, dominant emotion and language direction, evidence-based conflict map, one Open Loop, three distinct hooks with a recommended option, audience value, practical action classification, and a handoff contract for Penulis Narasi.
 
 The analyzer must treat supplied title/summary/metadata as the available evidence. A URL is a reference only; the analyzer must not claim it has read the linked article unless article text is actually supplied. Trend records are treated as trend signals, not verified news. It must distinguish facts, claims, interpretation, and unknowns; avoid invented conflict, impact, urgency, figures, quotes, or solutions; and return verification warnings when source context is insufficient.
 
-A selected idea must have a generated Creative Brief before continuing from a fresh Idea Discovery session into Story Engine. The brief is attached to the selected idea and passed into Story Engine as editorial guidance, not as an independent source of facts. Story Engine must prioritize the raw source context if it conflicts with the brief, preserve required facts, follow the emotional direction, develop the evidence-based conflict, and pay off the specified Open Loop. Existing saved scripts without a Creative Brief remain reopenable; the brief is optional for legacy records.
+A selected idea must have a generated Creative Brief before continuing from a fresh Pencari Ide session into Penulis Narasi. The brief is attached to the selected idea and passed into Penulis Narasi as editorial guidance, not as an independent source of facts. Penulis Narasi must prioritize the raw source context if it conflicts with the brief, preserve required facts, follow the emotional direction, develop the evidence-based conflict, and pay off the specified Open Loop. Existing saved scripts without a Creative Brief remain reopenable; the brief is optional for legacy records.
 
 
 The Idea Discovery UI also allows the user to paste up to 9,000 characters of article/source text before analysis. When supplied, this text is included as primary evidence alongside the selected article metadata; when absent, the analyzer must explicitly limit its conclusions to the available title and summary. The generated brief is shown for review before handoff to Phase 2.
@@ -205,7 +205,7 @@ Freshness policy: valid publication timestamps are required; items more than 3 h
 This registry is an initial verified-source candidate set, not a guarantee that every publisher feed remains reachable. Runtime failures must be reported and used to maintain the source registry; never silently claim all configured feeds are active.
 
 
-## Phase 1 — Idea Engine research-only contract
+## Phase 1 — Pencari Ide research-only contract
 
 **Purpose:** discover and evaluate content ideas, conduct source research, verify the available evidence, and produce the concise Creative Brief defined by the user's editorial prompt. Phase 1 is not a writing engine.
 
@@ -220,14 +220,14 @@ This registry is an initial verified-source candidate set, not a guarantee that 
 
 **Required Creative Brief content:** Working Title (maximum seven words), Core Angle (one or two analytical sentences), dominant emotion and three language-style adjectives, factual conflict map (one sentence per point), and three distinct one-sentence hook options with a selected strongest option. Supporting fields may carry audience impact, audience value, practical-value classification, source evidence, handoff facts, claims to avoid, and unresolved verification items.
 
-**Hard boundary — no writing:** Phase 1 must not create or develop a script, narrative, story prose, dialogue, voice-over, opening/closing paragraphs, transitions, scene sequence, or five-act narration. Hooks are only three alternative one-sentence openings. Core Angle is editorial analysis, not a synopsis or narration. Phase 1 hands factual research and concise editorial direction to Narration Engine Phase 2; all scriptwriting belongs exclusively to Phase 2.
+**Hard boundary — no writing:** Phase 1 must not create or develop a script, narrative, story prose, dialogue, voice-over, opening/closing paragraphs, transitions, scene sequence, or five-act narration. Hooks are only three alternative one-sentence openings. Core Angle is editorial analysis, not a synopsis or narration. Phase 1 hands factual research and concise editorial direction to Penulis Narasi Phase 2; all scriptwriting belongs exclusively to Phase 2.
 
 **Preview implementation note:** the Phase 1 endpoint searches Google News RSS for independent coverage, attempts to fetch readable article content, deduplicates by publisher domain, and requires at least two successfully read independent sources before invoking Workers AI. Article extraction and source access vary by publisher; failed or inaccessible sources are not counted as read evidence. This is an initial free-source research implementation, not a guarantee that every publisher permits automated reading.
 
 
-## Phase 2 — Educational Story Engine
+## Phase 2 — Penulis Narasi
 
-Phase 2 is an Educational Storyteller and TikTok Scriptwriter. Its purpose is to turn one selected learning topic into a light, visual, curiosity-driven, accurate explanation for the intended Indonesian audience. The default target duration remains 120 seconds; the user may choose another supported duration. For 90–120 seconds, the editorial target is approximately 220–280 words, while other durations use the existing proportional word-range calibration.
+Phase 2 — Penulis Narasi — is an Educational Storyteller and Motivational Narrator. Its purpose is to turn one selected idea into a light, visual, curiosity-driven educational or motivational narration for the intended Indonesian audience. The default target duration remains 120 seconds; the user may choose another supported duration. For 90–120 seconds, the editorial target is approximately 220–280 words, while other durations use the existing proportional word-range calibration.
 
 The five-stage structure and Snyder/McKee pairings remain fixed and in order:
 1. **Hook & Open Loop** — Opening Image + Inciting Incident: break a relevant myth or introduce a relatable problem, then plant one specific question to answer at the end.
@@ -238,9 +238,9 @@ The five-stage structure and Snyder/McKee pairings remain fixed and in order:
 
 Language must be conversational, anti-lecturing, concise, and easy to understand on first listen. Micro-hooks may connect major beats but must be varied and not formulaic. Analogies must clarify rather than distort the underlying concept. Accuracy takes priority over drama: distinguish established facts, theories, hypotheses, and disputed claims; do not invent figures, studies, quotes, mechanisms, outcomes, or advice. Sensitive/high-stakes topics require safe general education and clear limits, not individualized high-risk advice.
 
-The AI response retains five internal structured sections for downstream engines. The Story Engine UI presents them as **Segmen 1–5**, each with a calculated timestamp and a **Narasi Voiceover (VO)** label. Timestamp labels are presentation metadata and are not included in the spoken script. Joining the five VO texts in order remains the source script passed to AI Director. Manual edits are displayed as one continuous segment because their internal segmentation may no longer be reliable.
+The AI response retains five internal structured sections for downstream engines. The Penulis Narasi UI presents them as **Segmen 1–5**, each with a calculated timestamp and a **Narasi Voiceover (VO)** label. Timestamp labels are presentation metadata and are not included in the spoken script. Joining the five VO texts in order remains the source script passed to AI Director. Manual edits are displayed as one continuous segment because their internal segmentation may no longer be reliable.
 
-Phase 2 remains writing-only. It does not create voice production, voice selection, storyboard, shot list, production visual direction, images/video, music, SFX, subtitles, editing, or rendering. All five internal stages remain present even for short durations; duration changes allocation and depth, not the stage order.
+Phase 2 — Penulis Narasi — remains writing-only. It does not create voice production, voice selection, storyboard, shot list, production visual direction, images/video, music, SFX, subtitles, editing, or rendering. All five internal stages remain present even for short durations; duration changes allocation and depth, not the stage order.
 
 
 ### Phase 1 research resilience — independent publisher RSS fallback
