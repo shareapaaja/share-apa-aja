@@ -630,3 +630,11 @@ button:focus-visible,a:focus-visible,input:focus-visible{
 
 .idea-source-text{display:block;width:100%;min-height:150px;margin:9px 0 12px;padding:14px 15px;border:1px solid rgba(255,255,255,.8);border-radius:12px;background:linear-gradient(145deg,#fff,#e6e8ea);color:#24475d;font:500 12px/1.7 "DM Sans",sans-serif;resize:vertical;box-shadow:inset 0 2px 5px rgba(0,0,0,.05)}
 .idea-source-text:focus{outline:2px solid #c9a45a;outline-offset:2px}
+
+/* Phase 1 autonomous research evidence */
+.research-source-list{display:grid;gap:12px;margin-top:14px}
+.research-source-item{padding:14px;border:1px solid rgba(120,130,140,.28);border-radius:12px;background:rgba(255,255,255,.42)}
+.research-source-item b{display:block;color:var(--ink,#25232a);font-size:.82rem}
+.research-source-item p{margin:7px 0;color:var(--ink,#25232a);font-size:.9rem;line-height:1.55}
+.research-source-item small{display:block;color:var(--muted,#666);font-size:.75rem}
+.research-source-item a{display:inline-block;margin-top:8px;font-weight:700;font-size:.8rem}
