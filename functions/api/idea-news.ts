@@ -424,7 +424,7 @@ function parseFeed(xml: string, feed: Feed) {
   const summary = text(entry.description) || text(entry.summary) || text(entry["content:encoded"]) || text(entry.content) || text(entry.encoded);
   const publishedAt = text(entry.pubDate) || text(entry.published) || text(entry.updated) || text(entry["dc:date"]) || text(entry.date);
   return { title: text(entry.title), summary: stripMarkup(summary).slice(0, 1200), url: url.trim(), publishedAt, source: feed.source, sourceUrl: feed.url };
- }).filter((item: any) => item.title && /^https?:\\/\\//i.test(item.url));
+}).filter((item: any) => item.title && /^https?:\/\//i.test(item.url));
 }
 function json(data:unknown,status=200):Response {
  return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store, max-age=0","CDN-Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
