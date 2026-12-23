@@ -30,7 +30,7 @@ function countWords(value: string): number {
 }
 function sentenceTokens(value: string): Set<string> {
   const stop = new Set(["yang","dan","atau","di","ke","dari","untuk","dengan","ini","itu","adalah","akan","telah","sudah","bisa","dapat","pada","oleh","sebagai","para","mereka","kita","kami","kamu","ia","dia","nya","tak","tidak","lebih","juga","karena","tetapi","namun","dalam","sebuah","satu","ada","saat","hingga","agar","tentang","apa","mengapa","bagaimana"]);
-  return new Set(value.toLocaleLowerCase("id").replace(/[^\\p{L}\\p{N}\\s]/gu, " ").split(/\\s+/).filter((word) => word.length > 2 && !stop.has(word)));
+  return new Set(value.toLocaleLowerCase("id").replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((word) => word.length > 2 && !stop.has(word)));
 }
 function tokenSimilarity(a: string, b: string): number {
   const left = sentenceTokens(a), right = sentenceTokens(b);
