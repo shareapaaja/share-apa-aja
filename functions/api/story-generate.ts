@@ -107,7 +107,8 @@ function normalizeSections(rawSections: any[], totalSeconds: number) {
       "Bangun penjelasan inti secara bertahap hingga konsepnya terasa masuk akal.",
       "Uji pemahaman dengan membongkar miskonsepsi atau batasan yang relevan.",
       "Tutup lingkaran pertanyaan dengan pemahaman baru dan satu langkah praktis.",
-    ];\n    return { id: phase.id, title: phase.title, duration, script: clean(raw.script, 12000), narrative: clean(raw.narrative, 1600) || phase.fn, transition: clean(raw.transition, 1000) || fallbackTransitions[index], subBeats };
+    ];
+    return { id: phase.id, title: phase.title, duration, script: clean(raw.script, 12000), narrative: clean(raw.narrative, 1600) || phase.fn, transition: clean(raw.transition, 1000) || fallbackTransitions[index], subBeats };
   });
 }
 
