@@ -13,6 +13,18 @@ const COMMON_FEEDS: Feed[] = [
   {source:"BBC Science & Environment",url:"https://feeds.bbci.co.uk/news/science_and_environment/rss.xml",broad:true},
   {source:"BBC Technology",url:"https://feeds.bbci.co.uk/news/technology/rss.xml",broad:true},
   {source:"BBC Health",url:"https://feeds.bbci.co.uk/news/health/rss.xml",broad:true},
+  {source:"Tempo Nasional",url:"https://rss.tempo.co/nasional",broad:true},
+  {source:"Tempo Bisnis",url:"https://rss.tempo.co/bisnis",broad:true},
+  {source:"Kompas Nasional",url:"https://nasional.kompas.com/rss",broad:true},
+  {source:"CNBC Indonesia",url:"https://www.cnbcindonesia.com/rss",broad:true},
+  {source:"Kontan",url:"https://www.kontan.co.id/rss",broad:true},
+  {source:"Okezone",url:"https://www.okezone.com/rss",broad:true},
+  {source:"Tribunnews",url:"https://www.tribunnews.com/rss",broad:true},
+  {source:"Sindonews",url:"https://nasional.sindonews.com/rss",broad:true},
+  {source:"VOI",url:"https://www.voi.id/rss",broad:true},
+  {source:"Media Indonesia",url:"https://mediaindonesia.com/feed",broad:true},
+  {source:"JawaPos Nasional",url:"https://www.jawapos.com/nasional/rss",broad:true},
+  {source:"Suara News",url:"https://www.suara.com/rss/news",broad:true},
   {source:"ScienceDaily All",url:"https://www.sciencedaily.com/rss/all.xml",broad:true},
   {source:"Phys.org",url:"https://phys.org/rss-feed/",broad:true},
 ];
@@ -166,7 +178,7 @@ export async function onRequestGet({request}:{request:Request}):Promise<Response
  const feeds=FEEDS[category];
  if(!feeds)return json({category,error:"Unsupported category",news:[]},400);
  const fetchedAt=new Date().toISOString();
- const selectedFeeds=[...feeds,...COMMON_FEEDS.filter(common=>!feeds.some(feed=>feed.source===common.source))];
+ const selectedFeeds=[...new Map([...feeds,...COMMON_FEEDS].map(feed=>[feed.url,feed])).values()];
  const results=await Promise.allSettled(selectedFeeds.map(async feed=>{
   const response=await fetch(feed.url,{headers:{Accept:"application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9,*/*;q=0.5","User-Agent":"ShareApaAjaNewsBot/1.0 (+https://share-apa-aja.pages.dev)"} ,signal:AbortSignal.timeout(8500)});
   if(!response.ok)throw new Error("HTTP "+response.status);
