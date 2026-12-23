@@ -232,9 +232,9 @@ function termMatches(text:string,term:string):boolean {
 }
 function publisherTrust(source:string):number {
  const name=source.toLocaleLowerCase("id-ID");
- if(name.includes("antara")||name.includes("bbc")||name.includes("cna")||name.includes("nasa")||name.includes("sciencedaily")||name.includes("phys.org")||name.includes("scientific american")||name.includes("mongabay"))return 4;
- if(name.includes("tempo")||name.includes("kompas")||name.includes("cnn")||name.includes("cnbc")||name.includes("kontan")||name.includes("rri")||name.includes("republika"))return 3;
- if(name.includes("detik")||name.includes("kumparan")||name.includes("liputan6")||name.includes("okezone")||name.includes("tribun")||name.includes("sindonews")||name.includes("voi")||name.includes("media indonesia")||name.includes("jawapos")||name.includes("suara"))return 2;
+ if(name.includes("antara")||name.includes("bbc")||name.includes("cna")||name.includes("nasa")||name.includes("sciencedaily")||name.includes("phys.org")||name.includes("scientific american")||name.includes("mongabay")||name.includes("nature")||name.includes("npr")||name.includes("reuters")||name.includes("associated press")||name.includes("kff health")||name.includes("stat news")||name.includes("deepmind")||name.includes("berkeley")||name.includes("mit news"))return 4;
+ if(name.includes("tempo")||name.includes("kompas")||name.includes("cnn")||name.includes("cnbc")||name.includes("kontan")||name.includes("rri")||name.includes("republika")||name.includes("guardian")||name.includes("al jazeera")||name.includes("france24")||name.includes("dw news")||name.includes("new york times")||name.includes("abc news")||name.includes("nbc news")||name.includes("science")||name.includes("live science")||name.includes("new scientist")||name.includes("quanta")||name.includes("psychology today"))return 3;
+ if(name.includes("detik")||name.includes("kumparan")||name.includes("liputan6")||name.includes("okezone")||name.includes("tribun")||name.includes("sindonews")||name.includes("voi")||name.includes("media indonesia")||name.includes("jawapos")||name.includes("suara")||name.includes("techcrunch")||name.includes("wired")||name.includes("ars technica")||name.includes("the verge")||name.includes("creative boom")||name.includes("creative bloq"))return 2;
  return 1;
 }
 function relevance(item:{title:string;summary:string},category:string) {
