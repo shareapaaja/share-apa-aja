@@ -81,10 +81,12 @@ async function discoverApiIdeas(category: string, env: Env): Promise<{ ideas: Ap
     const data = await fetchJson("https://v2.jokeapi.dev/joke/Any?safe-mode&type=single&amount=5");
     const jokes = data.jokes || [data];
     for (const item of jokes) add("Joke: " + (item.category || "General"), item.joke || [item.setup, item.delivery].filter(Boolean).join(" — "), "https://v2.jokeapi.dev/", "JokeAPI");
+    const official = await fetchJson("https://official-joke-api.appspot.com/random_ten");
+    for (const item of Array.isArray(official) ? official : []) add("Joke: " + (item.type || "General"), [item.setup, item.punchline].filter(Boolean).join(" — "), "https://official-joke-api.appspot.com/", "Official Joke API");
   }});
   if (category === "makanan-minuman" && env.THEMEALDB_API_KEY) tasks.push({ name: "TheMealDB", run: async () => {
     const data = await fetchJson("https://www.themealdb.com/api/json/v1/" + encodeURIComponent(env.THEMEALDB_API_KEY) + "/random.php");
-    for (const item of data.meals || []) add(item.strMeal, "Contoh hidangan dari " + (item.strArea || "berbagai budaya") + ". Kategori: " + (item.strCategory || "makanan") + ". Bahan utama: " + [item.strIngredient1, item.strIngredient2, item.strIngredient3].filter(Boolean).join(", ") + ".", item.strSource || item.strMealThumb || "https://www.themealdb.com/", "TheMealDB");
+    for (const item of data.meals || []) add(item.strMeal, "Contoh hidangan dari " + (item.strArea || "berbagai budaya") + ". Kategori: " + (item.strCategory || "makanan") + ". Bahan utama: " + [item.strIngredient1, item.strIngredient2, item.strIngredient3].filter(Boolean).join(", ") + ".", item.strSource || "https://www.themealdb.com/", "TheMealDB");
   }});
   if (category === "olahraga") tasks.push({ name: "TheSportsDB", run: async () => {
     const data = await fetchJson("https://www.thesportsdb.com/api/v1/json/123/search_all_leagues.php?c=England&s=Soccer");
