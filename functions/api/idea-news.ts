@@ -73,6 +73,20 @@ async function discoverApiIdeas(category: string, env: Env): Promise<{ ideas: Ap
       for (const item of data?.query?.search || []) add(item.title, (item.snippet || "").replace(/<[^>]+>/g, " ").replace(/&quot;/g, '"').replace(/&amp;/g, "&"), "https://id.wikipedia.org/wiki/" + encodeURIComponent(String(item.title).replace(/ /g, "_")), "Wikipedia API");
     }},
   ];
+  tasks.push({ name: "Wikipedia On This Day", run: async () => {
+    const now = new Date();
+    const month = String(now.getUTCMonth() + 1).padStart(2, "0");
+    const day = String(now.getUTCDate()).padStart(2, "0");
+    const data = await fetchJson("https://id.wikipedia.org/api/rest_v1/feed/onthisday/events/" + month + "/" + day);
+    const terms = query.toLocaleLowerCase("id-ID").split(/\s+/).filter((term) => term.length > 3);
+    for (const item of (data.events || []).slice(0, 30)) {
+      const page = item.pages?.[0];
+      const text = String(item.text || "");
+      if (terms.some((term) => text.toLocaleLowerCase("id-ID").includes(term)) && page?.title) {
+        add("Pada tanggal ini · " + item.year + " · " + page.title, text, page.content_urls?.desktop?.page || "https://id.wikipedia.org/wiki/" + encodeURIComponent(String(page.title).replace(/ /g, "_")), "Wikipedia On This Day");
+      }
+    }
+  }});
   if (category === "alam") tasks.push({ name: "NASA APOD", run: async () => {
     const data = await fetchJson("https://science.nasa.gov/wp-json/wp/v2/apod-basic?per_page=5");
     for (const item of Array.isArray(data) ? data : []) add(item.title?.rendered || item.title, item.excerpt?.rendered || item.description || item.content?.rendered || "", item.link || item.url, "NASA APOD", item.date || item.date_gmt || "");
