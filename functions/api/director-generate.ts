@@ -21,12 +21,29 @@ function validateScenes(value: any, source: string, totalSeconds: number): { sce
     voText: typeof scene?.voText === "string" ? scene.voText : "", intent: clean(scene?.intent, 700),
     visualStrategy: clean(scene?.visualStrategy, 900), focus: clean(scene?.focus, 500), pacing: clean(scene?.pacing, 30),
   }));
-  if (scenes.some((scene: any, index: number) => scene.sceneNumber !== index + 1 || !Number.isInteger(scene.phase) || scene.phase < 1 || scene.phase > 5 || !Number.isInteger(scene.durationSeconds) || scene.durationSeconds < 1 || !scene.voText || !scene.intent || !scene.visualStrategy || !scene.focus || !PACING.has(scene.pacing))) return { scenes: [], error: "Struktur scene belum lengkap atau urutannya tidak valid." };
+  if (scenes.some((scene: any, index: number) => scene.sceneNumber !== index + 1 || !Number.isInteger(scene.phase) || scene.phase < 1 || scene.phase > 5 || !Number.isFinite(scene.durationSeconds) || scene.durationSeconds <= 0 || !scene.voText || !scene.intent || !scene.visualStrategy || !scene.focus || !PACING.has(scene.pacing))) return { scenes: [], error: "Struktur scene belum lengkap atau urutannya tidak valid." };
   if (scenes.some((scene: any, index: number) => index > 0 && scene.phase < scenes[index - 1].phase)) return { scenes: [], error: "Urutan babak pada scene tidak konsisten." };
   if (new Set(scenes.map((scene: any) => scene.phase)).size !== 5) return { scenes: [], error: "Seluruh lima babak naskah harus terwakili." };
-  if (scenes.reduce((sum: number, scene: any) => sum + scene.durationSeconds, 0) !== totalSeconds) return { scenes: [], error: `Total durasi scene harus tepat ${totalSeconds} detik.` };
   if (scenes.map((scene: any) => scene.voText).join("") !== source) return { scenes: [], error: "Zero-Edit Rule gagal: potongan VO tidak identik dengan naskah sumber. Silakan generate ulang." };
-  return { scenes };
+
+  // Treat model durations as pacing weights, then normalize them deterministically.
+  // Allocation uses 0.1-second units so the scene count is not tied to whole seconds.
+  const totalUnits = totalSeconds * 10;
+  if (scenes.length > totalUnits) return { scenes: [], error: "Jumlah scene terlalu banyak untuk durasi timeline yang tersedia." };
+  const weights = scenes.map((scene: any) => scene.durationSeconds);
+  const weightTotal = weights.reduce((sum: number, value: number) => sum + value, 0);
+  const distributable = totalUnits - scenes.length;
+  const rawShares = weights.map((weight: number) => distributable * weight / weightTotal);
+  const wholeShares = rawShares.map((share: number) => Math.floor(share));
+  let remainder = distributable - wholeShares.reduce((sum: number, value: number) => sum + value, 0);
+  const order = rawShares.map((share: number, index: number) => ({ index, fraction: share - wholeShares[index] }))
+    .sort((a: any, b: any) => b.fraction - a.fraction);
+  for (let i = 0; i < remainder; i++) wholeShares[order[i].index] += 1;
+  const normalized = scenes.map((scene: any, index: number) => ({
+    ...scene,
+    durationSeconds: (wholeShares[index] + 1) / 10,
+  }));
+  return { scenes: normalized };
 }
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const origin = request.headers.get("Origin");
@@ -70,7 +87,7 @@ PRINSIP SPIELBERG:
 
 OUTPUT WAJIB JSON VALID SAJA dengan bentuk:
 {"scenes":[{"sceneNumber":1,"phase":1,"durationSeconds":4,"voText":"potongan naskah PERSIS","intent":"tujuan psikologis penonton","visualStrategy":"strategi Hitchcock/Spielberg yang relevan","focus":"satu fokus perhatian/eye-trace utama pada layar 9:16","pacing":"Cepat"}]}
-Tentukan sendiri jumlah objek scene yang diperlukan; tidak ada batas jumlah scene. Setiap scene harus memiliki tujuan psikologis yang jelas dan durasi positif. Jumlah seluruh durationSeconds harus tepat ${durationSeconds}. sceneNumber harus berurutan 1..N. phase harus 1..5 dan tidak boleh mundur. Semua lima babak wajib terwakili. Jumlah durationSeconds harus tepat ${durationSeconds}. Jangan sertakan markdown, komentar, pengantar, atau properti lain.
+Tentukan sendiri jumlah objek scene yang diperlukan; tidak ada batas jumlah scene. Setiap scene harus memiliki tujuan psikologis yang jelas dan durasi positif. Durasi dari AI adalah perkiraan pacing; server akan menormalkan proporsinya ke total timeline tepat ${durationSeconds} detik dengan presisi 0,1 detik. sceneNumber harus berurutan 1..N. phase harus 1..5 dan tidak boleh mundur. Semua lima babak wajib terwakili. Jumlah durationSeconds harus tepat ${durationSeconds}. Jangan sertakan markdown, komentar, pengantar, atau properti lain.
 NASKAH VO SUMBER (JANGAN DIUBAH):
 <VO_SCRIPT>
 ${script}
