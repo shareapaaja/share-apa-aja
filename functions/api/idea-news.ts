@@ -8,11 +8,11 @@ const LEGACY_CATEGORY: Record<string, string> = {
 const CATEGORY_RSSLY_PAGES: Record<string, string[]> = {
   "alam": ["science", "news", "health"],
   "fesyen-kecantikan": ["design", "lifestyle", "entertainment"],
-  "gaya-hidup": ["lifestyle", "health", "finance", "design"],
+  "gaya-hidup": ["lifestyle", "health", "finance", "security", "startups", "design"],
   "hewan-peliharaan": ["science", "health", "lifestyle"],
   "humor": ["entertainment", "gaming"],
   "kesehatan-kebugaran": ["health", "science", "sports"],
-  "konten-buatan-ai": ["ai", "tech", "programming"],
+  "konten-buatan-ai": ["ai", "tech", "programming", "security", "startups"],
   "makanan-minuman": ["lifestyle", "health"],
   "olahraga": ["sports", "science"],
   "perjalanan": ["lifestyle", "news", "science"],
@@ -37,7 +37,15 @@ function stripMarkup(value: string): string {
   return value.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/\s+/g, " ").trim();
 }
 function validFeedUrl(value: string): string {
-  try { const url = new URL(value); return ["http:", "https:"].includes(url.protocol) ? url.toString() : ""; } catch { return ""; }
+  try {
+    const url = new URL(value);
+    const host = url.hostname.toLowerCase();
+    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password ||
+      host === "localhost" || host.endsWith(".local") || host.endsWith(".internal") ||
+      /^(127\.|10\.|192\.168\.|169\.254\.|0\.)/.test(host) ||
+      /^172\.(1[6-9]|2[0-9]|3[01])\./.test(host)) return "";
+    return url.toString();
+  } catch { return ""; }
 }
 async function discoverDirectoryFeeds(category: string): Promise<Feed[]> {
   const pages = CATEGORY_RSSLY_PAGES[category] || [];
