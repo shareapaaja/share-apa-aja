@@ -1,4 +1,80 @@
 type Feed = { source: string; url: string; broad?: boolean };
+const LEGACY_CATEGORY: Record<string, string> = {
+  "alam": "alam", "fesyen-kecantikan": "budaya", "gaya-hidup": "psikologi",
+  "hewan-peliharaan": "hewan", "humor": "budaya", "kesehatan-kebugaran": "kesehatan",
+  "konten-buatan-ai": "teknologi", "makanan-minuman": "budaya", "olahraga": "budaya",
+  "perjalanan": "geografi", "seni-kreatif": "budaya", "tarian": "budaya",
+};
+const CATEGORY_RSSLY_PAGES: Record<string, string[]> = {
+  "alam": ["science", "news", "health"],
+  "fesyen-kecantikan": ["design", "lifestyle", "entertainment"],
+  "gaya-hidup": ["lifestyle", "health", "finance", "design"],
+  "hewan-peliharaan": ["science", "health", "lifestyle"],
+  "humor": ["entertainment", "gaming"],
+  "kesehatan-kebugaran": ["health", "science", "sports"],
+  "konten-buatan-ai": ["ai", "tech", "programming"],
+  "makanan-minuman": ["lifestyle", "health"],
+  "olahraga": ["sports", "science"],
+  "perjalanan": ["lifestyle", "news", "science"],
+  "seni-kreatif": ["design", "entertainment", "lifestyle"],
+  "tarian": ["entertainment", "design", "lifestyle"],
+};
+const CATEGORY_TERMS: Record<string, string[]> = {
+  "alam": ["nature","environment","science","climate","earth","wildlife","nasa","mongabay","geography"],
+  "fesyen-kecantikan": ["fashion","beauty","style","design","vogue","cosmetic"],
+  "gaya-hidup": ["life","lifestyle","wellness","psychology","productivity","personal","habit","culture"],
+  "hewan-peliharaan": ["pet","animal","wildlife","veterinary","cat","dog","science"],
+  "humor": ["comic","comics","humor","humour","satire","xkcd","explosm","oatmeal"],
+  "kesehatan-kebugaran": ["health","fitness","wellness","nutrition","medical","science","exercise"],
+  "konten-buatan-ai": ["ai","artificial","machine learning","technology","programming","robot"],
+  "makanan-minuman": ["food","cooking","recipe","culinary","nutrition","eater","bon appetit","serious eats","tasty"],
+  "olahraga": ["sport","sports","football","soccer","basketball","tennis","cricket","motorsport","espn"],
+  "perjalanan": ["travel","traveler","traveller","geography","destination","culture","lonely planet"],
+  "seni-kreatif": ["art","design","creative","illustration","photography","music","craft"],
+  "tarian": ["dance","dancing","choreography","performance","arts","culture"],
+};
+function stripMarkup(value: string): string {
+  return value.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/\s+/g, " ").trim();
+}
+function validFeedUrl(value: string): string {
+  try { const url = new URL(value); return ["http:", "https:"].includes(url.protocol) ? url.toString() : ""; } catch { return ""; }
+}
+async function discoverDirectoryFeeds(category: string): Promise<Feed[]> {
+  const pages = CATEGORY_RSSLY_PAGES[category] || [];
+  const rsslyResults = await Promise.allSettled(pages.map(async (page) => {
+    const response = await fetch("https://rssly.io/feeds/" + page, { signal: AbortSignal.timeout(5000), headers: { Accept: "text/html" } });
+    if (!response.ok) throw new Error("RSSly " + page + " HTTP " + response.status);
+    return { page, html: await response.text() };
+  }));
+  const discovered: Feed[] = [];
+  for (const result of rsslyResults) {
+    if (result.status !== "fulfilled") continue;
+    const { page, html } = result.value;
+    const sections = [...html.matchAll(/<h2[^>]*>([\s\S]*?)<\/h2>([\s\S]*?)(?=<h2|<footer|$)/gi)];
+    for (const section of sections) {
+      const source = stripMarkup(section[1]);
+      const urls = [...section[2].matchAll(/(?:<code[^>]*>)?\s*(https?:\/\/[^\s<"'\u0060]+)(?:<\/code>)?/gi)].map((match) => validFeedUrl(match[1].replace(/&amp;/g, "&")));
+      for (const feedUrl of urls) discovered.push({ source: source || page, url: feedUrl });
+    }
+  }
+  try {
+    const response = await fetch("https://feeder.co/knowledge-base/rss-content/popular-rss-feeds/", { signal: AbortSignal.timeout(6000), headers: { Accept: "text/html" } });
+    if (response.ok) {
+      const html = await response.text();
+      const links = [...html.matchAll(/<a\b[^>]*href=["']([^"']*(?:add-feed|feeds\/new)[^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi)];
+      const terms = CATEGORY_TERMS[category] || [];
+      for (const match of links) {
+        let feedUrl = "";
+        try { feedUrl = new URL(match[1].replace(/&amp;/g, "&"), "https://feeder.co").searchParams.get("url") || ""; } catch { /* Ignore malformed directory links. */ }
+        const source = stripMarkup(match[2]);
+        if (feedUrl && terms.some((term) => source.toLowerCase().includes(term))) discovered.push({ source: source || "Feeder RSS", url: validFeedUrl(feedUrl) });
+      }
+    }
+  } catch { /* Feeder is optional; configured sources remain available. */ }
+  const unique = new Map<string, Feed>();
+  for (const feed of discovered) if (feed.url) unique.set(feed.url.replace(/\/$/, "").toLowerCase(), feed);
+  return [...unique.values()].slice(0, 40);
+}
 const COMMON_FEEDS: Feed[] = [
   {source:"ANTARA Terkini",url:"https://www.antaranews.com/rss/terkini.xml",broad:true},
   {source:"CNN Indonesia",url:"https://www.cnnindonesia.com/rss",broad:true},
@@ -112,6 +188,20 @@ const FEEDS: Record<string, Feed[]> = {
   ],
 };
 const KEYWORDS: Record<string,string[]> = {
+
+  "alam":["alam","lingkungan","iklim","hutan","laut","samudra","ekosistem","konservasi","bencana alam","perubahan iklim","pemanasan global","nature","environment","climate","forest","ocean","ecosystem","wildlife","earth"],
+  "fesyen-kecantikan":["fesyen","fashion","kecantikan","beauty","kosmetik","perawatan kulit","skincare","makeup","gaya berpakaian","desain busana","fashion industry"],
+  "gaya-hidup":["gaya hidup","kebiasaan","produktivitas","pengembangan diri","keseimbangan hidup","relasi","kesejahteraan","wellness","lifestyle","habit","personal growth","psychology"],
+  "hewan-peliharaan":["hewan peliharaan","kucing","anjing","kelinci","burung","ikan hias","perawatan hewan","kesehatan hewan","veteriner","pet","pets","cat","dog","animal welfare"],
+  "humor":["humor","komedi","lucu","satir","kartun","komik","comic","comics","humour","satire","xkcd"],
+  "kesehatan-kebugaran":["kesehatan","kebugaran","nutrisi","gizi","olahraga","aktivitas fisik","tidur","kesehatan mental","fitness","health","wellness","exercise","nutrition"],
+  "konten-buatan-ai":["kecerdasan buatan","artificial intelligence","generative ai","ai","machine learning","model bahasa","robotika","teknologi generatif","prompt"],
+  "makanan-minuman":["makanan","minuman","kuliner","resep","masakan","nutrisi","pangan","food","cooking","recipe","culinary","nutrition"],
+  "olahraga":["olahraga","atlet","kompetisi","pertandingan","sepak bola","basket","tenis","renang","lari","sport","sports","football","soccer","basketball","tennis"],
+  "perjalanan":["perjalanan","wisata","pariwisata","destinasi","budaya lokal","geografi","travel","tourism","destination","traveling","travelling"],
+  "seni-kreatif":["seni","kreatif","desain","ilustrasi","fotografi","musik","kerajinan","art","creative","design","illustration","photography","craft"],
+  "tarian":["tari","tarian","penari","koreografi","seni pertunjukan","budaya tari","dance","dancing","choreography","performing arts"],
+
   sains:["sains","ilmiah","riset","penelitian","ilmuwan","fisika","kimia","biologi","eksperimen","laboratorium","jurnal ilmiah","penemuan ilmiah","mikroorganisme","genetika","evolusi","science","scientist","research","study","discovery"],
   antariksa:["antariksa","luar angkasa","astronomi","planet","bintang","galaksi","lubang hitam","nasa","teleskop","orbit","asteroid","komet","bulan","mars","eksoplanet","kosmos","space","astronomy","rocket","satellite"],
   sejarah:["sejarah","arkeologi","museum","warisan sejarah","kerajaan","peradaban","fosil","situs purbakala","artefak","kolonial","naskah kuno","manuskrip","sejarah indonesia","history","archaeology","ancient","civilization"],
@@ -175,10 +265,12 @@ function json(data:unknown,status=200):Response {
 }
 export async function onRequestGet({request}:{request:Request}):Promise<Response>{
  const url=new URL(request.url),category=(url.searchParams.get("category")||"").toLowerCase(),focus=normalizeText(url.searchParams.get("q")||"");
- const feeds=FEEDS[category];
+ const legacyCategory=LEGACY_CATEGORY[category] || category;
+ const feeds=FEEDS[legacyCategory];
  if(!feeds)return json({category,error:"Unsupported category",news:[]},400);
  const fetchedAt=new Date().toISOString();
- const selectedFeeds=[...new Map([...feeds,...COMMON_FEEDS].map(feed=>[feed.url,feed])).values()];
+ const directoryFeeds=await discoverDirectoryFeeds(category);
+ const selectedFeeds=[...new Map([...feeds,...COMMON_FEEDS,...directoryFeeds].map(feed=>[feed.url,feed])).values()];
  const results=await Promise.allSettled(selectedFeeds.map(async feed=>{
   const response=await fetch(feed.url,{headers:{Accept:"application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9,*/*;q=0.5","User-Agent":"ShareApaAjaNewsBot/1.0 (+https://share-apa-aja.pages.dev)"} ,signal:AbortSignal.timeout(8500)});
   if(!response.ok)throw new Error("HTTP "+response.status);
@@ -191,7 +283,7 @@ export async function onRequestGet({request}:{request:Request}):Promise<Response
  const allItems=good.flatMap(x=>x.value.items);
  const now=Date.now();
  const candidates=allItems.map(item=>{
-  const match=relevance(item,category),trust=publisherTrust(item.source),date=Date.parse(item.publishedAt);
+  const match=relevance(item,KEYWORDS[category] ? category : legacyCategory),trust=publisherTrust(item.source),date=Date.parse(item.publishedAt);
   const ageHours=Number.isFinite(date)?(now-date)/3600000:Infinity;
   const freshnessHours=Math.max(0,ageHours);
   return {...item,relevanceScore:match.score,matchedTerms:match.matches,publisherScore:trust,ageHours:freshnessHours,ageDays:Number.isFinite(freshnessHours)?Math.round(freshnessHours/24*10)/10:null,
