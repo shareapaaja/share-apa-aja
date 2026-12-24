@@ -385,7 +385,7 @@ function buildCoreSearchQuery(title: string, summary: string): string {
 }
 function candidateMayBeRelated(articleText: string, targetText: string): boolean {
   const stop = new Set(["makeup","artist","favorite","slathered","secret","staple","hollywood","sets","what","about","with","from","this","that","yang","untuk","dari","pada","dengan","tentang"]);
-  const tokens = (value: string) => [...new Set(value.toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").split(/[^\\p{L}\\p{N}]+/u).filter((word) => word.length > 3 && !stop.has(word)))];
+  const tokens = (value: string) => [...new Set(value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 3 && !stop.has(word)))];
   const target = tokens(targetText);
   const candidate = new Set(tokens(articleText));
   const shared = target.filter((word) => candidate.has(word));
@@ -553,8 +553,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const sourceDomains = new Set(sources.map((item) => registrableDomain(publisherFromUrl(item.url, item.publisher))));
   if (sources.length < requiredSources || sourceDomains.size < requiredSources) {
     return json({
-      error: "Riset topik berisiko tinggi belum memiliki cukup bukti independen. Saya berhasil membaca " + sources.length + " dari " + requiredSources + " sumber yang diwajibkan.",
-      research: { status: "insufficient_evidence", researchMode: "high_risk", riskReason: risk.reason, sourcesRead: sources.map(({ title, publisher, url, publishedAt, text }) => ({ title, publisher, url, publishedAt, excerpt: text.slice(0, 500) })), selectedArticleUrlProvided: !!primaryUrl, selectedIdeaSourceType: clean(idea.sourceType, 30) || "unknown", selectedArticleHost: primaryUrl ? publisherFromUrl(primaryUrl, "unknown") : "none", searchResultsCount: searchItems.length, coreSearchQuery, sourcesFound: unique.length, fetchableArticles: readCandidates.length, sourcesReadCount: sources.length, failedReads: unique.length - readCandidates.length, requiredIndependentSources: requiredSources, searchDiagnostics: searchDiagnostics.slice(0, 12), readDiagnostics: readDiagnostics.slice(0, 12), subrequestsRemaining: fetchBudget.remaining }
+      error: "Riset belum memiliki cukup bukti yang dapat dibaca. Berhasil membaca " + sources.length + " dari " + requiredSources + " sumber independen yang diwajibkan.",
+      research: { status: "insufficient_evidence", researchMode: risk.highRisk ? "high_risk" : "single_source", riskReason: risk.reason, sourcesRead: sources.map(({ title, publisher, url, publishedAt, text }) => ({ title, publisher, url, publishedAt, excerpt: text.slice(0, 500) })), selectedArticleUrlProvided: !!primaryUrl, selectedIdeaSourceType: clean(idea.sourceType, 30) || "unknown", selectedArticleHost: primaryUrl ? publisherFromUrl(primaryUrl, "unknown") : "none", providedUrlFields: ["evidenceUrl","articleUrl","article_url","source_url","url","link"].filter((key) => typeof idea[key] === "string" && idea[key].trim().length > 0), contextUrlProvided: !!contextUrl, sourceExcerptProvided: !!sourceExcerpt, searchResultsCount: searchItems.length, coreSearchQuery, sourcesFound: unique.length, rssMatchedCandidates: feedItems.length, fetchableArticles: readCandidates.length, sourcesReadCount: sources.length, failedReads: unique.length - readCandidates.length, requiredIndependentSources: requiredSources, searchDiagnostics: searchDiagnostics.slice(0, 12), readDiagnostics: readDiagnostics.slice(0, 12), subrequestsRemaining: fetchBudget.remaining }
     }, 422);
   }
   const source = {
