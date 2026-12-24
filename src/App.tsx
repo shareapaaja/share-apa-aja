@@ -144,8 +144,8 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
           "kandidat " + (diagnostics.sourcesFound ?? 0),
           "artikel berhasil diambil " + (diagnostics.fetchableArticles ?? 0),
           "penerbit independen terbaca " + (diagnostics.sourcesReadCount ?? 0),
-          ...(diagnostics.searchDiagnostics || []).slice(0, 6),
-          ...(diagnostics.readDiagnostics || []).slice(0, 6)
+          ...(diagnostics.searchDiagnostics || []).slice(0, 10),
+          ...(diagnostics.readDiagnostics || []).slice(0, 10)
         ].join(" · ") : "";
         throw new Error([payload.error || "AI belum berhasil menganalisis ide.", detail].filter(Boolean).join("\n"));
       }
