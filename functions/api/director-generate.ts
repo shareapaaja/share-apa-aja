@@ -56,7 +56,7 @@ function validateScenes(value: any, source: string, totalSeconds: number): { sce
 
   // Treat model durations as pacing weights, then normalize them deterministically.
   // Allocation uses 0.1-second units so the scene count is not tied to whole seconds.
-  const totalUnits = totalSeconds * 10;
+  const totalUnits = Math.round(totalSeconds * 10);
   if (scenes.length > totalUnits) return { scenes: [], error: "Jumlah scene terlalu banyak untuk durasi timeline yang tersedia." };
   const weights = scenes.map((scene: any) => scene.durationSeconds);
   const weightTotal = weights.reduce((sum: number, value: number) => sum + value, 0);
