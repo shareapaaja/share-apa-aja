@@ -78,7 +78,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (origin && new URL(origin).host !== new URL(request.url).host) return json({ error: "Origin tidak diizinkan." }, 403);
   if (!env.AI) return json({ error: "Workers AI belum terhubung pada deployment Preview. Periksa binding AI." }, 503);
   let body: any;
-  try { const raw = await readLimitedText(request, 26000); body = JSON.parse(raw); }
+  try { const raw = await readLimitedText(request, 65000); body = JSON.parse(raw); }
   catch (error) {
     if (error instanceof Error && error.message.includes("melewati batas ukuran")) return json({ error: "Naskah terlalu besar untuk diproses." }, 413);
     return json({ error: "Format permintaan tidak valid." }, 400);
