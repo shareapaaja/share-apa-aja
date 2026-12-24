@@ -134,9 +134,10 @@ function tokenSimilarity(a: string, b: string): number {
   return intersection / (left.size + right.size - intersection);
 }
 function narrativeQualityIssues(sections: any[], modeId?: string, strategyId?: string): string[] {
+  const scripts = sections.map((section) => clean(section?.script, 12000));
   const sentences: Array<{ phase: number; text: string }> = [];
-  sections.forEach((section, index) => {
-    const parts = clean(section?.script, 12000).match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [];
+  scripts.forEach((script, index) => {
+    const parts = script.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [];
     for (const part of parts) {
       const text = part.trim();
       if (countWords(text) >= 7) sentences.push({ phase: index + 1, text });
@@ -155,23 +156,74 @@ function narrativeQualityIssues(sections: any[], modeId?: string, strategyId?: s
   }
   const opening = sentences.filter((item) => item.phase === 1).slice(0, 2).map((item) => item.text).join(" ");
   const ending = sentences.filter((item) => item.phase === 5).slice(-2).map((item) => item.text).join(" ");
+  const fullText = scripts.join(" ");
+  const openingText = scripts[0].slice(0, 520);
+  const firstTwo = (scripts[0].match(/[^.!?]+[.!?]+|[^.!?]+$/g) || []).slice(0, 2).join(" ");
   if (opening && ending && tokenSimilarity(opening, ending) >= 0.48) issues.push("Penutup terlalu mirip dengan pembukaan dan belum memberi payoff atau perubahan pemahaman.");
-  const fullText = sections.map((section) => clean(section?.script, 12000)).join(" ");
-  const openingText = clean(sections[0]?.script, 12000).slice(0, 520);
   if (/\b(dengan demikian|oleh karena itu|dapat disimpulkan|signifikan|dipresentasikan|miskonsepsi)\b/i.test(fullText)) issues.push("Ada diksi formal/akademis yang berpotensi kaku untuk VO; ubah menjadi bahasa percakapan yang natural tanpa mengubah makna.");
-  if (/\b(mari kita mulai dengan mengunjungi|jangan lupa like|follow untuk|sampai jumpa)\b/i.test(sections[4]?.script || "")) issues.push("Penutup memakai CTA generik yang belum tentu realistis; ganti dengan refleksi, pertanyaan, atau tindakan yang relevan.");
+  if (/\b(mari kita mulai dengan mengunjungi|jangan lupa like|follow untuk|sampai jumpa)\b/i.test(scripts[4])) issues.push("Penutup memakai CTA generik yang belum tentu realistis; ganti dengan refleksi, pertanyaan, atau tindakan yang relevan.");
   const repeated = sentences.filter((item, index) => sentences.slice(0, index).some((prior) => tokenSimilarity(prior.text, item.text) >= 0.58));
   if (repeated.length >= 2) issues.push("Ada beberapa kalimat yang mengulang gagasan meski susunan katanya berbeda; setiap paragraf harus membawa informasi atau perkembangan baru.");
+
+  const genericOpening = /^\s*(tahukah kamu|pernahkah kamu|hari ini kita akan|di video kali ini|mari kita bahas|mengapa|bagaimana|apa itu|kenapa)\b/i.test(firstTwo);
+  if (modeId === "detective_mystery") {
+    if (!/\b(petunjuk|anehnya|ternyata|jejak|kejanggalan|jawabannya|rahasianya|yang sebenarnya)\b/i.test(scripts[0] + " " + scripts[1])) {
+      issues.push("Detective/Mystery belum menanam petunjuk atau kejanggalan investigasi sejak awal.");
+    }
+    if (!/\b(jawabannya|rahasianya|ternyata|penyebabnya|kuncinya|inti sebenarnya|yang terjadi adalah)\b/i.test(scripts[4])) {
+      issues.push("Pengungkapan inti edukasi Detective/Mystery harus hadir jelas pada bagian akhir, bukan berhenti sebagai cliffhanger.");
+    }
+  }
   if (modeId === "contrarian") {
     if (/^\s*(mengapa|bagaimana|apa itu|kenapa)\b/i.test(openingText)) issues.push("Hook Contrarian masih berupa pertanyaan akademis; mulai dengan kontras konkret yang didukung bahan.");
     if (/\b(beberapa orang mungkin berpikir|banyak orang percaya|orang-orang mengira)\b/i.test(openingText)) issues.push("Pembukaan menyebut kepercayaan publik tanpa bukti eksplisit; ganti dengan kontras faktual dari sumber.");
+    if (!/\b(padahal|justru|sebaliknya|berbeda dengan|sementara itu|bukan .* melainkan|yang terjadi)\b/i.test(firstTwo)) {
+      issues.push("Kontras khas Contrarian belum terasa pada dua kalimat pembuka.");
+    }
+  }
+  if (modeId === "object_pov") {
+    const firstPersonCount = (fullText.match(/\b(aku|gue|saya)\b/gi) || []).length;
+    if (firstPersonCount < 3 || !/\b(aku|gue|saya)\b/i.test(firstTwo)) {
+      issues.push("Object POV belum konsisten memakai suara orang pertama sejak hook dan sepanjang naskah.");
+    }
+    if (!/\b(aku|gue|saya)\b.{0,90}\b(adalah|ini|sedang|punya|bisa|terjadi|merasakan|mengalami)\b/i.test(firstTwo)) {
+      issues.push("Hook Object POV perlu memperkenalkan identitas atau sudut pandang objek secara lebih jelas.");
+    }
+  }
+  if (modeId === "raw_slice_of_life") {
+    if (/\b(semesta|takdir|cahaya kehidupan|perjalanan hidup|badai kehidupan|ukiran waktu|di relung hati|jangan pernah menyerah|raihlah mimpimu)\b/i.test(fullText)) {
+      issues.push("Raw Slice-of-Life memakai bahasa puitis atau motivasi klise; ganti dengan observasi sehari-hari yang lugas.");
+    }
+    if (/\b(dengan demikian|oleh karena itu|dapat disimpulkan|signifikan|merupakan)\b/i.test(fullText)) {
+      issues.push("Raw Slice-of-Life terdengar terlalu formal; ubah menjadi obrolan jujur yang natural.");
+    }
+  }
+
+  if (strategyId === "in_media_res" && genericOpening) {
+    issues.push("In Media Res belum dimulai di tengah aksi/kejadian; ganti pembuka generik dengan momen konkret yang didukung konteks.");
+  }
+  if (strategyId === "trojan_horse" && /^(topik ini|video ini|hari ini kita akan|kita akan belajar|pada dasarnya|secara umum)\b/i.test(firstTwo.trim())) {
+    issues.push("Trojan Horse terlalu cepat mengumumkan pelajaran; mulai dari situasi atau rasa ingin tahu sebelum payoff edukasi.");
+  }
+  if (strategyId === "pov_narrative") {
+    if (!/\b(aku|gue|saya|kami|kita)\b/i.test(firstTwo)) {
+      issues.push("POV Narrative belum menetapkan sudut pandang orang pertama sejak pembukaan.");
+    }
+    if ((fullText.match(/\b(aku|gue|saya|kami|kita)\b/gi) || []).length < 3) {
+      issues.push("POV Narrative perlu mempertahankan sudut pandang orang pertama, bukan hanya menggunakannya sekali.");
+    }
   }
   if (strategyId === "contradiction_loop") {
-    if (!/\b(ternyata|justru|padahal|hubungannya|kuncinya|di sinilah|yang menghubungkan)\b/i.test(fullText)) issues.push("Contradiction Loop belum menunjukkan momen pengungkapan hubungan antara dua gagasan.");
-    if (tokenSimilarity(openingText, ending) >= 0.4) issues.push("Payoff Contradiction Loop belum cukup berkembang dari premis pembuka.");
+    if (!/\b(padahal|justru|sebaliknya|berbeda|sementara|bertolak belakang|tampak tidak berkaitan)\b/i.test(firstTwo)) {
+      issues.push("Contradiction Loop belum memperkenalkan kontras dua gagasan pada pembukaan.");
+    }
+    if (!/\b(ternyata|kuncinya|hubungannya|yang menghubungkan|di sinilah|sebenarnya|jawabannya)\b/i.test(scripts[4])) {
+      issues.push("Contradiction Loop belum mengungkap hubungan dan payoff secara jelas pada bagian akhir.");
+    }
   }
   return [...new Set(issues)];
 }
+
 function validCurrentDraft(value: any): boolean {
   return !!value && Array.isArray(value.sections) && value.sections.length === 5 &&
     value.sections.every((section: any, index: number) => section?.id === PHASES[index].id && typeof section.script === "string" && section.script.length > 0);
