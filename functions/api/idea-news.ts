@@ -81,7 +81,7 @@ async function discoverApiIdeas(category: string, env: Env, budget: FetchBudget,
     if (!safeUrlValue) return;
     ideas.push({ title: title.trim().slice(0, 220), summary: summary.trim().slice(0, 900), url: safeUrlValue, source, publishedAt, sourceKind: "api", ...(trendTopic ? { trendTopic } : {}) });
   };
-  const validTrendTopics = [...new Set(trendTopics.map((topic) => topic.replace(/^#/, "").replace(/[^\\p{L}\\p{N}\\s_-]/gu, " ").replace(/\\s+/g, " ").trim().slice(0, 80)).filter((topic) => topic.length >= 2))].slice(0, 3);
+  const validTrendTopics = [...new Set(trendTopics.map((topic) => topic.replace(/^#/, "").replace(/[^\p{L}\p{N}\s_-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 80)).filter((topic) => topic.length >= 2))].slice(0, 3);
   const tasks: Array<{ name: string; run: () => Promise<void> }> = [];
   if (validTrendTopics.length) tasks.push({ name: "Wikipedia · konteks topik TikTok", run: async () => {
     for (const topic of validTrendTopics) {
