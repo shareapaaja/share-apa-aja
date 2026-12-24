@@ -4,16 +4,21 @@ function json(data: unknown, status=200): Response { return new Response(JSON.st
 function clean(v: unknown, n:number): string { return typeof v==="string" ? v.trim().slice(0,n) : ""; }
 function splitSentences(source:string): string[] {
  const out:string[]=[]; let start=0;
+ const isDigit=(ch:string|undefined)=>!!ch && ch>="0" && ch<="9";
+ const isSpace=(ch:string|undefined)=>!!ch && /\\s/.test(ch);
+ const isClosing=(ch:string|undefined)=>!!ch && "”’\"')]}»".includes(ch);
  for(let i=0;i<source.length;i++){
   const ch=source[i];
-  if((ch==="."||ch==="?") && !(ch==="." && /\\d/.test(source[i-1]||"") && /\\d/.test(source[i+1]||"")) && (i===source.length-1||/\\s/.test(source[i+1]||""))){
-   let end=i+1;
-   while(end<source.length && /[”’"')\\]]/.test(source[end])) end++;
-   while(end<source.length && /\\s/.test(source[end])) end++;
-   const part=source.slice(start,end);
-   if(part.trim()) out.push(part);
-   start=end;
-  }
+  if(ch!=="." && ch!=="?") continue;
+  if(ch==="." && isDigit(source[i-1]) && isDigit(source[i+1])) continue;
+  let end=i+1;
+  while(end<source.length && isClosing(source[end])) end++;
+  if(end<source.length && !isSpace(source[end])) continue;
+  while(end<source.length && isSpace(source[end])) end++;
+  const part=source.slice(start,end);
+  if(part.trim()) out.push(part);
+  start=end;
+  i=end-1;
  }
  const tail=source.slice(start);
  if(tail.trim()) out.push(tail);
