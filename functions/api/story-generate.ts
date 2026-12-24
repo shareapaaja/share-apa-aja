@@ -228,12 +228,40 @@ function validCurrentDraft(value: any): boolean {
   return !!value && Array.isArray(value.sections) && value.sections.length === 5 &&
     value.sections.every((section: any, index: number) => section?.id === PHASES[index].id && typeof section.script === "string" && section.script.length > 0);
 }
+
+function parseJsonObjectText(raw: string): any {
+  const text = raw.trim();
+  try { return JSON.parse(text); } catch {}
+  const start = text.indexOf("{");
+  if (start < 0) throw new Error("Respons model tidak berisi objek JSON.");
+  let depth = 0, inString = false, escaped = false;
+  for (let i = start; i < text.length; i += 1) {
+    const char = text[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+    if (char === '"') inString = true;
+    else if (char === "{") depth += 1;
+    else if (char === "}") {
+      depth -= 1;
+      if (depth === 0) return JSON.parse(text.slice(start, i + 1));
+    }
+  }
+  throw new Error("Objek JSON dari model terpotong atau tidak lengkap.");
+}
 function extractModelJson(result: any): any {
   const response = result?.response;
-  if (typeof response === "string") { const text = response.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim(); try { return JSON.parse(text); } catch { const first = text.indexOf("{"), last = text.lastIndexOf("}"); if (first >= 0 && last > first) return JSON.parse(text.slice(first, last + 1)); throw new Error("Model tidak mengembalikan JSON yang valid."); } }
   if (response && typeof response === "object") return response;
-  const content = result?.choices?.[0]?.message?.content;
-  if (typeof content === "string") return JSON.parse(content);
+  if (typeof response === "string") return parseJsonObjectText(response);
+  const messageContent = result?.choices?.[0]?.message?.content;
+  if (typeof messageContent === "string") return parseJsonObjectText(messageContent);
+  if (Array.isArray(messageContent)) {
+    const textPart = messageContent.find((part: any) => typeof part?.text === "string")?.text;
+    if (typeof textPart === "string") return parseJsonObjectText(textPart);
+  }
   throw new Error("Model tidak mengembalikan JSON yang dapat dibaca.");
 }
 function getSections(parsed: any): any[] { if (Array.isArray(parsed?.sections)) return parsed.sections; if (Array.isArray(parsed?.phases)) return parsed.phases; if (parsed?.sections && typeof parsed.sections === "object") return PHASES.map((phase, index) => parsed.sections[phase.id] || parsed.sections["phase" + (index + 1)] || null); return PHASES.map((phase, index) => parsed?.[phase.id] || parsed?.["phase" + (index + 1)] || null); }
@@ -430,7 +458,23 @@ KELUARAN JSON VALID SAJA: {"title":"...","premise":"...","audiencePromise":"..."
       temperature: 0.68,
       top_p: 0.9,
     });
-    let parsed = extractModelJson(result);
+
+    let parsed: any;
+    try {
+      parsed = extractModelJson(result);
+    } catch {
+      const formatRecovery = await env.AI.run(MODEL, {
+        messages: [
+          { role: "system", content: "Keluarkan satu objek JSON murni yang valid. Tanpa markdown, code fence, atau teks pengantar. Jangan menambah fakta." },
+          { role: "user", content: userPrompt + "\n\nPERBAIKAN FORMAT WAJIB: respons sebelumnya gagal dibaca sebagai JSON. Buat ulang sesuai FORMAT OUTPUT di atas. Pastikan objek lengkap dan sintaks valid." },
+        ],
+        response_format: { type: "json_object" },
+        max_tokens: maxTokens,
+        temperature: 0.2,
+        top_p: 0.7,
+      });
+      parsed = extractModelJson(formatRecovery);
+    }
     const firstPassSections = getSections(parsed);
     const firstPassStructureValid = firstPassSections.length === 5 && firstPassSections.every((section) => section && typeof section === "object" && !Array.isArray(section));
     if (mode === "generate" && (!firstPassStructureValid || countWords(firstPassSections.map((section) => clean(section?.script, 12000)).join(" ")) < wordRange.min * 0.8 || countWords(firstPassSections.map((section) => clean(section?.script, 12000)).join(" ")) > wordRange.max * 1.25)) {
