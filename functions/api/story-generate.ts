@@ -11,10 +11,10 @@ const PHASES = [
   { id: "phase-5", title: "Payoff & Actionable Step", snyder: "Final Image", mckee: "Value Shift", fn: "Jawab Open Loop secara tuntas, tunjukkan perubahan pemahaman, lalu berikan satu langkah praktis yang relevan dan aman dilakukan audiens." },
 ] as const;
 const NARRATIVE_MODES = {
- detective_mystery:{label:"Detective / Mystery",description:"Bangun rasa ingin tahu dan petunjuk bertahap; simpulkan setelah bukti cukup."},
+ detective_mystery:{label:"Detective / Mystery",description:"Bangun misteri dari petunjuk sumber secara bertahap. Jika durasi memungkinkan, tahan kesimpulan utama hingga sekitar detik ke-45; jangan pernah menahan informasi keselamatan atau fakta penting yang perlu diketahui lebih awal."},
  object_pov:{label:"Object POV",description:"Gunakan sudut pandang orang pertama dari objek, makhluk, atau subjek relevan; tandai dramatisasi bila bukan kesaksian nyata."},
- contrarian:{label:"Contrarian",description:"Uji anggapan populer dengan fakta; jangan mengarang opini mayoritas."},
- raw_slice_of_life:{label:"Raw Slice-of-Life",description:"Observasi sehari-hari yang lugas, jujur, ringan, dan boleh satir tanpa dramatisasi berlebihan."},
+ contrarian:{label:"Contrarian",description:"Tantang anggapan yang benar-benar umum dalam lima detik pertama dengan data atau sumber yang dapat diperiksa. Jangan mengarang opini mayoritas atau memelintir data."},
+ raw_slice_of_life:{label:"Raw Slice-of-Life",description:"Gunakan observasi sehari-hari yang lugas, jujur, ringan, dan boleh satir. Hindari bahasa puitis, metafora berlebihan, serta dramatisasi; arahan musik/produksi tetap di luar tugas Penulis Narasi."},
 } as const;
 const NARRATIVE_STRATEGIES = {
  in_media_res:{label:"In Media Res",instruction:"Mulai langsung di tengah momen, kejadian, atau konsekuensi konkret. Hindari pembuka generik 'Tahukah kamu' atau 'Pernahkah kamu'."},
