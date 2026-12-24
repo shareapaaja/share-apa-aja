@@ -160,7 +160,7 @@ function narrativeQualityIssues(sections: any[], modeId?: string, strategyId?: s
   const openingText = scripts[0].slice(0, 520);
   const firstTwo = (scripts[0].match(/[^.!?]+[.!?]+|[^.!?]+$/g) || []).slice(0, 2).join(" ");
   if (opening && ending && tokenSimilarity(opening, ending) >= 0.48) issues.push("Penutup terlalu mirip dengan pembukaan dan belum memberi payoff atau perubahan pemahaman.");
-  if (/\b(dengan demikian|oleh karena itu|dapat disimpulkan|signifikan|dipresentasikan|miskonsepsi)\b/i.test(fullText)) issues.push("Ada diksi formal/akademis yang berpotensi kaku untuk VO; ubah menjadi bahasa percakapan yang natural tanpa mengubah makna.");
+  if (/\b(dengan demikian|oleh karena itu|dapat disimpulkan|signifikan|dipresentasikan|miskonsepsi|alternatif|mempengaruhi|merupakan)\b/i.test(fullText)) issues.push("Ada diksi formal/akademis yang berpotensi kaku untuk VO; ubah menjadi bahasa percakapan yang natural tanpa mengubah makna.");
   if (/\b(mari kita mulai dengan mengunjungi|jangan lupa like|follow untuk|sampai jumpa)\b/i.test(scripts[4])) issues.push("Penutup memakai CTA generik yang belum tentu realistis; ganti dengan refleksi, pertanyaan, atau tindakan yang relevan.");
   const repeated = sentences.filter((item, index) => sentences.slice(0, index).some((prior) => tokenSimilarity(prior.text, item.text) >= 0.58));
   if (repeated.length >= 2) issues.push("Ada beberapa kalimat yang mengulang gagasan meski susunan katanya berbeda; setiap paragraf harus membawa informasi atau perkembangan baru.");
