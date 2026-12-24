@@ -37,9 +37,9 @@ function tag(raw: string, name: string): string {
   return match ? decodeHtml(match[1]) : "";
 }
 
-async function readLimitedText(response: { headers: Headers; body: ReadableStream<Uint8Array> | null }, maxBytes: number): Promise<string> {
+async function readLimitedText(response: { headers: Headers; body: ReadableStream<Uint8Array> | null }, maxBytes: number, allowTruncate = false): Promise<string> {
   const declaredLength = Number(response.headers.get("content-length"));
-  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+  if (!allowTruncate && Number.isFinite(declaredLength) && declaredLength > maxBytes) {
     await response.body?.cancel();
     throw new Error("Respons sumber melewati batas ukuran yang diizinkan.");
   }
@@ -51,12 +51,19 @@ async function readLimitedText(response: { headers: Headers; body: ReadableStrea
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-      total += value.byteLength;
-      if (total > maxBytes) {
+      const remaining = maxBytes - total;
+      if (value.byteLength > remaining) {
+        if (!allowTruncate) {
+          await reader.cancel();
+          throw new Error("Respons sumber melewati batas ukuran yang diizinkan.");
+        }
+        if (remaining > 0) chunks.push(value.slice(0, remaining));
+        total = maxBytes;
         await reader.cancel();
-        throw new Error("Respons sumber melewati batas ukuran yang diizinkan.");
+        break;
       }
       chunks.push(value);
+      total += value.byteLength;
     }
   } finally { reader.releaseLock(); }
   const bytes = new Uint8Array(total);
@@ -189,7 +196,7 @@ function parseBingNews(xml: string): Array<{ title: string; url: string; publish
 }
 
 
-type SearchCandidate = { title: string; url: string; publisher: string; publishedAt: string };
+type SearchCandidate = { title: string; url: string; publisher: string; publishedAt: string; summary?: string };
 function parsePublisherFeed(xml: string, publisher: string): SearchCandidate[] {
   const blocks = [...xml.matchAll(/<(?:[\w.-]+:)?item(?:\s[^>]*)?>([\s\S]*?)<\/(?:[\w.-]+:)?item>/gi)].map((m) => m[1]);
   const entries = blocks.length ? blocks : [...xml.matchAll(/<(?:[\w.-]+:)?entry(?:\s[^>]*)?>([\s\S]*?)<\/(?:[\w.-]+:)?entry>/gi)].map((m) => m[1]);
@@ -198,7 +205,13 @@ function parsePublisherFeed(xml: string, publisher: string): SearchCandidate[] {
     const alternate = links.find((m) => /rel=["']alternate["']/i.test(m[1])) || links.find((m) => /href=/i.test(m[1]));
     const href = alternate?.[1].match(/href=["']([^"']+)["']/i)?.[1] || "";
     const linkText = raw.match(/<(?:[\w.-]+:)?link[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?link>/i)?.[1] || "";
-    return { title: tag(raw, "title"), url: safeUrl(href || decodeHtml(linkText)), publisher, publishedAt: tag(raw, "pubDate") || tag(raw, "published") || tag(raw, "updated") || tag(raw, "date") };
+    return {
+      title: tag(raw, "title"),
+      url: safeUrl(href || decodeHtml(linkText)),
+      publisher,
+      publishedAt: tag(raw, "pubDate") || tag(raw, "published") || tag(raw, "updated") || tag(raw, "date"),
+      summary: tag(raw, "description") || tag(raw, "summary") || tag(raw, "content:encoded"),
+    };
   }).filter((item) => item.title && item.url);
 }
 function fallbackPublisherFeeds(category: string): Array<{ publisher: string; url: string }> {
@@ -408,7 +421,7 @@ async function readSource(urlValue: string, fallbackTitle: string, fallbackPubli
       await response.body?.cancel();
       return await readViaReader("tipe konten " + (contentType || "tidak diketahui"));
     }
-    const html = await readLimitedText(response, 1_200_000);
+    const html = await readLimitedText(response, 4_000_000, true);
     const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || fallbackTitle;
     const text = extractArticle(html);
     if (text.length < 350) return await readViaReader("ekstraksi langsung hanya " + text.length + " karakter");
@@ -447,8 +460,12 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const selectedQueries = searchQueries.slice(0, 2);
   const searchRequests = selectedQueries.flatMap((query, index) => [
     { provider: "Google News ID", url: "https://news.google.com/rss/search?q=" + encodeURIComponent(query) + "&hl=id&gl=ID&ceid=ID:id" },
-    { provider: "Bing News", url: "https://www.bing.com/news/search?q=" + encodeURIComponent(query) + "&format=rss&setmkt=id-ID" },
-    ...(index === 0 ? [{ provider: "Google News global", url: "https://news.google.com/rss/search?q=" + encodeURIComponent(query) + "&hl=en-US&gl=US&ceid=US:en" }] : []),
+    { provider: "Bing News ID", url: "https://www.bing.com/news/search?q=" + encodeURIComponent(query) + "&format=rss&setmkt=id-ID" },
+    ...(index === 0 ? [
+      { provider: "Google News global", url: "https://news.google.com/rss/search?q=" + encodeURIComponent(query) + "&hl=en-US&gl=US&ceid=US:en" },
+      { provider: "Google News legacy", url: "https://news.google.com/news/rss/search?q=" + encodeURIComponent(query) + "&hl=en-US&gl=US" },
+      { provider: "Bing News global", url: "https://www.bing.com/news/search?q=" + encodeURIComponent(query) + "&format=rss&setmkt=en-US" },
+    ] : []),
   ]);
   const searchDiagnostics: string[] = [];
   const searchResults = await Promise.allSettled(searchRequests.map(async ({ provider, url }) => {
@@ -471,7 +488,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (searchItems.length < 2) {
     try {
       const gdeltUrl = "https://api.gdeltproject.org/api/v2/doc/doc?query=" + encodeURIComponent(broadQuery || title) + "&mode=artlist&format=rss&maxrecords=20&sort=datedesc";
-      const { response } = await fetchPublicUrl(gdeltUrl, { headers: { Accept: "application/rss+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(7500) }, fetchBudget);
+      const { response } = await fetchPublicUrl(gdeltUrl, { headers: { Accept: "application/rss+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(12000) }, fetchBudget);
       if (!response.ok) { await response.body?.cancel(); searchDiagnostics.push("GDELT HTTP " + response.status); }
       else {
         const xml = await readLimitedText(response, 600_000);
@@ -493,8 +510,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const feedItems: SearchCandidate[] = [];
   feedResults.forEach((result, index) => {
     if (result.status === "fulfilled") {
-      const matched = result.value.items.map((item) => ({ ...item, matchScore: titleSimilarityScore(item.title, ideaContext) }))
-        .filter((item) => item.matchScore >= 0.24).sort((a, b) => b.matchScore - a.matchScore).slice(0, 4);
+      const matched = result.value.items.map((item) => ({ ...item, matchScore: titleSimilarityScore(item.title + " " + (item.summary || ""), ideaContext) }))
+        .filter((item) => item.matchScore >= 0.18).sort((a, b) => b.matchScore - a.matchScore).slice(0, 5);
       feedItems.push(...matched);
       searchDiagnostics.push(categoryFeeds[index].publisher + " RSS: " + result.value.items.length + " item, " + matched.length + " cocok");
     } else searchDiagnostics.push(categoryFeeds[index].publisher + " RSS gagal: " + (result.reason instanceof Error ? result.reason.name : "FetchError"));
