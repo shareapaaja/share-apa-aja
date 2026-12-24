@@ -131,6 +131,23 @@ function extractArticle(html: string): string {
 function publisherFromUrl(value: string, fallback: string): string {
   try { return new URL(value).hostname.replace(/^www\./, ""); } catch { return fallback; }
 }
+function errorLabel(error: unknown): string {
+  if (error instanceof Error) return (error.name + (error.message && error.message !== error.name ? ": " + error.message : "")).slice(0, 180);
+  return "FetchError";
+}
+function extractReaderArticle(value: string): string {
+  return value
+    .replace(/^Title:.*$/gim, " ")
+    .replace(/^URL Source:.*$/gim, " ")
+    .replace(/^Markdown Content:\s*/im, " ")
+    .replace(/^##?\s*(?:Navigation|Related Articles|Recommended Stories).*$/gim, " ")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/`{1,3}/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 9000);
+}
 function registrableDomain(value: string): string {
   const labels = value.toLowerCase().replace(/^www\./, "").replace(/\.$/, "").split(".").filter(Boolean);
   if (labels.length < 2) return labels[0] || value.toLowerCase();
@@ -187,12 +204,12 @@ function parsePublisherFeed(xml: string, publisher: string): SearchCandidate[] {
 function fallbackPublisherFeeds(category: string): Array<{ publisher: string; url: string }> {
   const value = category.toLowerCase();
   if (/fesyen|fashion|kecantikan|beauty/.test(value)) return [
-    { publisher: "Vogue Business", url: "https://www.voguebusiness.com/rss" },
     { publisher: "Allure", url: "https://www.allure.com/feed/rss" },
+    { publisher: "Page Six", url: "https://pagesix.com/feed/" },
+    { publisher: "Vogue", url: "https://www.vogue.com/feed/rss" },
+    { publisher: "Vogue Business", url: "https://www.voguebusiness.com/rss" },
+    { publisher: "WWD", url: "https://wwd.com/feed/" },
     { publisher: "Creative Boom", url: "https://www.creativeboom.com/feed/" },
-    { publisher: "Creative Bloq", url: "https://www.creativebloq.com/feed" },
-    { publisher: "designboom", url: "https://www.designboom.com/feed/" },
-    { publisher: "Dezeen", url: "https://www.dezeen.com/feed/" },
   ];
   if (/gaya hidup|lifestyle|kebiasaan/.test(value)) return [
     { publisher: "Lifehacker", url: "https://lifehacker.com/feed/rss" },
@@ -348,24 +365,53 @@ function titleSimilarityScore(articleTitle: string, targetTitle: string): number
 async function readSource(urlValue: string, fallbackTitle: string, fallbackPublisher: string, publishedAt: string, diagnostics: string[], budget: FetchBudget): Promise<ResearchSource | null> {
   const url = safeUrl(urlValue);
   if (!url) { diagnostics.push("URL sumber tidak valid atau ditolak."); return null; }
+  const host = publisherFromUrl(url, fallbackPublisher || "unknown");
+  const readViaReader = async (reason: string): Promise<ResearchSource | null> => {
+    try {
+      // Free, keyless Reader fallback for publishers that block direct Worker requests.
+      const readerUrl = "https://r.jina.ai/" + url;
+      const fetched = await fetchPublicUrl(readerUrl, {
+        headers: { Accept: "text/plain, text/markdown;q=0.9, */*;q=0.5", "User-Agent": "ShareApaAjaResearch/1.0" },
+        signal: AbortSignal.timeout(15000)
+      }, budget);
+      if (!fetched.response.ok) {
+        await fetched.response.body?.cancel();
+        diagnostics.push(host + ": Reader HTTP " + fetched.response.status + " (direct: " + reason + ")");
+        return null;
+      }
+      const readerText = await readLimitedText(fetched.response, 1_200_000);
+      const text = extractReaderArticle(readerText);
+      if (text.length < 350) {
+        diagnostics.push(host + ": Reader hanya mengekstrak " + text.length + " karakter (direct: " + reason + ")");
+        return null;
+      }
+      const readerTitle = readerText.match(/^Title:\s*(.+)$/im)?.[1]?.trim() || fallbackTitle;
+      diagnostics.push(host + ": berhasil dibaca via Reader (" + text.length + " karakter)");
+      return { title: decodeHtml(readerTitle).slice(0, 300) || fallbackTitle, publisher: host, url, publishedAt, text };
+    } catch (error) {
+      diagnostics.push(host + ": Reader gagal (" + errorLabel(error) + "; direct: " + reason + ")");
+      return null;
+    }
+  };
   try {
     const fetched = await fetchPublicUrl(url, { headers: { Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.7", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(9000) }, budget);
     const response = fetched.response;
     const finalUrl = safeUrl(fetched.url) || url;
-    const host = publisherFromUrl(finalUrl, "unknown");
-    if (!response.ok) { await response.body?.cancel(); diagnostics.push(host + ": HTTP " + response.status); return null; }
+    const finalHost = publisherFromUrl(finalUrl, host);
+    if (!response.ok) { await response.body?.cancel(); return await readViaReader("HTTP " + response.status); }
     const contentType = response.headers.get("content-type") || "";
-    if (!contentType.includes("text/html") && !contentType.includes("xml")) { diagnostics.push(host + ": tipe konten " + (contentType || "tidak diketahui")); return null; }
+    if (!contentType.includes("text/html") && !contentType.includes("xml")) {
+      await response.body?.cancel();
+      return await readViaReader("tipe konten " + (contentType || "tidak diketahui"));
+    }
     const html = await readLimitedText(response, 1_200_000);
     const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || fallbackTitle;
     const text = extractArticle(html);
-    if (text.length < 350) { diagnostics.push(host + ": isi artikel hanya " + text.length + " karakter setelah ekstraksi"); return null; }
-    diagnostics.push(host + ": berhasil dibaca (" + text.length + " karakter)");
-    return { title: decodeHtml(title).slice(0, 300) || fallbackTitle, publisher: host || fallbackPublisher, url: finalUrl, publishedAt, text };
+    if (text.length < 350) return await readViaReader("ekstraksi langsung hanya " + text.length + " karakter");
+    diagnostics.push(finalHost + ": berhasil dibaca langsung (" + text.length + " karakter)");
+    return { title: decodeHtml(title).slice(0, 300) || fallbackTitle, publisher: finalHost || host, url: finalUrl, publishedAt, text };
   } catch (error) {
-    const message = error instanceof Error ? error.name : "FetchError";
-    diagnostics.push(publisherFromUrl(url, "unknown") + ": " + message);
-    return null;
+    return await readViaReader(errorLabel(error));
   }
 }
 
@@ -395,22 +441,27 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   // Free multi-provider search: Google News and Bing News where reachable, plus GDELT as a separate fallback.
   const fetchBudget: FetchBudget = { remaining: 44 };
   const selectedQueries = searchQueries.slice(0, 2);
-  const searchRequests = selectedQueries.flatMap((query) => [
-    { provider: "Google News", url: "https://news.google.com/rss/search?q=" + encodeURIComponent(query) + "&hl=id&gl=ID&ceid=ID:id" },
+  const searchRequests = selectedQueries.flatMap((query, index) => [
+    { provider: "Google News ID", url: "https://news.google.com/rss/search?q=" + encodeURIComponent(query) + "&hl=id&gl=ID&ceid=ID:id" },
     { provider: "Bing News", url: "https://www.bing.com/news/search?q=" + encodeURIComponent(query) + "&format=rss&setmkt=id-ID" },
+    ...(index === 0 ? [{ provider: "Google News global", url: "https://news.google.com/rss/search?q=" + encodeURIComponent(query) + "&hl=en-US&gl=US&ceid=US:en" }] : []),
   ]);
   const searchDiagnostics: string[] = [];
   const searchResults = await Promise.allSettled(searchRequests.map(async ({ provider, url }) => {
-    const { response } = await fetchPublicUrl(url, { headers: { Accept: "application/rss+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(7500) }, fetchBudget);
-    if (!response.ok) { await response.body?.cancel(); searchDiagnostics.push(provider + " HTTP " + response.status); return []; }
-    const xml = await readLimitedText(response, 600_000);
-    if (XMLValidator.validate(xml) !== true) throw new Error("Malformed search RSS XML.");
-    const items = provider === "Bing News" ? parseBingNews(xml) : provider === "Google News" ? parseGoogleNews(xml) : parsePublisherFeed(xml, "GDELT");
-    searchDiagnostics.push(provider + ": " + items.length + " hasil");
-    return items;
+    try {
+      const { response } = await fetchPublicUrl(url, { headers: { Accept: "application/rss+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(7500) }, fetchBudget);
+      if (!response.ok) { await response.body?.cancel(); searchDiagnostics.push(provider + " HTTP " + response.status); return []; }
+      const xml = await readLimitedText(response, 600_000);
+      if (XMLValidator.validate(xml) !== true) throw new Error("Malformed search RSS XML.");
+      const items = provider === "Bing News" ? parseBingNews(xml) : parseGoogleNews(xml);
+      searchDiagnostics.push(provider + ": " + items.length + " hasil");
+      return items;
+    } catch (error) {
+      searchDiagnostics.push(provider + " gagal: " + errorLabel(error));
+      return [];
+    }
   }));
   const searchItems = searchResults.flatMap((result) => result.status === "fulfilled" ? result.value : []);
-  searchResults.forEach((result) => { if (result.status === "rejected") searchDiagnostics.push("Pencarian gagal: " + (result.reason instanceof Error ? result.reason.name : "FetchError")); });
   // GDELT is a conditional fallback: one request only when the primary news search is sparse.
   // Avoid parallel GDELT calls because its public DOC API applies request-rate limits.
   if (searchItems.length < 2) {
@@ -447,8 +498,9 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const candidates = [
     { url: primaryUrl, title, publisher: clean(idea.source, 200) || "Sumber berita pilihan", publishedAt: clean(idea.publishedAt, 100) },
     ...(idea.sourceType === "api" ? [] : [{ url: contextUrl, title: clean(idea.title, 300), publisher: clean(idea.contextSource, 200) || "Sumber kontekstual", publishedAt: "" }]),
-    ...feedItems.slice(0, 6),
-    ...searchItems.slice(0, 6).map((item) => ({ url: item.url, title: item.title, publisher: item.publisher, publishedAt: item.publishedAt })),
+    ...feedItems.slice(0, 3),
+    ...searchItems.slice(0, 4).map((item) => ({ url: item.url, title: item.title, publisher: item.publisher, publishedAt: item.publishedAt })),
+    ...feedItems.slice(3, 6),
   ].filter((item) => item.url);
   // Google News RSS links often share news.google.com before redirecting.
   // Deduplicate by full URL first; identify distinct publishers only after redirects.
