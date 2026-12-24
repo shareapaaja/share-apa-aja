@@ -15,7 +15,7 @@ type IdeaBrief = {
   research: { status: string; crossCheckSummary: string; sources: Array<{ title: string; publisher: string; url: string; publishedAt: string; excerpt: string }> };
   warnings: string[];
 };
-type Idea = { id: string; title: string; hook: string; summary: string; format: string; score: number; reason: string; category: string; sourceType?: "trend" | "news" | "api"; publishedAt?: string; source?: string; sourceUrl?: string; evidenceUrl?: string; articleUrl?: string; sourceExcerpt?: string; hashtag?: string; posts?: number; views?: number; rank?: number; trendPeriod?: string; checkedAt?: string; strongTrend?: boolean; freshnessLabel?: string; ageDays?: number | null; publisherScore?: number; contextSource?: string; contextUrl?: string; trendTopic?: string; creativeBrief?: IdeaBrief; selectedHook?: { type: string; text: string }; subcategories?: string[] };
+type Idea = { id: string; title: string; hook: string; summary: string; format: string; score: number; reason: string; category: string; sourceType?: "trend" | "news" | "api"; publishedAt?: string; source?: string; sourceUrl?: string; evidenceUrl?: string; articleUrl?: string; url?: string; link?: string; sourceExcerpt?: string; hashtag?: string; posts?: number; views?: number; rank?: number; trendPeriod?: string; checkedAt?: string; strongTrend?: boolean; freshnessLabel?: string; ageDays?: number | null; publisherScore?: number; contextSource?: string; contextUrl?: string; trendTopic?: string; creativeBrief?: IdeaBrief; selectedHook?: { type: string; text: string }; subcategories?: string[] };
 
 const categories: Category[] = [
   { slug: "alam", name: "Alam", icon: "🏞️", description: "Fenomena alam, bumi, iklim, lingkungan, dan ekosistem.", coverage: "Alam & lingkungan" },
@@ -134,7 +134,7 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
     if (!savedIdea || isAnalyzingIdea || savedIdea.creativeBrief) return;
     setIsAnalyzingIdea(true); setAnalysisError("");
     try {
-      const response = await fetch("/api/idea-analyze", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ idea: { ...savedIdea, articleUrl: savedIdea.evidenceUrl || savedIdea.articleUrl, sourceExcerpt: savedIdea.sourceExcerpt || savedIdea.summary, sourcePublisher: savedIdea.source }, sourceText, durationSeconds: 120 }) });
+      const response = await fetch("/api/idea-analyze", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ idea: { ...savedIdea, evidenceUrl: savedIdea.evidenceUrl || savedIdea.articleUrl || savedIdea.url || savedIdea.link, articleUrl: savedIdea.evidenceUrl || savedIdea.articleUrl || savedIdea.url || savedIdea.link, url: savedIdea.evidenceUrl || savedIdea.articleUrl || savedIdea.url || savedIdea.link, sourceExcerpt: savedIdea.sourceExcerpt || savedIdea.summary, sourcePublisher: savedIdea.source }, sourceText, durationSeconds: 120 }) });
       const payload = await response.json() as { brief?: IdeaBrief; error?: string; research?: { selectedArticleUrlProvided?: boolean; selectedIdeaSourceType?: string; selectedArticleHost?: string; searchResultsCount?: number; sourcesFound?: number; fetchableArticles?: number; sourcesReadCount?: number; failedReads?: number; searchDiagnostics?: string[]; readDiagnostics?: string[]; coreSearchQuery?: string; researchMode?: string; riskReason?: string; requiredIndependentSources?: number } };
       if (!response.ok || !payload.brief) {
         const diagnostics = payload.research;
@@ -193,7 +193,7 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
           title: item.title, hook: "Apa hal paling penting yang perlu dipahami dari kabar ini?",
           summary: item.summary || "Buka sumber asli untuk membaca konteks lengkap berita ini.", format: "Berita · explainer",
           score: 0, reason: `Relevansi kategori ${item.relevanceScore ?? "terverifikasi"} · sumber ${item.source}.`, category: selectedCategory.name,
-          sourceType: "news" as const, source: item.source, sourceUrl: item.sourceUrl, evidenceUrl: item.url, articleUrl: item.url, sourceExcerpt: item.summary,
+          sourceType: "news" as const, source: item.source, sourceUrl: item.sourceUrl, evidenceUrl: item.url || (item as any).link || (item as any).guid, articleUrl: item.url || (item as any).link || (item as any).guid, url: item.url || (item as any).link || (item as any).guid, link: item.url || (item as any).link || (item as any).guid, sourceExcerpt: item.summary,
           publishedAt: item.publishedAt, checkedAt: payload.fetchedAt, freshnessLabel: item.freshnessLabel, ageDays: item.ageDays, publisherScore: item.publisherScore }));
       const apiIdeas = (payload.apiIdeas || []).filter((item: any) => !focus || (item.title + " " + item.summary).toLocaleLowerCase("id-ID").includes(focus))
         .map((item: any, index: number) => ({ id: "api-" + selectedCategory.slug + "-" + index,
