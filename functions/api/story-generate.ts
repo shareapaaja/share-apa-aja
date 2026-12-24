@@ -1,7 +1,7 @@
 interface Env {
   AI?: { run: (model: string, input: Record<string, unknown>) => Promise<{ response?: string; [key: string]: unknown }> };
 }
-const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+const MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const MAX_OUTPUT_TOKENS = 5000;
 const PHASES = [
   { id: "phase-1", title: "Hook & Open Loop", snyder: "Opening Image", mckee: "Inciting Incident", fn: "Buka dengan mitos, pertanyaan, fakta mengejutkan, atau masalah yang relevan; tanam satu pertanyaan belajar yang spesifik untuk dijawab di akhir." },
