@@ -447,37 +447,76 @@ KELUARAN JSON VALID SAJA: {"title":"...","premise":"...","audiencePromise":"..."
       parsed = extractModelJson(result);
     }
     let qualityWarnings: string[] = [];
+    let isAutoRewritten = false;
     if (mode === "generate" || mode === "revise-script") {
       let candidateSections = getSections(parsed);
       if (candidateSections.length === 5 && candidateSections.every((section) => section && typeof section.script === "string" && section.script.trim().length > 0)) {
-        const issues = narrativeQualityIssues(candidateSections, personaMode, savedStrategy);
-        if (issues.length > 0) {
-          const repairPrompt = "Revisi kualitas naskah berikut. Pertahankan lima fase, durasi target " + totalSeconds + " detik, dan semua fakta yang tersedia. Jangan menambah fakta baru. Pertahankan persona " + NARRATIVE_MODES[personaMode].label + " serta strategi " + NARRATIVE_STRATEGIES[savedStrategy].label + " secara nyata, bukan hanya label. Perkuat hook sesuai persona; ubah diksi formal menjadi bahasa VO sehari-hari; hapus pengulangan gagasan; buat closing kontekstual; dan pastikan payoff menjawab pembuka dengan wawasan baru. Untuk Contrarian, jangan mengarang kepercayaan publik—pakai kontras faktual yang tersedia. Untuk Contradiction Loop, tunjukkan dua gagasan bersumber, pertanyaan hubungan, mekanisme, lalu pengungkapan/payoff. Jika sumber tidak mendukung, jangan paksakan. Setiap kalimat harus menambah informasi, sebab-akibat, konsekuensi, atau perkembangan; jangan sekadar mengganti kata dengan sinonim. Target panjang " + wordRange.min + "–" + wordRange.max + " kata. Masalah: " + issues.join(" ") + "\n\nNARRATIVE STYLE PERSONA YANG WAJIB DIPERTAHANKAN:\n" + styleInstruction + "\nIDE/KONTEKS: " + JSON.stringify(ideaContext) + "\nNASKAH: " + JSON.stringify(candidateSections) + "\nKembalikan JSON valid dengan sections tepat lima objek berurutan phase-1 sampai phase-5; pertahankan field script, duration, narrative, transition, subBeats.";
-          const repaired = await env.AI.run(MODEL, {
-            messages: [
-              { role: "system", content: "Anda editor naskah senior. Hilangkan repetisi dan perkuat payoff tanpa mengarang fakta. Keluarkan JSON valid saja." },
-              { role: "user", content: repairPrompt },
-            ],
-            response_format: { type: "json_object" },
-            max_tokens: maxTokens,
-            temperature: 0.35,
-            top_p: 0.8,
-          });
-          const repairedParsed = extractModelJson(repaired);
-          const repairedSections = getSections(repairedParsed);
-          if (repairedSections.length === 5 && repairedSections.every((section) => section && typeof section.script === "string" && section.script.trim().length > 0)) {
-            candidateSections = repairedSections.map((section: any, index: number) => ({
-              ...candidateSections[index],
-              ...section,
-              narrative: clean(section.narrative, 1600) || clean(candidateSections[index]?.narrative, 1600),
-              transition: clean(section.transition, 1000) || clean(candidateSections[index]?.transition, 1000),
-              subBeats: Array.isArray(section.subBeats) && section.subBeats.length ? section.subBeats : candidateSections[index]?.subBeats,
-            }));
-            parsed = { ...parsed, sections: candidateSections };
+        const initialIssues = narrativeQualityIssues(candidateSections, personaMode, savedStrategy);
+        const rewriteTriggers = initialIssues.filter((warning) =>
+          /pengulangan|mengulang gagasan|terlalu mirip|diksi formal|formal\/akademis|terlalu formal|bahasa formal/i.test(warning)
+        );
+        qualityWarnings = initialIssues;
+        if (rewriteTriggers.length > 0) {
+          const rewritePrompt = [
+            "Kamu adalah Editor Naskah Voiceover (VO) profesional untuk media sosial berbahasa Indonesia.",
+            "Perbaiki draf ini satu kali berdasarkan catatan evaluator. Ini adalah revisi penyuntingan, bukan penulisan ulang bebas.",
+            "",
+            "PERSONA DAN STRATEGI WAJIB DIPERTAHANKAN:",
+            styleInstruction,
+            "",
+            "MASALAH YANG HARUS DIPERBAIKI:",
+            ...rewriteTriggers.map((warning) => "- " + warning),
+            "",
+            "ATURAN KERAS REVISI:",
+            "1. Hapus kalimat atau gagasan yang berulang antarbagian. Setiap paragraf harus membawa informasi atau perkembangan baru.",
+            "2. Ubah diksi kaku/formal seperti 'dipresentasikan', 'dengan demikian', 'signifikan', 'alternatif', 'mempengaruhi', 'merupakan', dan 'dapat disimpulkan' menjadi bahasa lisan yang santai dan alami. Jangan mengganti istilah teknis jika penggantinya membuat fakta menjadi keliru.",
+            "3. Dilarang menambah fakta, angka, kutipan, sebab-akibat, dampak, opini publik, contoh nyata, atau klaim apa pun di luar draf awal dan konteks sumber.",
+            "4. Pertahankan inti fakta, ketidakpastian sumber, hook terpilih, persona, strategi, dan fungsi lima fase. Jangan mengubah persona atau strategi.",
+            "5. Naskah boleh menjadi lebih pendek dan padat. Jangan mengejar durasi atau jumlah kata dengan mengulang gagasan. Lima objek fase tetap dipertahankan sebagai struktur internal; tiap fase harus tetap berisi teks yang bermakna.",
+            "6. Jangan membuat CTA baru yang tidak realistis. Jangan mengubah gaya narasi menjadi generik.",
+            "7. Keluarkan JSON valid saja dengan objek sections tepat lima bagian berurutan phase-1 sampai phase-5. Pertahankan field duration, script, narrative, transition, dan subBeats.",
+            "",
+            "DRAF AWAL:",
+            JSON.stringify(candidateSections),
+            "",
+            "KONTEKS SUMBER/IDE (gunakan hanya untuk memeriksa kesetiaan fakta, bukan menambah fakta):",
+            JSON.stringify(ideaContext),
+          ].join("\n");
+          try {
+            const rewritten = await env.AI.run(MODEL, {
+              messages: [
+                { role: "system", content: "Anda editor naskah VO bahasa Indonesia yang ringkas, tajam, natural, anti-pengulangan, dan sangat setia pada fakta sumber. Pertahankan persona serta strategi narasi yang diberikan. Jangan menambah fakta. Keluarkan JSON valid saja." },
+                { role: "user", content: rewritePrompt },
+              ],
+              response_format: { type: "json_object" },
+              max_tokens: maxTokens,
+              temperature: 0.3,
+              top_p: 0.75,
+            });
+            const rewrittenParsed = extractModelJson(rewritten);
+            const rewrittenSections = getSections(rewrittenParsed);
+            const validRewrite = rewrittenSections.length === 5 &&
+              rewrittenSections.every((section) => section && typeof section.script === "string" && section.script.trim().length >= 35);
+            if (validRewrite) {
+              candidateSections = rewrittenSections.map((section: any, index: number) => ({
+                ...candidateSections[index],
+                ...section,
+                narrative: clean(section.narrative, 1600) || clean(candidateSections[index]?.narrative, 1600),
+                transition: clean(section.transition, 1000) || clean(candidateSections[index]?.transition, 1000),
+                subBeats: Array.isArray(section.subBeats) && section.subBeats.length ? section.subBeats : candidateSections[index]?.subBeats,
+              }));
+              parsed = { ...parsed, sections: candidateSections };
+              isAutoRewritten = true;
+              qualityWarnings = narrativeQualityIssues(candidateSections, personaMode, savedStrategy);
+            } else {
+              qualityWarnings = [...initialIssues, "Revisi otomatis tidak menghasilkan struktur lima fase yang valid; naskah awal dipertahankan."];
+            }
+          } catch {
+            qualityWarnings = [...initialIssues, "Revisi otomatis gagal diproses; naskah awal dipertahankan."];
           }
-          qualityWarnings = narrativeQualityIssues(candidateSections, personaMode, savedStrategy);
-          if (qualityWarnings.length) qualityWarnings = ["Pemeriksaan otomatis masih mendeteksi kemungkinan pengulangan; tinjau naskah sebelum disetujui.", ...qualityWarnings].slice(0, 5);
         }
+      } else {
+        qualityWarnings = ["Pemeriksaan kualitas dilewati karena struktur lima fase dari model belum lengkap."];
       }
     }
     if (mode === "generate") {
@@ -492,7 +531,7 @@ KELUARAN JSON VALID SAJA: {"title":"...","premise":"...","audiencePromise":"..."
           sections, totalSeconds, narrativeStyle,
           wordCount: countWords(sections.map((section) => section.script).join(" ")),
           wordTarget: { min: wordRange.min, max: wordRange.max, target: wordRange.target },
-          warnings: [...(Array.isArray(parsed.warnings) ? parsed.warnings.map((item: unknown) => clean(item, 500)).filter(Boolean).slice(0, 7) : []), ...(countWords(sections.map((section) => section.script).join(" ")) < wordRange.min * 0.9 ? ["Naskah lebih pendek dari target durasi; pertimbangkan memperluas konteks hanya jika sumber mendukung."] : countWords(sections.map((section) => section.script).join(" ")) > wordRange.max * 1.25 ? ["Naskah lebih panjang dari target durasi; pertimbangkan pemadatan tanpa menghapus lima fungsi cerita."] : []), ...qualityWarnings].slice(0, 8),
+          warnings: [...(Array.isArray(parsed.warnings) ? parsed.warnings.map((item: unknown) => clean(item, 500)).filter(Boolean).slice(0, 7) : []), ...(countWords(sections.map((section) => section.script).join(" ")) < wordRange.min * 0.9 ? ["Naskah lebih pendek dari target durasi; pertimbangkan memperluas konteks hanya jika sumber mendukung."] : countWords(sections.map((section) => section.script).join(" ")) > wordRange.max * 1.25 ? ["Naskah lebih panjang dari target durasi; pertimbangkan pemadatan tanpa menghapus lima fungsi cerita."] : []), ...qualityWarnings].slice(0, 8),\n          isAutoRewritten,
         },
         model: MODEL,
       });
@@ -503,7 +542,7 @@ KELUARAN JSON VALID SAJA: {"title":"...","premise":"...","audiencePromise":"..."
       const sections = normalizeSections(rawSections, totalSeconds);
       if (sections.some((section) => section.script.length < 35)) throw new Error("Salah satu bagian hasil revisi terlalu pendek.");
       const script = sections.map((section) => section.script).join("\n\n");
-      return json({ script, sections, totalSeconds, warnings: qualityWarnings, model: MODEL });
+      return json({ script, sections, totalSeconds, warnings: qualityWarnings, isAutoRewritten, model: MODEL });
     }
     const index = PHASES.findIndex((phase) => phase.id === body.targetPhaseId);
     const revised = parsed.section || parsed;
