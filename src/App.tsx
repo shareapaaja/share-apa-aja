@@ -297,11 +297,6 @@ type StoryDraft = { sections: StorySection[]; totalSeconds: number; title?: stri
 
 
 type NarrativeModeId = "detective_mystery" | "object_pov" | "contrarian" | "raw_slice_of_life";
-type NarrativeStrategyId = "in_media_res" | "trojan_horse" | "pov_narrative" | "contradiction_loop";
-const modeStrategies: Record<NarrativeModeId, NarrativeStrategyId[]> = {
-  detective_mystery: ["in_media_res", "trojan_horse"], object_pov: ["pov_narrative"],
-  contrarian: ["contradiction_loop"], raw_slice_of_life: ["trojan_horse", "in_media_res"],
-};
 function randomNarrativeMode(category: string, previous: string): NarrativeModeId {
   const value = category.toLocaleLowerCase("id-ID");
   let pool: NarrativeModeId[] = ["detective_mystery", "object_pov", "contrarian", "raw_slice_of_life"];
