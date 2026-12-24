@@ -199,6 +199,28 @@ function titleSimilarityScore(articleTitle: string, targetTitle: string): number
   return overlap / Math.min(target.size, candidate.size);
 }
 
+function classifyResearchRisk(category: string): "high" | "low" | "standard" {
+  const value = category.toLowerCase();
+  if (/kesehatan|kebugaran|medis|medical|health|fitness|obat|farmasi|nutrisi|diet|mental health/.test(value)) return "high";
+  if (/fesyen|fashion|kecantikan|beauty|humor|komedi|seni kreatif|creative arts|makanan|minuman|food|beverage/.test(value)) return "low";
+  return "standard";
+}
+function buildComparisonQueries(title: string): string[] {
+  const stop = new Set([
+    "yang","dan","atau","untuk","dari","dengan","pada","dalam","setelah","sebelum","tentang","karena","hingga","terhadap",
+    "the","and","for","from","with","after","before","about","into","over","under","what","when","where","why","how",
+    "this","that","these","those","could","would","should","their","there","study","research","researchers","says","said"
+  ]);
+  const words = title.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word.length > 2 && !stop.has(word));
+  const unique = [...new Set(words)].slice(0, 5);
+  if (!unique.length) return title.trim() ? [title.trim().split(/\s+/).slice(0, 5).join(" ")] : [];
+  const primary = unique.join(" ");
+  const compact = unique.slice(0, 4).join(" ");
+  return [...new Set([primary, compact].filter(Boolean))];
+}
+
 async function readSource(urlValue: string, fallbackTitle: string, fallbackPublisher: string, publishedAt: string, diagnostics: string[]): Promise<ResearchSource | null> {
   const url = safeUrl(urlValue);
   if (!url) { diagnostics.push("URL sumber tidak valid atau ditolak."); return null; }
@@ -239,9 +261,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const primaryUrl = safeUrl(clean(idea.evidenceUrl, 1000)) || safeUrl(clean(idea.articleUrl, 1000));
   const contextUrl = safeUrl(clean(idea.contextUrl, 1000));
   // idea.sourceUrl is the publisher RSS feed URL, not the selected article URL; never fetch it as article evidence.
-  const normalizedWords = title.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((word) => word.length > 3 && !["that","could","with","from","this","into","their","about","after","before","study","researchers"].includes(word));
-  const broadQuery = normalizedWords.slice(0, 10).join(" ");
-  const searchQueries = [...new Set([title, broadQuery, normalizedWords.slice(0, 6).join(" ")].filter(Boolean))];
+  // Keep comparison searches concise: never send a long headline verbatim to Google/Bing News.
+  const searchQueries = buildComparisonQueries(title);
   // Google News can return HTTP 503 from Cloudflare Workers egress. Use Bing News RSS as an independent fallback, not a paid API.
   const selectedQueries = searchQueries.slice(0, 2);
   const searchRequests = selectedQueries.flatMap((query) => [
@@ -300,12 +321,32 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     return true;
   });
   const sourceDomains = new Set(sources.map((item) => publisherFromUrl(item.url, item.publisher)));
-  if (sources.length < 2 || sourceDomains.size < 2) {
+  const category = clean(idea.category, 120);
+  const riskTier = classifyResearchRisk(category);
+  const requiredIndependentSources = riskTier === "low" ? 1 : 2;
+  const primaryUrlHost = primaryUrl ? publisherFromUrl(primaryUrl, "unknown").toLowerCase() : "";
+  const primaryUrlRead = !!primaryUrl && readCandidates.some((item) => {
+    const readHost = publisherFromUrl(item.url, item.publisher).toLowerCase();
+    return item.url === primaryUrl || (primaryUrlHost && readHost === primaryUrlHost);
+  });
+  const sourceTextValid = sourceText.replace(/\s+/g, " ").trim().length >= 350;
+  const hasReadablePrimaryMaterial = primaryUrlRead || sourceTextValid;
+  const hasEnoughIndependentSources = sources.length >= requiredIndependentSources && sourceDomains.size >= requiredIndependentSources;
+  const hasEnoughEvidence = hasEnoughIndependentSources && (riskTier !== "low" || hasReadablePrimaryMaterial);
+  if (!hasEnoughEvidence) {
+    const requirement = riskTier === "high"
+      ? "Kategori berisiko tinggi membutuhkan minimal dua sumber independen yang berhasil dibaca."
+      : riskTier === "low"
+        ? "Kategori ringan membutuhkan minimal satu sumber terverifikasi serta primaryUrl atau sourceText yang valid dan terbaca."
+        : "Kategori ini tetap membutuhkan minimal dua sumber independen yang berhasil dibaca.";
     return json({
-      error: "Riset belum memiliki cukup bukti independen untuk membuat Creative Brief. Saya berhasil membaca " + sources.length + " sumber. Coba lagi nanti. Materi tambahan pengguna dapat memberi konteks, tetapi tidak menggantikan kewajiban riset dari sumber independen.",
-      research: { status: "insufficient_evidence", sourcesRead: sources.map(({ title, publisher, url, publishedAt, text }) => ({ title, publisher, url, publishedAt, excerpt: text.slice(0, 500) })), selectedArticleUrlProvided: !!primaryUrl, selectedArticleHost: primaryUrl ? publisherFromUrl(primaryUrl, "unknown") : "none", searchResultsCount: searchItems.length, sourcesFound: unique.length, fetchableArticles: readCandidates.length, sourcesReadCount: sources.length, failedReads: unique.length - readCandidates.length, requiredIndependentSources: 2, searchDiagnostics: searchDiagnostics.slice(0, 12), readDiagnostics: readDiagnostics.slice(0, 12) }
+      error: "Riset belum memiliki cukup bukti untuk membuat Creative Brief. " + requirement + " Berhasil membaca " + sources.length + " sumber independen.",
+      research: { status: "insufficient_evidence", riskTier, sourcesRead: sources.map(({ title, publisher, url, publishedAt, text }) => ({ title, publisher, url, publishedAt, excerpt: text.slice(0, 500) })), selectedArticleUrlProvided: !!primaryUrl, selectedArticleUrlRead: primaryUrlRead, sourceTextValid, selectedArticleHost: primaryUrl ? publisherFromUrl(primaryUrl, "unknown") : "none", searchResultsCount: searchItems.length, searchQueries, sourcesFound: unique.length, fetchableArticles: readCandidates.length, sourcesReadCount: sources.length, failedReads: unique.length - readCandidates.length, requiredIndependentSources, searchDiagnostics: searchDiagnostics.slice(0, 12), readDiagnostics: readDiagnostics.slice(0, 12) }
     }, 422);
   }
+  const crossCheckInstruction = requiredIndependentSources === 2
+    ? "${crossCheckInstruction}"
+    : "- Kategori ini berisiko ringan: minimal satu sumber berhasil dibaca sudah memenuhi ambang. Jangan mengklaim cross-check lintas penerbit; jelaskan bahwa verifikasi hanya berdasarkan satu sumber jika memang hanya satu sumber tersedia.";
   const source = {
     title,
     summary: clean(idea.summary, 5000),
