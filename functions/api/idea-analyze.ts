@@ -365,14 +365,15 @@ function fallbackPublisherFeeds(category: string): Array<{ publisher: string; ur
     { publisher: "Phys.org", url: "https://phys.org/rss-feed/" },
   ];
 }
-function titleSimilarityScore(articleTitle: string, targetTitle: string): number {
-  const stop = new Set(["study","examines","researchers","research","could","would","about","after","before","their","there","these","those","people","using","with","from","into","yang","dari","untuk","pada","dengan","tentang","dalam","oleh","sebuah","this","that"]);
-  const tokens = (value: string) => value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^\p{L}\p{N}]+/u).filter((x) => x.length > 3 && !stop.has(x));
-  const target = new Set(tokens(targetTitle));
-  const candidate = new Set(tokens(articleTitle));
-  if (!target.size || !candidate.size) return 0;
-  const overlap = [...target].filter((x) => candidate.has(x)).length;
-  return overlap / Math.min(target.size, candidate.size);
+function candidateMayBeRelated(articleText: string, targetText: string): boolean {
+  const stop = new Set(["makeup","artist","favorite","slathered","secret","staple","hollywood","sets","what","about","with","from","this","that","yang","untuk","dari","pada","dengan","tentang"]);
+  const tokens = (value: string) => [...new Set(value.toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").split(/[^\\p{L}\\p{N}]+/u).filter((word) => word.length > 3 && !stop.has(word)))];
+  const target = tokens(targetText);
+  const candidate = new Set(tokens(articleText));
+  const shared = target.filter((word) => candidate.has(word));
+  // Deliberately permissive pre-filter: one distinctive anchor or two shared terms
+  // is enough to try reading the article. The full article is verified afterward.
+  return shared.some((word) => word.length >= 6) || shared.length >= 2;
 }
 
 async function readSource(urlValue: string, fallbackTitle: string, fallbackPublisher: string, publishedAt: string, diagnostics: string[], budget: FetchBudget): Promise<ResearchSource | null> {
@@ -455,67 +456,48 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const normalizedWords = ideaContext.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((word) => word.length > 3 && !["that","could","with","from","this","into","their","about","after","before","study","researchers","yang","dari","untuk","pada","dengan","tentang","dalam","sebuah","adalah"].includes(word));
   const broadQuery = normalizedWords.slice(0, 12).join(" ");
   const searchQueries = [...new Set([title, broadQuery].filter(Boolean))];
-  // Free multi-provider search: Google News and Bing News where reachable, plus GDELT as a separate fallback.
-  const fetchBudget: FetchBudget = { remaining: 44 };
-  const selectedQueries = searchQueries.slice(0, 2);
-  const searchRequests = selectedQueries.flatMap((query, index) => [
-    { provider: "Google News ID", url: "https://news.google.com/rss/search?q=" + encodeURIComponent(query) + "&hl=id&gl=ID&ceid=ID:id" },
-    { provider: "Bing News ID", url: "https://www.bing.com/news/search?q=" + encodeURIComponent(query) + "&format=rss&setmkt=id-ID" },
-    ...(index === 0 ? [
-      { provider: "Google News global", url: "https://news.google.com/rss/search?q=" + encodeURIComponent(query) + "&hl=en-US&gl=US&ceid=US:en" },
-      { provider: "Google News legacy", url: "https://news.google.com/news/rss/search?q=" + encodeURIComponent(query) + "&hl=en-US&gl=US" },
-      { provider: "Bing News global", url: "https://www.bing.com/news/search?q=" + encodeURIComponent(query) + "&format=rss&setmkt=en-US" },
-    ] : []),
-  ]);
+  // Lightweight discovery: one Google News query, then category RSS feeds only
+  // until a plausible independent publisher is found. No Bing/GDELT fan-out.
+  const fetchBudget: FetchBudget = { remaining: 24 };
   const searchDiagnostics: string[] = [];
-  const searchResults = await Promise.allSettled(searchRequests.map(async ({ provider, url }) => {
-    try {
-      const { response } = await fetchPublicUrl(url, { headers: { Accept: "application/rss+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(7500) }, fetchBudget);
-      if (!response.ok) { await response.body?.cancel(); searchDiagnostics.push(provider + " HTTP " + response.status); return []; }
-      const xml = await readLimitedText(response, 600_000);
-      if (XMLValidator.validate(xml) !== true) throw new Error("Malformed search RSS XML.");
-      const items = provider === "Bing News" ? parseBingNews(xml) : parseGoogleNews(xml);
-      searchDiagnostics.push(provider + ": " + items.length + " hasil");
-      return items;
-    } catch (error) {
-      searchDiagnostics.push(provider + " gagal: " + errorLabel(error));
-      return [];
+  const searchItems: SearchCandidate[] = [];
+  try {
+    const query = title || broadQuery;
+    const searchUrl = "https://news.google.com/rss/search?q=" + encodeURIComponent(query) + "&hl=en-US&gl=US&ceid=US:en";
+    const { response } = await fetchPublicUrl(searchUrl, {
+      headers: { Accept: "application/rss+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" },
+      signal: AbortSignal.timeout(6500)
+    }, fetchBudget);
+    if (!response.ok) { await response.body?.cancel(); searchDiagnostics.push("Google News HTTP " + response.status); }
+    else {
+      const xml = await readLimitedText(response, 400_000);
+      if (XMLValidator.validate(xml) !== true) throw new Error("Malformed Google News RSS XML.");
+      searchItems.push(...parseGoogleNews(xml).slice(0, 5));
+      searchDiagnostics.push("Google News: " + searchItems.length + " kandidat");
     }
-  }));
-  const searchItems = searchResults.flatMap((result) => result.status === "fulfilled" ? result.value : []);
-  // GDELT is a conditional fallback: one request only when the primary news search is sparse.
-  // Avoid parallel GDELT calls because its public DOC API applies request-rate limits.
-  if (searchItems.length < 2) {
-    try {
-      const gdeltUrl = "https://api.gdeltproject.org/api/v2/doc/doc?query=" + encodeURIComponent(broadQuery || title) + "&mode=artlist&format=rss&maxrecords=20&sort=datedesc";
-      const { response } = await fetchPublicUrl(gdeltUrl, { headers: { Accept: "application/rss+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(12000) }, fetchBudget);
-      if (!response.ok) { await response.body?.cancel(); searchDiagnostics.push("GDELT HTTP " + response.status); }
-      else {
-        const xml = await readLimitedText(response, 600_000);
-        if (XMLValidator.validate(xml) !== true) throw new Error("Malformed GDELT RSS XML.");
-        const gdeltItems = parsePublisherFeed(xml, "GDELT");
-        searchItems.push(...gdeltItems);
-        searchDiagnostics.push("GDELT: " + gdeltItems.length + " hasil");
-      }
-    } catch (error) { searchDiagnostics.push("GDELT gagal: " + (error instanceof Error ? error.name : "FetchError")); }
-  }
+  } catch (error) { searchDiagnostics.push("Google News gagal: " + errorLabel(error)); }
+
   const categoryFeeds = fallbackPublisherFeeds(clean(idea.category, 120));
-  const feedResults = await Promise.allSettled(categoryFeeds.map(async (feed) => {
-    const { response } = await fetchPublicUrl(feed.url, { headers: { Accept: "application/rss+xml, application/atom+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(6500) }, fetchBudget);
-    if (!response.ok) { await response.body?.cancel(); throw new Error("HTTP " + response.status); }
-    const xml = await readLimitedText(response, 500_000);
-    if (XMLValidator.validate(xml) !== true) throw new Error("Malformed publisher RSS/Atom XML.");
-    return { feed, items: parsePublisherFeed(xml, feed.publisher) };
-  }));
   const feedItems: SearchCandidate[] = [];
-  feedResults.forEach((result, index) => {
-    if (result.status === "fulfilled") {
-      const matched = result.value.items.map((item) => ({ ...item, matchScore: titleSimilarityScore(item.title + " " + (item.summary || ""), ideaContext) }))
-        .filter((item) => item.matchScore >= 0.18).sort((a, b) => b.matchScore - a.matchScore).slice(0, 5);
+  const primaryDomain = primaryUrl ? registrableDomain(publisherFromUrl(primaryUrl, "")) : "";
+  for (const feed of categoryFeeds) {
+    if (primaryDomain && registrableDomain(publisherFromUrl(feed.url, feed.publisher)) === primaryDomain) continue;
+    try {
+      const { response } = await fetchPublicUrl(feed.url, {
+        headers: { Accept: "application/rss+xml, application/atom+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" },
+        signal: AbortSignal.timeout(4500)
+      }, fetchBudget);
+      if (!response.ok) { await response.body?.cancel(); searchDiagnostics.push(feed.publisher + " RSS HTTP " + response.status); continue; }
+      const xml = await readLimitedText(response, 350_000);
+      if (XMLValidator.validate(xml) !== true) throw new Error("Malformed publisher RSS/Atom XML.");
+      const items = parsePublisherFeed(xml, feed.publisher);
+      const matched = items.filter((item) => candidateMayBeRelated(item.title + " " + (item.summary || ""), ideaContext)).slice(0, 3);
       feedItems.push(...matched);
-      searchDiagnostics.push(categoryFeeds[index].publisher + " RSS: " + result.value.items.length + " item, " + matched.length + " cocok");
-    } else searchDiagnostics.push(categoryFeeds[index].publisher + " RSS gagal: " + (result.reason instanceof Error ? result.reason.name : "FetchError"));
-  });
+      searchDiagnostics.push(feed.publisher + " RSS: " + items.length + " item, " + matched.length + " kandidat");
+      // One plausible additional publisher is enough; its article will be read and checked.
+      if (matched.length > 0) break;
+    } catch (error) { searchDiagnostics.push(feed.publisher + " RSS gagal: " + errorLabel(error)); }
+  }
   const candidates = [
     { url: primaryUrl, title, publisher: clean(idea.source, 200) || "Sumber berita pilihan", publishedAt: clean(idea.publishedAt, 100) },
     ...(idea.sourceType === "api" ? [] : [{ url: contextUrl, title: clean(idea.title, 300), publisher: clean(idea.contextSource, 200) || "Sumber kontekstual", publishedAt: "" }]),
@@ -533,19 +515,19 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     return true;
   }).slice(0, 8);
   const readDiagnostics: string[] = [];
-  const read: Array<ResearchSource | null> = [];
-  for (let offset = 0; offset < unique.length; offset += 5) {
-    const batch = await Promise.all(unique.slice(offset, offset + 5).map((item) => readSource(item.url, item.title, item.publisher, item.publishedAt, readDiagnostics, fetchBudget)));
-    read.push(...batch);
-  }
-  const readCandidates = read.filter((item): item is ResearchSource => !!item);
+  const readCandidates: ResearchSource[] = [];
   const seenPublishers = new Set<string>();
-  const sources = readCandidates.filter((item) => {
-    const publisher = registrableDomain(publisherFromUrl(item.url, item.publisher));
-    if (seenPublishers.has(publisher)) return false;
+  for (const item of unique) {
+    const result = await readSource(item.url, item.title, item.publisher, item.publishedAt, readDiagnostics, fetchBudget);
+    if (!result) continue;
+    const publisher = registrableDomain(publisherFromUrl(result.url, result.publisher));
+    if (seenPublishers.has(publisher)) continue;
     seenPublishers.add(publisher);
-    return true;
-  });
+    readCandidates.push(result);
+    // Stop as soon as the selected article and one independent article are readable.
+    if (readCandidates.length >= 2) break;
+  }
+  const sources = readCandidates;
   const sourceDomains = new Set(sources.map((item) => registrableDomain(publisherFromUrl(item.url, item.publisher))));
   if (sources.length < 2 || sourceDomains.size < 2) {
     return json({
