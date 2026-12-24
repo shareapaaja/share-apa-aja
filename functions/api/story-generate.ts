@@ -490,15 +490,14 @@ KELUARAN JSON VALID SAJA: {"title":"...","premise":"...","audiencePromise":"..."
       parsed = extractModelJson(result);
     } catch {
       const formatRecovery = await env.AI.run(MODEL, {
-      chat_template_kwargs: { enable_thinking: false },
+        chat_template_kwargs: { enable_thinking: false },
         messages: [
-          { role: "system", content: "Keluarkan satu objek JSON murni yang valid. Tanpa markdown, code fence, atau teks pengantar. Jangan menambah fakta." },
-          { role: "user", content: userPrompt + "\n\nPERBAIKAN FORMAT WAJIB: respons sebelumnya gagal dibaca sebagai JSON. Buat ulang sesuai FORMAT OUTPUT di atas. Pastikan objek lengkap dan sintaks valid." },
+          { role: "system", content: "Tugas pemulihan format. Keluarkan tepat satu objek JSON lengkap dan valid, tanpa markdown, code fence, komentar, atau teks pengantar. Ikuti skema yang diminta pengguna. Pertahankan seluruh isi dan fakta; jangan menambah fakta." },
+          { role: "user", content: userPrompt + "\n\nPEMULIHAN FORMAT: percobaan pertama tidak menghasilkan objek JSON yang dapat diparse. Jalankan ulang tugas yang sama dan prioritaskan sintaks JSON yang valid. Pastikan seluruh string di-escape dengan benar, seluruh kurung kurawal tertutup, dan keluaran dimulai dengan { serta berakhir dengan }. Jangan keluarkan teks lain." },
         ],
-        response_format: { type: "json_object" },
         max_tokens: maxTokens,
-        temperature: 0.2,
-        top_p: 0.7,
+        temperature: 0,
+        top_p: 0.1,
       });
       parsed = extractModelJson(formatRecovery);
     }
