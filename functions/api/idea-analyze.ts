@@ -374,7 +374,7 @@ function researchRisk(category: string, title: string, summary: string): { highR
   return { highRisk: false, reason: "topik umum" };
 }
 function buildCoreSearchQuery(title: string, summary: string): string {
-  const stop = new Set(["what","is","the","a","an","and","or","of","to","for","on","in","all","over","behind","with","from","this","that","artist","favorite","slathered","staple","secret","hollywood","sets","yang","dan","atau","dari","untuk","pada","dengan","tentang","ini","itu","adalah","sebagai","cara","fakta"]);
+  const stop = new Set(["what","is","the","a","an","and","or","of","to","for","on","in","all","over","behind","with","from","this","that","makeup","artist","favorite","slathered","staple","secret","hollywood","sets","yang","dan","atau","dari","untuk","pada","dengan","tentang","ini","itu","adalah","sebagai","cara","fakta"]);
   const tokens = (value: string) => value.normalize("NFKC").replace(/[^\p{L}\p{N}\s]/gu," ").split(/\s+/).filter((word) => word.length > 2 && !stop.has(word.toLowerCase()));
   const selected: string[] = [];
   for (const word of [...tokens(title), ...tokens(summary)]) {
@@ -569,12 +569,12 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     trendEvidence: clean(idea.reason, 1000),
   };
   const researchPack = sources.map(({ title, publisher, url, publishedAt, text }) => ({ title, publisher, url, publishedAt, text }));
-  const researchMode = requiredSources === 1 ? "single_source" : "cross_checked";
+  const researchMode = sources.length > 1 ? "cross_checked" : "single_source";
   const evidenceInstruction = requiredSources === 1
     ? "Cantumkan minimal satu bukti kutipan dari sumber yang berhasil dibaca. Jangan mengklaim verifikasi silang atau menyebut fakta sebagai terkonfirmasi lintas penerbit."
     : "Cantumkan minimal dua bukti kutipan dari dua penerbit/domain independen.";
   const crossCheckInstruction = requiredSources === 1
-    ? "Hanya satu sumber diwajibkan untuk topik ini. Jangan mengarang perbandingan sumber; jelaskan bahwa pembanding independen belum tersedia bila memang hanya satu sumber terbaca."
+    ? "Satu sumber utama cukup untuk topik ini. Gunakan sumber pembanding jika tersedia; jangan mengarang perbandingan sumber dan jelaskan keterbatasan jika hanya satu sumber terbaca."
     : "Bandingkan setidaknya dua penerbit/domain independen. Jika sumber saling berbeda, tampilkan perbedaan dan jangan memilih klaim tanpa dasar.";
   const prompt = `Bertindaklah sebagai Creative Producer & Idea Research Strategist untuk penemuan ide konten edukasi dan motivasi pendek untuk audiens Indonesia.
 TUGAS FASE 1 — PENCARI IDE: meneliti dan memverifikasi ide sesuai kategori terpilih, lalu menghasilkan Raw Seed internal dan tepat tiga saran hook edukatif untuk dipilih pengguna sebelum masuk ke Penulis Narasi Fase 2. Anda BUKAN penulis naskah.
@@ -703,12 +703,12 @@ Pilih bestHookIndex 0–2. Gunakan hanya sumber yang benar-benar diberikan. Jang
       },
       research: {
         status: researchMode,
-        crossCheckSummary: requiredSources === 1
-          ? "Berdasarkan " + sources.length + " sumber utama yang berhasil dibaca; verifikasi silang independen tidak diwajibkan untuk kategori ini."
+        crossCheckSummary: sources.length === 1
+          ? "Berdasarkan 1 sumber utama yang berhasil dibaca; verifikasi silang independen tidak diwajibkan untuk kategori ini."
           : asString(raw.research?.crossCheckSummary),
         sources: sources.map((item) => ({ title: item.title, publisher: item.publisher, url: item.url, publishedAt: item.publishedAt, excerpt: item.text.slice(0, 350) })),
       },
-      warnings: [...asStringArray(raw.warnings, 6), ...(requiredSources === 1 && sources.length === 1 ? ["Berdasarkan 1 sumber utama. Pembanding independen tidak berhasil/tidak diwajibkan; klaim dibatasi pada isi sumber ini."] : [])],
+      warnings: [...asStringArray(raw.warnings, 6), ...(sources.length === 1 ? ["Berdasarkan 1 sumber utama. Pembanding independen tidak berhasil/tidak diwajibkan; klaim dibatasi pada isi sumber ini."] : [])],
     };
     const verifiedEvidenceDomains = new Set(brief.rawSeed.evidence.map((item: { publisher: string; url: string }) => registrableDomain(publisherFromUrl(item.url, item.publisher))));
     const uniqueHookTexts = new Set(brief.hooks.map((hook: { type: string; text: string }) => hook.text.trim().toLocaleLowerCase("id-ID")).filter(Boolean));
