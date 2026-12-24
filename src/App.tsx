@@ -446,7 +446,7 @@ function StoryEngine({ idea, initialRecord, onBack, onHome, onLibrary, onVoice }
 
 
 
-type VoiceScene = { sceneId: number; sentenceCount: number; displayText: string; ttsText: string; emotion: string; deliveryStyle: string; voice_direction: string; narrativeRole?: string; speakingRate: number; pitch: string; audioDataUrl?: string; audioDurationSec?: number; sceneDurationSec?: number; status?: string };
+type VoiceScene = { sceneId: number; sentenceCount: number; displayText: string; ttsText: string; emotion: string; deliveryStyle: string; voice_direction: string; narrativeRole?: string; speakingRate: number; pitch: string; sentenceDirections?: Array<{ text: string; voice_direction?: string; deliveryStyle?: string; emotion?: string }>; audioDataUrl?: string; audioDurationSec?: number; sceneDurationSec?: number; status?: string };
 function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack, onHome, onDirector }: { script: string; duration: number; idea: Idea; category: string; narrativeStyle: string; onBack: () => void; onHome: () => void; onDirector: (script: string, duration: number, audioTimeline: VoiceScene[]) => void }) {
   const [scenes, setScenes] = useState<VoiceScene[]>([]);
   const [isDirecting, setIsDirecting] = useState(false);
@@ -470,7 +470,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
     if (isRendering || !scenes.length) return;
     setIsRendering(true); setError("");
     try {
-      const response = await fetch("/api/audio-generate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ scenes: scenes.map(({ sceneId, ttsText, emotion, deliveryStyle, voice_direction, speakingRate, pitch }) => ({ sceneId, ttsText, emotion, deliveryStyle, voice_direction, speakingRate, pitch })) }) });
+      const response = await fetch("/api/audio-generate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ scenes: scenes.map(({ sceneId, ttsText, emotion, deliveryStyle, voice_direction, narrativeRole, speakingRate, pitch, sentenceDirections }) => ({ sceneId, ttsText, emotion, deliveryStyle, voice_direction, narrativeRole, speakingRate, pitch, sentenceDirections })) }) });
       const payload = await response.json() as { scenes?: Array<{ sceneId: number; audioDataUrl: string; audioDurationSec: number; sceneDurationSec: number }>; error?: string };
       if (!response.ok || !Array.isArray(payload.scenes)) throw new Error(payload.error || "Gemini TTS belum berhasil membuat audio.");
       const byId = new Map(payload.scenes.map(item => [item.sceneId, item]));
