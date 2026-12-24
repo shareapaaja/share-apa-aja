@@ -11,45 +11,53 @@ const PHASES = [
   { id: "phase-5", title: "Payoff & Actionable Step", snyder: "Final Image", mckee: "Value Shift", fn: "Jawab Open Loop secara tuntas, tunjukkan perubahan pemahaman, lalu berikan satu langkah praktis yang relevan dan aman dilakukan audiens." },
 ] as const;
 const NARRATIVE_MODES = {
- detective_mystery:{label:"Detective / Mystery",description:"Bangun misteri dari petunjuk sumber secara bertahap dan ungkap inti edukasi pada 25% akhir video; jangan pernah menahan informasi keselamatan atau fakta penting yang perlu diketahui lebih awal."},
- object_pov:{label:"Object POV",description:"Gunakan sudut pandang orang pertama dari objek, makhluk, atau subjek relevan; tandai dramatisasi bila bukan kesaksian nyata."},
- contrarian:{label:"Contrarian",description:"Tantang anggapan yang benar-benar umum dalam lima detik pertama dengan data atau sumber yang dapat diperiksa. Jangan mengarang opini mayoritas atau memelintir data."},
- raw_slice_of_life:{label:"Raw Slice-of-Life",description:"Gunakan observasi sehari-hari yang lugas, jujur, ringan, dan boleh satir. Hindari bahasa puitis, metafora berlebihan, serta dramatisasi; arahan musik/produksi tetap di luar tugas Penulis Narasi."},
+ detective_mystery:{label:"Detective / Mystery",description:"Susun petunjuk investigasi bersumber, tahan pengungkapan inti edukasi sampai 25% terakhir, lalu jawab misteri dengan jelas. Jangan menunda informasi keselamatan atau fakta penting."},
+ object_pov:{label:"Object POV",description:"Objek/subjek utama menjadi narator orang pertama secara konsisten. Jelaskan mekanisme secara akurat; pengalaman batin rekaan harus jelas sebagai dramatisasi."},
+ contrarian:{label:"Contrarian",description:"Buka dengan kontras faktual yang tajam dan bersumber. Tantang klaim atau ekspektasi yang benar-benar ada; jangan menciptakan opini mayoritas atau mitos."},
+ raw_slice_of_life:{label:"Raw Slice-of-Life",description:"Gunakan obrolan sehari-hari yang jujur, lugas, sedikit satir, tidak puitis, tidak dramatis, dan tanpa motivasi klise."},
 } as const;
 const NARRATIVE_PERSONAS = {
  detective_mystery: [
   "GAYA NARASI: DETECTIVE / MYSTERY",
-  '- Perlakukan inti edukasi sebagai "rahasia atau teka-teki" yang baru boleh terpecahkan di 25% akhir video.',
-  '- Gunakan kata transisi investigasi secara alami: "Anehnya...", "Tapi begitu diteliti lebih dalam...", "Jawabannya ternyata tersembunyi di...".',
-  "- Jaga tensi tetap penasaran dan hindari nada menggurui.",
-  "- Bangun petunjuk secara jujur; jangan menciptakan misteri atau menahan informasi keselamatan dan fakta penting yang perlu diketahui lebih awal.",
- ].join("\n"),
+  "- Jadikan satu pertanyaan faktual sebagai misteri utama. Buka dengan petunjuk atau kejanggalan yang benar-benar ada di sumber.",
+  "- Pada sekitar 75% awal, berikan petunjuk dan singkirkan dugaan bertahap; jangan membocorkan jawaban inti atau mekanisme edukasi terlalu dini.",
+  "- Ungkap inti edukasi dan mekanismenya pada 25% terakhir, lalu jawab pertanyaan pembuka dengan tegas. Jangan berhenti sebagai cliffhanger.",
+  '- Gunakan transisi investigasi secara wajar seperti "Anehnya...", "Tapi begitu diteliti lebih dalam...", atau "Petunjuk berikutnya justru..."; jangan mengulang formula.',
+  "- Jaga rasa penasaran tanpa sensasi palsu atau detail yang tidak didukung.",
+  "- Peringatan, risiko, dan langkah perlindungan harus disampaikan segera saat relevan; jangan menahannya demi misteri.",
+ ].join("\\n"),
  contrarian: [
-  "GAYA NARASI: CONTRARIAN (PEMBANTAH MITOS)",
-  "- Buka dengan kontras konkret dalam 1–2 kalimat pertama; jangan mulai dengan pertanyaan akademis atau definisi.",
-  "- Bangun argumen dari klaim pembanding yang benar-benar tercatat di sumber/konteks, fakta yang mengoreksinya, lalu bukti atau alasan yang menjelaskan perbedaannya.",
-  "- Jika sumber tidak membuktikan kepercayaan umum, jangan menulis 'banyak orang percaya' atau menciptakan mitos. Gunakan kontras yang tersedia: ekspektasi vs kejadian, tujuan vs cara, atau dua fakta dari sumber.",
-  "- Nada tegas, cerdas, sedikit provokatif; gunakan kalimat lisan pendek. Jangan mengubah korelasi menjadi sebab-akibat.",
-  "- Jika bahan tidak mendukung pembantahan kuat, nyatakan batas informasi dengan jujur alih-alih mengarang lawan argumen.",
- ].join("\n"),
+  "GAYA NARASI: CONTRARIAN (KONTRAS FAKTUAL)",
+  "- Dua kalimat pertama harus menyajikan kontras konkret dan tajam; jangan mulai dengan pertanyaan akademis, definisi, atau pengantar.",
+  "- Susun alur: klaim/ekspektasi yang benar-benar tercatat → fakta sumber yang mengoreksi atau memperumitnya → bukti/alasan → implikasi proporsional.",
+  "- Jangan mengklaim 'semua orang', 'kebanyakan orang', atau 'banyak orang percaya' tanpa bukti eksplisit. Jangan menciptakan mitos agar bisa dibantah.",
+  "- Jika tidak ada kepercayaan umum yang terbukti, gunakan kontras sahih seperti tujuan vs hasil tercatat, tampilan vs proses, atau dua fakta yang berbeda.",
+  "- Nada tegas, cerdas, sedikit provokatif, dan lisan. Kalimat pendek lebih baik daripada jargon.",
+  "- Jangan mengubah korelasi menjadi sebab-akibat atau membesar-besarkan data. Jika bukti lemah, akui batasnya.",
+ ].join("\\n"),
  object_pov: [
-  "GAYA NARASI: OBJECT POV (SUDUT PANDANG OBJEK)",
-  '- WAJIB gunakan kata ganti orang pertama ("gue" atau "aku") sebagai objek/subjek utama dalam topik.',
-  "- Jelaskan mekanisme edukasi melalui apa yang dirasakan dan dilakukan oleh objek tersebut; tandai sebagai dramatisasi jika objek bukan narator nyata.",
-  "- WAJIB sesuaikan kalimat hook Fase 1 agar menyatu mulus dengan sudut pandang orang pertama tanpa mengubah makna inti atau fakta.",
- ].join("\n"),
+  "GAYA NARASI: OBJECT POV (OBJEK MENJADI NARATOR)",
+  '- Objek/subjek utama WAJIB berbicara sebagai "gue" atau "aku" sejak hook dan menjadi narator utama sepanjang naskah.',
+  "- Pertahankan identitas suara objek pada kelima fase. Jelaskan apa yang objek lakukan atau alami sebagai proses yang bisa diterangkan.",
+  "- Terangkan mekanisme edukasi melalui tindakan/perubahan objek dengan analogi akurat; jangan memberi objek kesadaran atau emosi sebagai fakta.",
+  "- Jika objek tidak benar-benar bisa berbicara/merasakan, perlakukan sudut pandang sebagai dramatisasi kreatif, bukan kesaksian ilmiah.",
+  "- Adaptasi hook Fase 1 ke orang pertama tanpa mengubah makna, inti edukasi, atau fakta.",
+ ].join("\\n"),
  raw_slice_of_life: [
   "GAYA NARASI: RAW SLICE-OF-LIFE",
-  "- Tulis seperti teman tongkrongan yang ngobrol jujur dan sedikit satir soal kebiasaan sehari-hari.",
-  "- Hindari kata-kata puitis, dramatis, atau kalimat motivasi klise.",
-  "- Biarkan fakta edukasi di akhir cerita menjadi tamparan halus yang membuat penonton berpikir sendiri.",
- ].join("\n"),
+  "- Tulis seperti teman ngobrol yang jujur: santai, lugas, dekat dengan kebiasaan sehari-hari, dan boleh sedikit satir.",
+  "- Gunakan detail keseharian yang relevan; jangan menciptakan pengalaman pribadi nyata atau kejadian yang tidak ada di sumber.",
+  "- Hindari bahasa puitis, metafora berlapis, kalimat heroik, dramatisasi, dan motivasi klise tanpa konteks.",
+  "- Jangan terdengar seperti pidato, iklan, atau artikel formal. Humor muncul dari pengamatan, bukan lelucon paksa.",
+  "- Letakkan fakta/insight edukasi sebagai tamparan halus di bagian akhir: sederhana, tepat, dan tidak menggurui.",
+  "- Jangan menambahkan CTA generik atau arahan musik/produksi.",
+ ].join("\\n"),
 } as const;
 const NARRATIVE_STRATEGIES = {
- in_media_res:{label:"In Media Res",instruction:"Mulai langsung di tengah momen, kejadian, atau konsekuensi konkret. Hindari pembuka generik 'Tahukah kamu' atau 'Pernahkah kamu'."},
- trojan_horse:{label:"Trojan Horse",instruction:"Buka dengan hiburan, teka-teki, atau situasi pemancing rasa ingin tahu; makna edukasi/motivasi terungkap alami dengan payoff nyata, bukan clickbait."},
- pov_narrative:{label:"POV Narrative",instruction:"Ceritakan dari sudut pandang orang pertama subjek relevan. Jika fiktif, beri konteks dramatisasi dan jangan mengarang pengalaman faktual."},
- contradiction_loop:{label:"Contradiction Loop",instruction:"Bangun satu loop utuh: (1) perkenalkan dua hal/fakta A dan B yang tampak bertolak belakang atau tidak berkaitan; (2) tanam pertanyaan spesifik tentang hubungan keduanya; (3) uraikan petunjuk dan mekanisme yang didukung sumber; (4) tutup dengan payoff yang menjawab pertanyaan dan mengubah cara pandang. Hubungan A–B wajib bersumber; jangan memilih pasangan acak, menciptakan kontradiksi palsu, atau menyamakan kebetulan dengan sebab-akibat. Jika sumber hanya mendukung satu gagasan, jangan memaksakan loop—gunakan kontras internal yang tersedia dan beri catatan keterbatasan."},
+ in_media_res:{label:"In Media Res",instruction:"Mulai dari tengah aksi/kejadian konkret seolah penonton masuk saat sesuatu sedang berlangsung. Kalimat pertama memuat tindakan, perubahan, atau konsekuensi spesifik yang didukung konteks; setelah itu baru beri konteks. Hindari salam, pengantar, definisi, dan pembuka generik."},
+ trojan_horse:{label:"Trojan Horse",instruction:"Sembunyikan kemasan pelajaran di balik situasi, humor, teka-teki, pengalaman, atau konflik kecil yang menarik. Jangan mengumumkan pelajaran pada pembukaan. Bangun rasa ingin tahu, lalu ungkap makna edukasi/motivasi secara natural dengan payoff nyata. Bukan clickbait dan bukan menunda informasi keselamatan."},
+ pov_narrative:{label:"POV Narrative",instruction:"Pilih satu sudut pandang orang pertama yang relevan (orang, saksi, pengguna, hewan, atau subjek proses) dan pertahankan dari awal sampai akhir. Pengalaman rekaan harus diberi bingkai dramatisasi; jangan mengklaim pengalaman, dialog, atau pikiran sebagai fakta. Jika persona Object POV aktif, objek itu sendiri menjadi narator."},
+ contradiction_loop:{label:"Contradiction Loop",instruction:"Bangun loop yang bisa dibuktikan: (1) perkenalkan dua fakta/gagasan A dan B yang tampak bertolak belakang atau tidak berkaitan; (2) tanam pertanyaan spesifik tentang hubungan keduanya; (3) berikan petunjuk bertahap; (4) jelaskan mekanisme penghubung yang didukung sumber; (5) ungkap hubungan dan beri payoff yang mengubah cara pandang. A dan B harus punya dasar sumber. Jangan memilih pasangan acak, menciptakan kontradiksi palsu, atau mengubah korelasi menjadi sebab-akibat. Jika sumber hanya mendukung satu gagasan, jangan memaksakan loop; gunakan kontras internal yang benar-benar ada dan nyatakan batasnya."},
 } as const;
 const MODE_STRATEGIES: Record<keyof typeof NARRATIVE_MODES, Array<keyof typeof NARRATIVE_STRATEGIES>> = {
  detective_mystery:["in_media_res","trojan_horse"],object_pov:["pov_narrative"],contrarian:["contradiction_loop"],raw_slice_of_life:["trojan_horse","in_media_res"],
@@ -262,11 +270,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   const savedStrategy = mode !== "generate" && validStrategies.includes(body.currentDraft?.narrativeStyle?.strategyId)
     ? body.currentDraft.narrativeStyle.strategyId as keyof typeof NARRATIVE_STRATEGIES
     : styleStrategyId;
-  const styleInstruction = "PERSONA GAYA NARASI (WAJIB DIIKUTI):\n" + NARRATIVE_PERSONAS[personaMode] +
-    "\n\nMODE: " + NARRATIVE_MODES[personaMode].label + ". " + NARRATIVE_MODES[personaMode].description +
-    "\nSTRATEGI UTAMA: " + NARRATIVE_STRATEGIES[savedStrategy].label + ". " + NARRATIVE_STRATEGIES[savedStrategy].instruction +
-    "\nJaga akurasi, sumber, dan kejelasan. Persona ini berlaku untuk seluruh naskah dan revisi; jangan mengubah fakta demi gaya.";
-  const wordRange = getWordRange(totalSeconds);
+  const styleInstruction = "PERSONA GAYA NARASI (WAJIB DIIKUTI):\\n" + NARRATIVE_PERSONAS[personaMode] +
+    "\\n\\nMODE: " + NARRATIVE_MODES[personaMode].label + ". " + NARRATIVE_MODES[personaMode].description +
+    "\\nSTRATEGI UTAMA: " + NARRATIVE_STRATEGIES[savedStrategy].label + ". " + NARRATIVE_STRATEGIES[savedStrategy].instruction +
+    "\\n\\nATURAN KOMBINASI: Persona mengatur identitas suara, sikap, dan rasa bahasa; strategi mengatur cara cerita dibuka, dibangun, dan dibayar. Keduanya wajib tampak sekaligus. Jika ada ketegangan, gabungkan tanpa menghapus salah satunya. Jangan mengganti persona atau strategi saat revisi, retry, atau repair." +
+    "\\nJaga akurasi, sumber, dan kejelasan. Persona dan strategi berlaku untuk seluruh naskah dan semua jenis revisi; jangan mengubah fakta demi gaya.";
+
+const wordRange = getWordRange(totalSeconds);
   const phaseWeights = [0.125, 0.208, 0.292, 0.208, 0.167];
   const phaseContract = PHASES.map((phase, index) => {
     const low = Math.round(wordRange.min * phaseWeights[index]);
