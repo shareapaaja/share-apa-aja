@@ -219,6 +219,15 @@ Freshness policy: valid publication timestamps are required; items more than 3 h
 This registry is an initial verified-source candidate set, not a guarantee that every publisher feed remains reachable. Runtime failures must be reported and used to maintain the source registry; never silently claim all configured feeds are active.
 
 
+### Search resilience and source verification
+
+- The idea analyzer uses the selected idea's title, summary, existing hook, hashtag, and trend topic to construct search context; a trend-only idea is not expected to carry a publisher article URL.
+- Primary free search providers are Google News RSS and Bing News RSS.
+- When primary search returns fewer than two candidate articles, issue one conditional GDELT DOC API RSS request as a fallback. Do not fan out multiple simultaneous GDELT requests; respect its public service rate limits.
+- Category-specific publisher RSS feeds remain a separate fallback and are matched against the full idea context, not only the short display title.
+- GDELT, Google News, Bing News, and RSS metadata only discover candidate URLs. None of them counts as article evidence until the destination publisher article is fetched and substantive text is successfully extracted.
+- The hard requirement remains at least two independent publisher domains with readable article content and verifiable excerpts. If that cannot be met, block hook generation and return transparent diagnostics; never fabricate hooks or weaken the evidence gate.
+
 ## Phase 1 — Research-only and hook-selection contract
 
 - Start from the selected idea and use free search/RSS sources to locate independent coverage.
