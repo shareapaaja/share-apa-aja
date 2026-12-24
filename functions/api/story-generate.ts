@@ -16,6 +16,34 @@ const NARRATIVE_MODES = {
  contrarian:{label:"Contrarian",description:"Tantang anggapan yang benar-benar umum dalam lima detik pertama dengan data atau sumber yang dapat diperiksa. Jangan mengarang opini mayoritas atau memelintir data."},
  raw_slice_of_life:{label:"Raw Slice-of-Life",description:"Gunakan observasi sehari-hari yang lugas, jujur, ringan, dan boleh satir. Hindari bahasa puitis, metafora berlebihan, serta dramatisasi; arahan musik/produksi tetap di luar tugas Penulis Narasi."},
 } as const;
+const NARRATIVE_PERSONAS = {
+ detective_mystery: [
+  "GAYA NARASI: DETECTIVE / MYSTERY",
+  '- Perlakukan inti edukasi sebagai "rahasia atau teka-teki" yang baru boleh terpecahkan di 25% akhir video.',
+  '- Gunakan kata transisi investigasi secara alami: "Anehnya...", "Tapi begitu diteliti lebih dalam...", "Jawabannya ternyata tersembunyi di...".',
+  "- Jaga tensi tetap penasaran dan hindari nada menggurui.",
+  "- Bangun petunjuk secara jujur; jangan menciptakan misteri atau menahan informasi keselamatan dan fakta penting yang perlu diketahui lebih awal.",
+ ].join("\n"),
+ contrarian: [
+  "GAYA NARASI: CONTRARIAN (PEMBANTAH MITOS)",
+  "- Gunakan nada tegas, cerdas, dan sedikit provokatif, tetapi tetap berbasis data valid.",
+  '- Tunjukkan kontras tajam antara "apa yang dipercaya banyak orang" dan "fakta sebenarnya dari sumber".',
+  "- Gunakan kalimat pendek dan menohok.",
+  "- Jangan mengarang mitos, opini mayoritas, atau tingkat kepercayaan publik; klaim pembanding harus benar-benar didukung bukti.",
+ ].join("\n"),
+ object_pov: [
+  "GAYA NARASI: OBJECT POV (SUDUT PANDANG OBJEK)",
+  '- WAJIB gunakan kata ganti orang pertama ("gue" atau "aku") sebagai objek/subjek utama dalam topik.',
+  "- Jelaskan mekanisme edukasi melalui apa yang dirasakan dan dilakukan oleh objek tersebut; tandai sebagai dramatisasi jika objek bukan narator nyata.",
+  "- WAJIB sesuaikan kalimat hook Fase 1 agar menyatu mulus dengan sudut pandang orang pertama tanpa mengubah makna inti atau fakta.",
+ ].join("\n"),
+ raw_slice_of_life: [
+  "GAYA NARASI: RAW SLICE-OF-LIFE",
+  "- Tulis seperti teman tongkrongan yang ngobrol jujur dan sedikit satir soal kebiasaan sehari-hari.",
+  "- Hindari kata-kata puitis, dramatis, atau kalimat motivasi klise.",
+  "- Biarkan fakta edukasi di akhir cerita menjadi tamparan halus yang membuat penonton berpikir sendiri.",
+ ].join("\n"),
+} as const;
 const NARRATIVE_STRATEGIES = {
  in_media_res:{label:"In Media Res",instruction:"Mulai langsung di tengah momen, kejadian, atau konsekuensi konkret. Hindari pembuka generik 'Tahukah kamu' atau 'Pernahkah kamu'."},
  trojan_horse:{label:"Trojan Horse",instruction:"Buka dengan hiburan, teka-teki, atau situasi pemancing rasa ingin tahu; makna edukasi/motivasi terungkap alami dengan payoff nyata, bukan clickbait."},
@@ -212,7 +240,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   const compatibleStrategies=MODE_STRATEGIES[styleModeId];
   const styleStrategyId=requestedStrategy==="auto"||!validStrategies.includes(requestedStrategy as keyof typeof NARRATIVE_STRATEGIES)?compatibleStrategies[Math.floor(Math.random()*compatibleStrategies.length)]:requestedStrategy as keyof typeof NARRATIVE_STRATEGIES;
   const narrativeStyle={modeId:styleModeId,modeLabel:NARRATIVE_MODES[styleModeId].label,strategyId:styleStrategyId,strategyLabel:NARRATIVE_STRATEGIES[styleStrategyId].label};
-  const styleInstruction="MODE: "+narrativeStyle.modeLabel+". "+NARRATIVE_MODES[styleModeId].description+"\nSTRATEGI UTAMA: "+narrativeStyle.strategyLabel+". "+NARRATIVE_STRATEGIES[styleStrategyId].instruction+"\nJaga akurasi, sumber, dan kejelasan.";
+  const savedMode = mode !== "generate" && validModes.includes(body.currentDraft?.narrativeStyle?.modeId)
+    ? body.currentDraft.narrativeStyle.modeId as keyof typeof NARRATIVE_MODES
+    : styleModeId;
+  const personaMode = mode === "generate" ? styleModeId : savedMode;
+  const savedStrategy = mode !== "generate" && validStrategies.includes(body.currentDraft?.narrativeStyle?.strategyId)
+    ? body.currentDraft.narrativeStyle.strategyId as keyof typeof NARRATIVE_STRATEGIES
+    : styleStrategyId;
+  const styleInstruction = "PERSONA GAYA NARASI (WAJIB DIIKUTI):\n" + NARRATIVE_PERSONAS[personaMode] +
+    "\n\nMODE: " + NARRATIVE_MODES[personaMode].label + ". " + NARRATIVE_MODES[personaMode].description +
+    "\nSTRATEGI UTAMA: " + NARRATIVE_STRATEGIES[savedStrategy].label + ". " + NARRATIVE_STRATEGIES[savedStrategy].instruction +
+    "\nJaga akurasi, sumber, dan kejelasan. Persona ini berlaku untuk seluruh naskah dan revisi; jangan mengubah fakta demi gaya.";
   const wordRange = getWordRange(totalSeconds);
   const phaseWeights = [0.125, 0.208, 0.292, 0.208, 0.167];
   const phaseContract = PHASES.map((phase, index) => {
@@ -230,7 +268,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     userPrompt = "Revisi narasi edukasi atau motivasi berikut. Pertahankan gaya edukasi dan motivasi:  conversational, anti-gurui, mudah dipahami sekali dengar, dan gunakan analogi sehari-hari yang akurat untuk istilah rumit. Pastikan satu konsep inti atau insight motivasi dijelaskan bertahap, stakes jelas, ada Aha Moment, hambatan atau asumsi ditangani secara jujur, Open Loop terjawab, dan penutup memberi satu langkah praktis. Hilangkan pengulangan dan jangan mengarang fakta. Kembalikan script lengkap dan lima bagian internal berurutan; format JSON wajib memuat script dan sections array tepat lima objek phase-1 sampai phase-5, masing-masing memiliki script, duration, narrative, transition, dan subBeats.\n\nIDE: " + JSON.stringify(ideaContext) +
       "\nTARGET AUDIENS: " + targetAudience + "\nDURASI TARGET: " + totalSeconds + " detik.\nNASKAH SAAT INI:\n" + clean(body.currentScript, 24000) +
       "\nINSTRUKSI PENGGUNA: " + revisionInstruction +
-      "\n\nKERANGKA NARASI LIMA FASE YANG TETAP WAJIB: " + phaseContract + "\nTarget panjang revisi " + wordRange.min + "–" + wordRange.max + " kata. Pertahankan analogi yang akurat, penjelasan bertahap, Aha Moment, asumsi atau hambatan yang relevan, Open Loop yang dibayar, dan satu langkah praktis. Jangan memaksakan konflik atau tragedi." +
+      "\n\nNARRATIVE STYLE PERSONA YANG WAJIB DIPERTAHANKAN:\n" + styleInstruction + "\n\nKERANGKA NARASI LIMA FASE YANG TETAP WAJIB: " + phaseContract + "\nTarget panjang revisi " + wordRange.min + "–" + wordRange.max + " kata. Pertahankan analogi yang akurat, penjelasan bertahap, Aha Moment, asumsi atau hambatan yang relevan, Open Loop yang dibayar, dan satu langkah praktis. Jangan memaksakan konflik atau tragedi." +
       "\n\nRuang lingkup hanya penulisan naskah. Jangan menulis arahan produksi VO, storyboard, shot list, visual, musik, sound effect, subtitle, editing, atau rendering. Keluarkan JSON valid saja berbentuk {\"script\":\"naskah lengkap hasil revisi\",\"sections\":[{\"id\":\"phase-1\",\"duration\":20,\"script\":\"teks fase\",\"narrative\":\"catatan internal\",\"transition\":\"jembatan internal\",\"subBeats\":[{\"label\":\"beat\"}]}]}. Sections harus tepat lima objek sesuai urutan phase-1 sampai phase-5.";
   } else {
     const index = PHASES.findIndex((phase) => phase.id === body.targetPhaseId);
@@ -243,7 +281,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       "\nKONTEKS FASE LAIN (hanya untuk kesinambungan, jangan diubah): " + JSON.stringify(surrounding) +
       "\nINSTRUKSI PENGGUNA: " + revisionInstruction +
       "\n\nPertahankan prinsip Educational & Motivational Storytelling: bahasa conversational dan anti-gurui; jelaskan istilah rumit dengan analogi sehari-hari yang akurat; buat micro-hook jika diperlukan; jaga satu konsep utama tetap jelas. Jika merevisi fase 1, tanam satu pertanyaan belajar yang spesifik; fase 2 jelaskan stakes bagi audiens; fase 3 berikan penjelasan bertahap dan Aha Moment; fase 4 tangani miskonsepsi, asumsi pembatas, atau hambatan yang benar-benar ada tanpa konflik palsu; fase 5 jawab Open Loop dan berikan satu langkah praktis. Jangan menambahkan fakta, studi, angka, atau nasihat yang tidak ada di konteks." +
-      "\n\nPertahankan fase tetap sesuai fungsi dan pasangan tekniknya. Jangan menambah VO produksi, visual direction, storyboard, sound, subtitle, editing atau rendering. Keluarkan JSON valid saja berbentuk {\"section\":{\"script\":\"...\",\"narrative\":\"...\",\"transition\":\"...\",\"subBeats\":[{\"label\":\"...\"}]}}.";
+      "\n\nNARRATIVE STYLE PERSONA YANG WAJIB DIPERTAHANKAN:\n" + styleInstruction + "\n\nPertahankan fase tetap sesuai fungsi dan pasangan tekniknya. Jangan menambah VO produksi, visual direction, storyboard, sound, subtitle, editing atau rendering. Keluarkan JSON valid saja berbentuk {\"section\":{\"script\":\"...\",\"narrative\":\"...\",\"transition\":\"...\",\"subBeats\":[{\"label\":\"...\"}]}}.";
   }
   try {
     const maxTokens = mode === "generate" ? Math.min(MAX_OUTPUT_TOKENS, Math.max(1800, Math.ceil(totalSeconds * 5.5))) : mode === "revise-script" ? 3200 : 1600;
