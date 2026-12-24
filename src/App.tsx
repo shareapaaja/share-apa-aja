@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { deleteScript, listScripts, saveScript, type ScriptRecord, type ScriptVersion } from "./lib/script-storage";
 
-type Page = "home" | "ideas" | "story" | "library" | "director";
+type Page = "home" | "ideas" | "story" | "library" | "voice" | "director";
 type Category = { slug: string; name: string; icon: string; description: string; coverage: string };
 type IdeaBrief = {
   rawSeed: { coreFact: string; educationalAngle: string; motivationalAngle: string; evidence: Array<{ publisher: string; url: string; claim: string }> };
@@ -34,9 +34,9 @@ const categories: Category[] = [
 const workflow = [
   { number: "01", icon: "✳", title: "Pencari Ide", text: "Pilih kategori, temukan ide, dan periksa sumbernya." },
   { number: "02", icon: "✎", title: "Penulis Narasi", text: "Kembangkan ide terpilih menjadi narasi edukasi dan motivasi." },
-  { number: "03", icon: "▤", title: "Rancang Storyboard", text: "Ubah cerita menjadi scene, shot, dan arahan visual." },
-  { number: "04", icon: "◈", title: "Siapkan Produksi", text: "Lengkapi moodboard, editing blueprint, dan sound blueprint." },
-  { number: "05", icon: "✓", title: "QC & Handoff", text: "Tinjau konsistensi lalu serahkan paket siap produksi." },
+  { number: "03", icon: "♫", title: "Pencetak Suara", text: "Pecah narasi, arahkan emosi, hasilkan VO, dan ukur durasi aktual." },
+  { number: "04", icon: "▤", title: "AI Director & Visual", text: "Rancang scene dan arahan visual mengikuti durasi audio." },
+  { number: "05", icon: "◈", title: "Produksi & Handoff", text: "Lengkapi storyboard, sinematografi, sound, dan paket produksi." },
 ];
 
 function Brand({ onClick }: { onClick: () => void }) {
@@ -346,7 +346,7 @@ function buildPreviewDraft(idea: Idea, totalSeconds: number): StoryDraft {
   return { sections, totalSeconds: safeDuration };
 }
 
-function StoryEngine({ idea, initialRecord, onBack, onHome, onLibrary, onDirector }: { idea: Idea; initialRecord: ScriptRecord | null; onBack: () => void; onHome: () => void; onLibrary: () => void; onDirector: (script: string, duration: number) => void }) {
+function StoryEngine({ idea, initialRecord, onBack, onHome, onLibrary, onVoice }: { idea: Idea; initialRecord: ScriptRecord | null; onBack: () => void; onHome: () => void; onLibrary: () => void; onVoice: (script: string, duration: number) => void }) {
   const [duration, setDuration] = useState(initialRecord ? String(initialRecord.durationSeconds) : "120");
   const [targetAudience, setTargetAudience] = useState("Pemula umum di Indonesia");
   const [narrativeModeChoice, setNarrativeModeChoice] = useState("auto");
@@ -438,13 +438,64 @@ function StoryEngine({ idea, initialRecord, onBack, onHome, onLibrary, onDirecto
         {aiGenerated && <details className="script-version-history"><summary>Riwayat versi ({versions.length})</summary><div className="script-version-list">{[...versions].reverse().map((version, index) => <article className="script-version-item" key={version.id}><div><strong>{version.label}</strong><small>{new Date(version.createdAt).toLocaleString("id-ID")} · Versi {versions.length - index}</small><p>{version.script.slice(0, 180)}{version.script.length > 180 ? "…" : ""}</p></div><button className="back-home" onClick={() => restoreVersion(version)}>Pulihkan versi</button></article>)}</div></details>}
       </section>
       <section className="story-revision-panel"><div><span className="eyebrow">REVISI NASKAH</span><h2>Perkuat keseluruhan cerita</h2><p>Minta AI memperbaiki alur, konflik, emosi, rasa penasaran, atau penutup tanpa menampilkan teknik internal.</p></div><textarea aria-label="Instruksi revisi naskah" rows={3} disabled={!aiGenerated || isGenerating} value={revisionInstruction} onChange={(event) => setRevisionInstruction(event.target.value)} placeholder="Contoh: buat pembukaan lebih mengejutkan, konflik lebih kuat, dan penutup lebih memuaskan." /><button className="button-primary" onClick={reviseWholeScript} disabled={!aiGenerated || isGenerating || revisionInstruction.trim().length < 5}>{isGenerating ? "AI sedang merevisi..." : "Revisi naskah dengan AI ✦"}</button></section>
-      <section className="story-engine-footer"><div><span className="eyebrow">REVIEW & APPROVAL</span><h2>{approved ? "Naskah disetujui" : "Tinjau naskah sebelum lanjut"}</h2><p>Status persetujuan ikut tersimpan otomatis di Riwayat Naskah. Persetujuan belum mengirim naskah ke AI berikutnya.</p></div><div className="story-approval-actions"><button className="back-home" onClick={() => setApproved(false)}>Tandai perlu revisi</button><button className="button-primary" onClick={() => setApproved(true)} disabled={!aiGenerated || isGenerating}>Setujui naskah ✓</button><button className="button-primary" onClick={() => onDirector(fullScript, draft.totalSeconds)} disabled={!aiGenerated || !approved || isGenerating || !Number.isFinite(draft.totalSeconds) || draft.totalSeconds < 15 || draft.totalSeconds > 900}>Lanjut ke AI Director Engine →</button></div></section>
-      <p className="story-scope-note">Ruang lingkup Penulis Narasi: menulis naskah edukasi dan motivasi berdasarkan ide terpilih saja. VO, visual produksi, storyboard, sound, editing, dan rendering ditangani tahap AI berikutnya.</p>
+      <section className="story-engine-footer"><div><span className="eyebrow">REVIEW & APPROVAL</span><h2>{approved ? "Naskah disetujui" : "Tinjau naskah sebelum lanjut"}</h2><p>Status persetujuan ikut tersimpan otomatis di Riwayat Naskah. Persetujuan belum mengirim naskah ke AI berikutnya.</p></div><div className="story-approval-actions"><button className="back-home" onClick={() => setApproved(false)}>Tandai perlu revisi</button><button className="button-primary" onClick={() => setApproved(true)} disabled={!aiGenerated || isGenerating}>Setujui naskah ✓</button><button className="button-primary" onClick={() => onVoice(fullScript, draft.totalSeconds)} disabled={!aiGenerated || !approved || isGenerating || !Number.isFinite(draft.totalSeconds) || draft.totalSeconds < 15 || draft.totalSeconds > 900}>Lanjut ke Fase 3 · Pencetak Suara →</button></div></section>
+      <p className="story-scope-note">Ruang lingkup Penulis Narasi: menulis naskah edukasi dan motivasi berdasarkan ide terpilih saja. Fase berikutnya mengolah suara, visual, storyboard, sinematografi, dan produksi.</p>
     </main>
   </div>;
 }
 
 
+
+type VoiceScene = { sceneId: number; sentenceCount: number; displayText: string; ttsText: string; emotion: string; deliveryStyle: string; speakingRate: number; pitch: string; audioDataUrl?: string; audioDurationSec?: number; sceneDurationSec?: number; status?: string };
+function VoiceEngine({ script, duration, idea, onBack, onHome, onDirector }: { script: string; duration: number; idea: Idea; onBack: () => void; onHome: () => void; onDirector: (script: string, duration: number) => void }) {
+  const [scenes, setScenes] = useState<VoiceScene[]>([]);
+  const [isDirecting, setIsDirecting] = useState(false);
+  const [isRendering, setIsRendering] = useState(false);
+  const [error, setError] = useState("");
+  const [audioReady, setAudioReady] = useState(false);
+  const totalAudio = scenes.reduce((sum, scene) => sum + (scene.audioDurationSec || 0), 0);
+  const totalTimeline = scenes.reduce((sum, scene) => sum + (scene.sceneDurationSec || scene.audioDurationSec || 0), 0);
+  async function directScenes() {
+    if (isDirecting || !script.trim()) return;
+    setIsDirecting(true); setError(""); setAudioReady(false);
+    try {
+      const response = await fetch("/api/audio-director", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ script, ideaTitle: idea.title }) });
+      const payload = await response.json() as { scenes?: VoiceScene[]; error?: string; integrityVerified?: boolean };
+      if (!response.ok || !Array.isArray(payload.scenes) || !payload.scenes.length || !payload.integrityVerified) throw new Error(payload.error || "AI Audio Director belum menghasilkan pemecahan scene yang valid.");
+      setScenes(payload.scenes);
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Gagal menganalisis naskah."); }
+    finally { setIsDirecting(false); }
+  }
+  async function renderAudio() {
+    if (isRendering || !scenes.length) return;
+    setIsRendering(true); setError("");
+    try {
+      const response = await fetch("/api/audio-generate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ scenes: scenes.map(({ sceneId, ttsText, emotion, deliveryStyle, speakingRate, pitch }) => ({ sceneId, ttsText, emotion, deliveryStyle, speakingRate, pitch })) }) });
+      const payload = await response.json() as { scenes?: Array<{ sceneId: number; audioDataUrl: string; audioDurationSec: number; sceneDurationSec: number }>; error?: string };
+      if (!response.ok || !Array.isArray(payload.scenes)) throw new Error(payload.error || "Gemini TTS belum berhasil membuat audio.");
+      const byId = new Map(payload.scenes.map(item => [item.sceneId, item]));
+      setScenes(current => current.map(scene => ({ ...scene, ...(byId.get(scene.sceneId) || {}), status: byId.has(scene.sceneId) ? "ready" : "error" })));
+      setAudioReady(true);
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Gagal membuat audio."); }
+    finally { setIsRendering(false); }
+  }
+  return <div className="workspace-page voice-engine-page">
+    <header className="workspace-topbar"><div className="wrap workspace-topbar-inner"><Brand onClick={onHome} /><div className="workspace-top-actions"><span className="preview-pill"><i /> PREVIEW MODE</span><button className="back-home" onClick={onBack}>← Kembali ke Naskah</button><button className="back-home" onClick={onHome}>Beranda</button></div></div></header>
+    <main className="wrap voice-main">
+      <div className="breadcrumb"><button onClick={onHome}>Beranda</button><span>/</span><button onClick={onBack}>02 · Penulis Narasi</button><span>/</span><strong>03 · Pencetak Suara</strong></div>
+      <section className="voice-intro"><div><span className="eyebrow">FASE 3 · AUDIO PRODUCTION</span><h1>Suara memberi tempo.<br /><em>Visual mengikuti.</em></h1><p>Ubah manuskrip menjadi potongan VO yang dinamis. Setiap scene berisi maksimal dua kalimat utuh, arahan emosi, dan audio dengan durasi aktual.</p></div><div className="voice-mark">03<span>AUDIO</span></div></section>
+      <section className="voice-source-panel"><div><span className="eyebrow">NASKAH TERKUNCI DARI FASE 2</span><h2>{idea.title}</h2><p>{script.trim().split(/\s+/).filter(Boolean).length} kata · Target awal {duration} detik · Teks asli tidak boleh diubah.</p></div><details><summary>Lihat naskah sumber</summary><p>{script}</p></details></section>
+      <section className="voice-steps"><article><b>3A</b><strong>AI Audio Director</strong><span>Pemecahan 1–2 kalimat dan delivery tag.</span></article><article><b>3B</b><strong>Gemini TTS</strong><span>Render audio per scene dengan suara konsisten.</span></article><article><b>3C</b><strong>Precision Duration</strong><span>Ukur durasi dari data WAV aktual.</span></article></section>
+      <section className="voice-action-panel"><div><span className="eyebrow">STEP 3A · SCENE & DELIVERY PLAN</span><h2>{scenes.length ? scenes.length + " scene siap diperiksa" : "Siapkan arahan suara"}</h2><p>Pemotongan hanya pada titik atau tanda tanya. Tidak memotong klausa, tidak menulis ulang naskah.</p></div><button className="button-primary" onClick={directScenes} disabled={isDirecting}>{isDirecting ? "Gemma sedang menganalisis..." : scenes.length ? "Analisis ulang scene ↻" : "Buat pembagian scene ✦"}</button></section>
+      {error && <div className="voice-error" role="alert">{error}</div>}
+      {scenes.length > 0 && <><section className="voice-action-panel voice-tts-panel"><div><span className="eyebrow">STEP 3B · GEMINI TTS</span><h2>Ubah setiap scene menjadi suara</h2><p>Model: gemini-3.8-flash-tts · Bahasa Indonesia · WAV PCM 24 kHz.</p></div><button className="button-primary" onClick={renderAudio} disabled={isRendering}>{isRendering ? "Sedang membuat audio..." : audioReady ? "Render ulang seluruh audio ↻" : "Generate audio semua scene ♫"}</button></section>
+      <section className="voice-summary"><div><strong>{scenes.length}</strong><span>SCENE</span></div><div><strong>{totalAudio.toFixed(2)}s</strong><span>DURASI AUDIO</span></div><div><strong>{totalTimeline.toFixed(2)}s</strong><span>TIMELINE + JEDA</span></div></section>
+      <section className="voice-scene-list">{scenes.map(scene => <article className="voice-scene-card" key={scene.sceneId}><header><strong>SCENE {String(scene.sceneId).padStart(2,"0")}</strong><span>{scene.sentenceCount} kalimat</span><span className="voice-emotion">{scene.emotion}</span></header><p className="voice-scene-text">{scene.displayText}</p><div className="voice-delivery"><span>GAYA: {scene.deliveryStyle}</span><span>RATE: {scene.speakingRate.toFixed(2)}×</span><span>PITCH: {scene.pitch}</span></div>{scene.audioDataUrl ? <><audio controls preload="none" src={scene.audioDataUrl} /><small>Durasi aktual {scene.audioDurationSec?.toFixed(2)} detik · jeda {((scene.sceneDurationSec || 0) - (scene.audioDurationSec || 0)).toFixed(2)} detik</small></> : <small className="voice-pending">Audio belum dibuat</small>}</article>)}</section>
+      {audioReady && <section className="voice-handoff"><strong>Step 3C selesai · Durasi audio terukur</strong><p>Fase 4 akan menerima durasi audio aktual sekitar {totalAudio.toFixed(2)} detik. Timeline dengan jeda antarscene sekitar {totalTimeline.toFixed(2)} detik.</p><button className="button-primary" onClick={() => onDirector(script, Math.max(15, Math.round(totalTimeline)))}>Lanjut ke Fase 4 · AI Director →</button></section>}</>}
+      <p className="voice-note">TTS membutuhkan secret GEMINI_API_KEY pada Cloudflare Pages Preview. Secret tidak dimasukkan ke kode dan tidak diminta melalui chat. Audio sementara dikirim sebagai data URL untuk preview; penyimpanan permanen ke R2 belum diaktifkan.</p>
+    </main>
+  </div>;
+}
 
 type DirectorScene = { sceneNumber: number; phase: number; durationSeconds: number; voText: string; intent: string; visualStrategy: string; focus: string; pacing: "Cepat" | "Sedang" | "Melambat" | "Jeda Tahan" };
 function DirectorEngine({ script, duration, idea, onBack, onHome }: { script: string; duration: number; idea: Idea; onBack: () => void; onHome: () => void }) {
@@ -469,9 +520,9 @@ function DirectorEngine({ script, duration, idea, onBack, onHome }: { script: st
   return <div className="workspace-page director-engine-page">
     <header className="workspace-topbar"><div className="wrap workspace-topbar-inner"><Brand onClick={onHome} /><div className="workspace-top-actions"><span className="preview-pill"><i /> PREVIEW MODE</span><button className="back-home" onClick={onBack}>← Kembali ke Naskah</button><button className="back-home" onClick={onHome}>Beranda</button></div></div></header>
     <main className="wrap director-main">
-      <div className="breadcrumb"><button onClick={onHome}>Beranda</button><span>/</span><button onClick={onBack}>02 · Narration Engine</button><span>/</span><strong>03 · AI Director Engine</strong></div>
-      <section className="director-intro"><div><span className="eyebrow">PHASE 03 · AI DIRECTOR ENGINE</span><h1>Atur perhatian.<br /><em>Bangun ketegangan.</em></h1><p>Terjemahkan naskah VO menjadi arahan psikologis dan alur perhatian penonton. Director menentukan apa yang harus dirasakan dan diperhatikan — bukan detail gambar atau teknik kamera.</p></div><div className="director-mark">03<span>DIRECTOR</span></div></section>
-      <section className="director-source-panel"><div className="director-panel-heading"><div><span className="eyebrow">INPUT DARI FASE 02</span><h2>{idea.title}</h2><p>Naskah sumber dikunci. Director hanya boleh membagi teks persis menjadi potongan VO.</p></div><span className="director-duration">{duration} DETIK</span></div><div className="director-source-meta"><span>Durasi sumber: {duration} detik</span><span>{script.trim().split(/\s+/).filter(Boolean).length} kata</span><span>Zero-Edit Rule aktif</span></div><details className="director-script-preview"><summary>Lihat naskah sumber yang dikunci</summary><p>{script}</p></details></section>
+      <div className="breadcrumb"><button onClick={onHome}>Beranda</button><span>/</span><button onClick={onBack}>02 · Narration Engine</button><span>/</span><strong>04 · AI Director Engine</strong></div>
+      <section className="director-intro"><div><span className="eyebrow">PHASE 04 · AI DIRECTOR ENGINE</span><h1>Atur perhatian.<br /><em>Bangun ketegangan.</em></h1><p>Terjemahkan naskah VO menjadi arahan psikologis dan alur perhatian penonton. Director menentukan apa yang harus dirasakan dan diperhatikan — bukan detail gambar atau teknik kamera.</p></div><div className="director-mark">04<span>DIRECTOR</span></div></section>
+      <section className="director-source-panel"><div className="director-panel-heading"><div><span className="eyebrow">INPUT DARI FASE 03 · AUDIO TIMELINE</span><h2>{idea.title}</h2><p>Naskah sumber dikunci. Director hanya boleh membagi teks persis menjadi potongan VO.</p></div><span className="director-duration">{duration} DETIK</span></div><div className="director-source-meta"><span>Durasi sumber: {duration} detik</span><span>{script.trim().split(/\s+/).filter(Boolean).length} kata</span><span>Zero-Edit Rule aktif</span></div><details className="director-script-preview"><summary>Lihat naskah sumber yang dikunci</summary><p>{script}</p></details></section>
       <section className="director-framework-grid">
         <article><span>01</span><h3>Hitchcock</h3><p>Pengaturan informasi, suspense, kontras visual, dan bukti visual yang relevan.</p></article>
         <article><span>02</span><h3>Spielberg</h3><p>Eye-trace vertikal 9:16, human scale, empati, dan kontrol tempo emosional.</p></article>
@@ -480,13 +531,14 @@ function DirectorEngine({ script, duration, idea, onBack, onHome }: { script: st
       <section className="director-generate-panel"><div><span className="eyebrow">SCENE BREAKDOWN · {duration} SECONDS</span><h2>{sceneCountMin}–{sceneCountMax} adegan yang punya tujuan</h2><p>Setiap scene mempertahankan potongan VO asli, tujuan psikologis, strategi perhatian, fokus utama, dan pacing.</p></div><button className="button-primary" onClick={generate} disabled={isGenerating || !script.trim()}>{isGenerating ? "Director sedang menganalisis..." : scenes.length ? "Buat ulang scene breakdown ↻" : "Generate Scene Breakdown ✦"}</button></section>
 
       {error && <div className="director-error" role="alert">{error}</div>}
-      {scenes.length > 0 && <><section className="director-result-heading"><div><span className="eyebrow">HASIL ANALISIS SUTRADARA</span><h2>{scenes.length} scene · {total} detik</h2><p>{integrity ? "✓ Pemeriksaan Zero-Edit Rule lulus: seluruh potongan VO sama persis dan berurutan dengan naskah sumber." : "Pemeriksaan integritas teks belum terkonfirmasi."}</p></div><span className="director-integrity">{integrity ? "TEXT LOCK VERIFIED" : "CHECK REQUIRED"}</span></section><section className="director-scene-list">{scenes.map((scene) => <article className="director-scene-card" key={scene.sceneNumber}><div className="director-scene-top"><strong>SCENE {String(scene.sceneNumber).padStart(2,"0")}</strong><span>Babak {scene.phase}</span><span>{Number.isInteger(scene.durationSeconds) ? scene.durationSeconds : scene.durationSeconds.toFixed(1)} detik</span></div><div className="director-vo"><small>POTONGAN NARASI VO · TEKS ASLI</small><p>“{scene.voText}”</p></div><div className="director-scene-fields"><div><small>TUJUAN ADEGAN · DIRECTOR'S INTENT</small><p>{scene.intent}</p></div><div><small>STRATEGI VISUAL · HITCHCOCK / SPIELBERG</small><p>{scene.visualStrategy}</p></div><div><small>FOKUS & EYE-TRACE</small><p>{scene.focus}</p></div><div><small>PACING</small><p><b>{scene.pacing}</b></p></div></div></article>)}</section><section className="director-handoff-note"><strong>Siap untuk Fase 04 — Storyboard Engine</strong><p>Output ini menetapkan tujuan psikologis, strategi perhatian, fokus, dan tempo. Detail gambar, komposisi, shot, serta teknik kamera tetap menjadi tanggung jawab engine berikutnya.</p></section></>}
+      {scenes.length > 0 && <><section className="director-result-heading"><div><span className="eyebrow">HASIL ANALISIS SUTRADARA</span><h2>{scenes.length} scene · {total} detik</h2><p>{integrity ? "✓ Pemeriksaan Zero-Edit Rule lulus: seluruh potongan VO sama persis dan berurutan dengan naskah sumber." : "Pemeriksaan integritas teks belum terkonfirmasi."}</p></div><span className="director-integrity">{integrity ? "TEXT LOCK VERIFIED" : "CHECK REQUIRED"}</span></section><section className="director-scene-list">{scenes.map((scene) => <article className="director-scene-card" key={scene.sceneNumber}><div className="director-scene-top"><strong>SCENE {String(scene.sceneNumber).padStart(2,"0")}</strong><span>Babak {scene.phase}</span><span>{Number.isInteger(scene.durationSeconds) ? scene.durationSeconds : scene.durationSeconds.toFixed(1)} detik</span></div><div className="director-vo"><small>POTONGAN NARASI VO · TEKS ASLI</small><p>“{scene.voText}”</p></div><div className="director-scene-fields"><div><small>TUJUAN ADEGAN · DIRECTOR'S INTENT</small><p>{scene.intent}</p></div><div><small>STRATEGI VISUAL · HITCHCOCK / SPIELBERG</small><p>{scene.visualStrategy}</p></div><div><small>FOKUS & EYE-TRACE</small><p>{scene.focus}</p></div><div><small>PACING</small><p><b>{scene.pacing}</b></p></div></div></article>)}</section><section className="director-handoff-note"><strong>Siap untuk Fase 05 — Storyboard / Visual Engine</strong><p>Output ini menetapkan tujuan psikologis, strategi perhatian, fokus, dan tempo. Detail gambar, komposisi, shot, serta teknik kamera tetap menjadi tanggung jawab engine berikutnya.</p></section></>}
     </main>
   </div>;
 }
 
 export default function App() {
   const [page, setPage] = useState<Page>("home");
+  const [voiceSource, setVoiceSource] = useState<{ script: string; duration: number; idea: Idea } | null>(null);
   const [savedIdea, setSavedIdea] = useState<Idea | null>(null);
   const [selectedScript, setSelectedScript] = useState<ScriptRecord | null>(null);
   const [directorSource, setDirectorSource] = useState<{ script: string; duration: number; idea: Idea } | null>(null);
@@ -498,8 +550,9 @@ export default function App() {
   function goHome() { setPage("home"); window.scrollTo({ top: 0, behavior: "smooth" }); }
   if (page === "home") return <HomePage onStart={startDiscovery} onLibrary={openLibrary} />;
   if (page === "library") return <ScriptLibrary onHome={goHome} onOpen={openSavedScript} />;
+  if (page === "voice" && voiceSource) return <VoiceEngine script={voiceSource.script} duration={voiceSource.duration} idea={voiceSource.idea} onBack={() => setPage("story")} onHome={goHome} onDirector={(script, duration) => { setDirectorSource({ script, duration, idea: voiceSource.idea }); setPage("director"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />;
   if (page === "director" && directorSource) return <DirectorEngine script={directorSource.script} duration={directorSource.duration} idea={directorSource.idea} onBack={() => setPage("story")} onHome={goHome} />;
-  if (page === "story" && savedIdea) return <StoryEngine key={selectedScript?.id || savedIdea.id} idea={savedIdea} initialRecord={selectedScript} onBack={() => { setPage("ideas"); window.scrollTo({ top: 0, behavior: "smooth" }); }} onHome={goHome} onLibrary={openLibrary} onDirector={(script, duration) => { setDirectorSource({ script, duration, idea: savedIdea }); setPage("director"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />;
+  if (page === "story" && savedIdea) return <StoryEngine key={selectedScript?.id || savedIdea.id} idea={savedIdea} initialRecord={selectedScript} onBack={() => { setPage("ideas"); window.scrollTo({ top: 0, behavior: "smooth" }); }} onHome={goHome} onLibrary={openLibrary} onVoice={(script, duration) => { setVoiceSource({ script, duration, idea: savedIdea }); setPage("voice"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />;
   return <IdeaDiscovery onHome={goHome} onSaveIdea={chooseIdea} onContinue={continueToStory} onLibrary={openLibrary} savedIdea={savedIdea} />;
 }
 
