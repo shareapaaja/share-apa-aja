@@ -475,26 +475,28 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const summary = sourceExcerpt.slice(0, 1800);
   const risk = researchRisk(clean(idea.category, 120), title, summary);
   const coreSearchQuery = buildCoreSearchQuery(title, summary);
-  // Lightweight discovery: one Google News query, then category RSS feeds only
-  // until a plausible independent publisher is found. No Bing/GDELT fan-out.
+  // Risk-based discovery: low-risk topics use one readable primary source; high-risk topics seek an independent source. No Bing/GDELT fan-out.
   const fetchBudget: FetchBudget = { remaining: 24 };
   const searchDiagnostics: string[] = [];
   const searchItems: SearchCandidate[] = [];
-  try {
-    const query = coreSearchQuery || title;
-    const searchUrl = "https://news.google.com/rss/search?q=" + encodeURIComponent(query) + "&hl=en-US&gl=US&ceid=US:en";
-    const { response } = await fetchPublicUrl(searchUrl, {
-      headers: { Accept: "application/rss+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" },
-      signal: AbortSignal.timeout(4000)
-    }, fetchBudget);
-    if (!response.ok) { await response.body?.cancel(); searchDiagnostics.push("Google News HTTP " + response.status); }
-    else {
-      const xml = await readLimitedText(response, 400_000);
-      if (XMLValidator.validate(xml) !== true) throw new Error("Malformed Google News RSS XML.");
-      searchItems.push(...parseGoogleNews(xml).slice(0, 5));
-      searchDiagnostics.push("Google News: " + searchItems.length + " kandidat");
-    }
-  } catch (error) { searchDiagnostics.push("Google News gagal: " + errorLabel(error)); }
+  // Low-risk topics with a readable primary article do not need a second-source discovery pass.
+  if (risk.highRisk || !primaryUrl) {
+    try {
+      const query = coreSearchQuery || title;
+      const searchUrl = "https://news.google.com/rss/search?q=" + encodeURIComponent(query) + "&hl=en-US&gl=US&ceid=US:en";
+      const { response } = await fetchPublicUrl(searchUrl, {
+        headers: { Accept: "application/rss+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" },
+        signal: AbortSignal.timeout(4000)
+      }, fetchBudget);
+      if (!response.ok) { await response.body?.cancel(); searchDiagnostics.push("Google News HTTP " + response.status); }
+      else {
+        const xml = await readLimitedText(response, 400_000);
+        if (XMLValidator.validate(xml) !== true) throw new Error("Malformed Google News RSS XML.");
+        searchItems.push(...parseGoogleNews(xml).slice(0, 5));
+        searchDiagnostics.push("Google News: " + searchItems.length + " kandidat");
+      }
+    } catch (error) { searchDiagnostics.push("Google News gagal: " + errorLabel(error)); }
+  }
 
   const categoryFeeds = fallbackPublisherFeeds(clean(idea.category, 120));
   const feedItems: SearchCandidate[] = [];
@@ -545,8 +547,9 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     if (seenPublishers.has(publisher)) continue;
     seenPublishers.add(publisher);
     readCandidates.push(result);
-    // Stop as soon as the selected article and one independent article are readable.
-    if (readCandidates.length >= 2) break;
+    // One readable source is enough for low-risk topics; high-risk topics seek two independent publishers.
+    const requiredSourceCount = risk.highRisk ? 2 : 1;
+    if (readCandidates.length >= requiredSourceCount) break;
   }
   const sources = readCandidates;
   const source = {
@@ -573,7 +576,9 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const crossCheckInstruction = sources.length === 0
     ? "Tidak ada sumber artikel yang dapat dibandingkan. Jangan mengarang hasil verifikasi."
     : sources.length === 1
-      ? "Hanya satu sumber artikel terbaca. Jangan mengarang perbandingan sumber."
+      ? risk.highRisk
+        ? "Topik ini berisiko tinggi dan baru satu sumber terbaca. Jangan mengarang verifikasi silang; tandai bahwa pembanding tepercaya belum tersedia."
+        : "Topik ini berisiko rendah. Satu sumber utama yang valid sudah cukup; jangan menyebut ketiadaan pembanding sebagai kekurangan atau warning."
       : "Bandingkan sumber yang berhasil dibaca jika relevan. Jika sumber berbeda, nyatakan perbedaannya.";
   const prompt = `Bertindaklah sebagai Creative Producer & Idea Research Strategist untuk penemuan ide konten edukasi dan motivasi pendek untuk audiens Indonesia.
 TUGAS FASE 1 — PENCARI IDE: meneliti dan memverifikasi ide sesuai kategori terpilih, lalu menghasilkan Raw Seed internal dan tepat tiga saran hook edukatif untuk dipilih pengguna sebelum masuk ke Penulis Narasi Fase 2. Anda BUKAN penulis naskah.
@@ -588,6 +593,7 @@ ${JSON.stringify(researchPack)}
 ATURAN RISET DAN FAKTA:
 - Gunakan isi artikel yang benar-benar berhasil dibaca di atas. Jangan mengaku membaca sumber yang tidak ada di paket riset.
 - ${crossCheckInstruction}
+- ${risk.highRisk ? "Pertahankan standar minimal dua sumber independen untuk topik berisiko tinggi bila tersedia." : "Untuk topik berisiko rendah, jangan mencari atau meminta sumber pembanding setelah satu sumber utama berhasil dibaca."}
 - Metadata Google News bukan bukti isi artikel; isi artikel yang berhasil diekstrak adalah bahan pemeriksaan.
 - Bedakan fakta terkonfirmasi lintas sumber, klaim narasumber, fakta yang hanya muncul di satu sumber, interpretasi, prediksi, dan hal yang belum diketahui.
 - Pertahankan tanggal, angka, nama, kronologi, dan kutipan hanya jika tersedia dalam isi sumber. Jangan mengarang.
@@ -703,11 +709,13 @@ Pilih bestHookIndex 0–2. Gunakan hanya sumber yang benar-benar diberikan. Jang
       research: {
         status: researchMode,
         crossCheckSummary: sources.length === 1
-          ? "Berdasarkan 1 sumber utama yang berhasil dibaca; verifikasi silang independen tidak diwajibkan untuk kategori ini."
+          ? risk.highRisk
+            ? "Baru satu sumber utama berhasil dibaca; pembanding independen masih diperlukan untuk topik berisiko tinggi."
+            : "Satu sumber utama yang valid cukup untuk kategori berisiko rendah; klaim dibatasi pada isi sumber tersebut."
           : asString(raw.research?.crossCheckSummary),
         sources: sources.map((item) => ({ title: item.title, publisher: item.publisher, url: item.url, publishedAt: item.publishedAt, excerpt: item.text.slice(0, 350) })),
       },
-      warnings: [...asStringArray(raw.warnings, 6), ...(sources.length === 1 ? ["Berdasarkan 1 sumber utama. Pembanding independen tidak berhasil/tidak diwajibkan; klaim dibatasi pada isi sumber ini."] : [])],
+      warnings: [...asStringArray(raw.warnings, 6), ...(sources.length === 1 && risk.highRisk ? ["Topik berisiko tinggi: baru satu sumber utama yang berhasil dibaca; pembanding independen belum terverifikasi."] : [])],
     };
     // Do not reject the complete brief because optional research fields or hook metadata are incomplete.
     // The frontend receives the generated hook array and renders the available choices.
