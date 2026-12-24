@@ -18,8 +18,22 @@ export const onRequestPost:PagesFunction<Env>=async({request,env})=>{
  if(scenes.some((s:any)=>!Number.isInteger(s.sceneId)||typeof s.ttsText!=="string"||!s.ttsText.trim()||s.ttsText.length>1800))return json({error:"Ada scene tanpa teks valid atau teks melebihi 1.800 karakter."},400);
  try{
  const rendered=await mapLimit(scenes,2,async(scene:any)=>{
- const style=[String(scene.voice_direction||"Speak in a natural, conversational Indonesian narration tone."),"Emotion: "+String(scene.emotion||"calm"),"Additional delivery style: "+String(scene.deliveryStyle||"natural Indonesian narration"),"Speaking pace: "+(Number(scene.speakingRate)>=1.03?"Slightly brisk and energetic":Number(scene.speakingRate)<=0.96?"Measured, deliberate, and slightly slower":"Natural conversational pace"),"Pitch: "+String(scene.pitch||"natural"),"Pronounce Indonesian naturally. Follow punctuation pauses. Do not read these instructions aloud. Preserve the supplied script words exactly; do not add, omit, or paraphrase."].join(" ");
- const response=await fetch("https://generativelanguage.googleapis.com/v1beta/interactions",{method:"POST",headers:{"content-type":"application/json","x-goog-api-key":env.GEMINI_API_KEY!},body:JSON.stringify({model:"gemini-3.8-flash-tts",input:[{type:"user_input",content:[{type:"text",text:scene.ttsText,annotations:[{type:"speech_metadata",style}]}]}],response_format:{type:"audio"},generation_config:{speech_config:[{voice:"Kore"}]}})});
+ const role=String(scene.narrativeRole||scene.emotion||"Narration");
+ const delivery=String(scene.voice_direction||"Speak in a natural, conversational Indonesian narration tone.");
+ const style=String(scene.deliveryStyle||"natural Indonesian narration");
+ const rate=Number.isFinite(Number(scene.speakingRate))?Number(scene.speakingRate):1;
+ const pitch=String(scene.pitch||"natural");
+ const prompt=`
+Audio Direction:
+- Role: ${role}
+- Delivery: ${delivery}
+- Style: ${style}
+- Speed & Pitch: Rate ${rate}, Pitch ${pitch}
+
+Read ONLY the following Indonesian script naturally without reading the Audio Direction above:
+"${scene.ttsText}"
+`.trim();
+ const response=await fetch("https://generativelanguage.googleapis.com/v1beta/interactions",{method:"POST",headers:{"content-type":"application/json","x-goog-api-key":env.GEMINI_API_KEY!},body:JSON.stringify({model:"gemini-3.8-flash-tts",input:[{type:"user_input",content:[{type:"text",text:prompt}]}],response_format:{type:"audio"},generation_config:{speech_config:[{voice:"Kore"}]}})});
  if(!response.ok){const detail=(await response.text()).slice(0,500);throw new Error("Gemini TTS gagal pada scene "+scene.sceneId+" (HTTP "+response.status+"): "+detail);}
  const payload:any=await response.json();const audioBase64=payload?.output_audio?.data;if(typeof audioBase64!=="string"||!audioBase64)throw new Error("Gemini tidak mengembalikan audio untuk scene "+scene.sceneId+".");
  const binary=atob(audioBase64);const bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
