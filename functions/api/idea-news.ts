@@ -39,22 +39,7 @@ const CATEGORY_TERMS: Record<string, string[]> = {
 function stripMarkup(value: string): string {
   return value.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/\s+/g, " ").trim();
 }
-type ApiIdea = { title: string; summary: string; url: string; source: string; publishedAt: string; sourceKind: "api"; };
-const CATEGORY_SEARCH: Record<string, string> = {
-  "alam":"nature environment climate ecology earth science",
-  "fesyen-kecantikan":"fashion beauty cosmetics skin care design",
-  "gaya-hidup":"habits productivity psychology lifestyle wellbeing",
-  "hewan-peliharaan":"pets animal behavior dogs cats animal welfare",
-  "humor":"humor comedy psychology laughter",
-  "kesehatan-kebugaran":"human health fitness nutrition physiology",
-  "konten-buatan-ai":"artificial intelligence machine learning generative AI",
-  "makanan-minuman":"food culinary cooking nutrition food science",
-  "olahraga":"sports athlete sport science training",
-  "perjalanan":"travel geography culture countries",
-  "seni-kreatif":"art creativity artists painting design",
-  "tarian":"dance choreography traditional dance performing arts",
-};
-
+type ApiIdea = { title: string; summary: string; url: string; source: string; publishedAt: string; sourceKind: "api"; trendTopic?: string; };
 async function readLimitedText(response: Response, maxBytes: number): Promise<string> {
   const declaredLength = Number(response.headers.get("content-length"));
   if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
@@ -87,38 +72,25 @@ async function fetchJson(url: string, timeout = 6500, budget?: FetchBudget, reje
   if (!response.ok) { await response.body?.cancel(); throw new Error("HTTP " + response.status); }
   return JSON.parse(await readLimitedText(response, 1_000_000));
 }
-async function discoverApiIdeas(category: string, env: Env, budget: FetchBudget): Promise<{ ideas: ApiIdea[]; diagnostics: string[] }> {
+async function discoverApiIdeas(category: string, env: Env, budget: FetchBudget, trendTopics: string[]): Promise<{ ideas: ApiIdea[]; diagnostics: string[] }> {
   const ideas: ApiIdea[] = [];
   const diagnostics: string[] = [];
-  const add = (title: unknown, summary: unknown, url: unknown, source: string, publishedAt = "") => {
+  const add = (title: unknown, summary: unknown, url: unknown, source: string, publishedAt = "", trendTopic = "") => {
     if (typeof title !== "string" || !title.trim() || typeof summary !== "string" || !summary.trim() || typeof url !== "string") return;
     const safeUrlValue = safePublicUrl(url)?.toString();
     if (!safeUrlValue) return;
-    ideas.push({ title: title.trim().slice(0, 220), summary: summary.trim().slice(0, 900), url: safeUrlValue, source, publishedAt, sourceKind: "api" });
+    ideas.push({ title: title.trim().slice(0, 220), summary: summary.trim().slice(0, 900), url: safeUrlValue, source, publishedAt, sourceKind: "api", ...(trendTopic ? { trendTopic } : {}) });
   };
-  const query = CATEGORY_SEARCH[category];
-  if (!query) return { ideas, diagnostics };
-  const tasks: Array<{ name: string; run: () => Promise<void> }> = [
-    { name: "Wikipedia", run: async () => {
-      const endpoint = "https://id.wikipedia.org/w/api.php?action=query&list=search&srsearch=" + encodeURIComponent(query) + "&srlimit=5&format=json&utf8=1";
+  const validTrendTopics = [...new Set(trendTopics.map((topic) => topic.replace(/^#/, "").replace(/[^\\p{L}\\p{N}\\s_-]/gu, " ").replace(/\\s+/g, " ").trim().slice(0, 80)).filter((topic) => topic.length >= 2))].slice(0, 3);
+  const tasks: Array<{ name: string; run: () => Promise<void> }> = [];
+  if (validTrendTopics.length) tasks.push({ name: "Wikipedia · konteks topik TikTok", run: async () => {
+    for (const topic of validTrendTopics) {
+      const endpoint = "https://id.wikipedia.org/w/api.php?action=query&list=search&srsearch=" + encodeURIComponent(topic) + "&srlimit=3&format=json&utf8=1";
       const data = await fetchJson(endpoint, 6500, budget);
-      for (const item of data?.query?.search || []) add(item.title, (item.snippet || "").replace(/<[^>]+>/g, " ").replace(/&quot;/g, '"').replace(/&amp;/g, "&"), "https://id.wikipedia.org/wiki/" + encodeURIComponent(String(item.title).replace(/ /g, "_")), "Wikipedia API");
-    }},
-  ];
-  tasks.push({ name: "Wikipedia On This Day", run: async () => {
-    const now = new Date();
-    const month = String(now.getUTCMonth() + 1).padStart(2, "0");
-    const day = String(now.getUTCDate()).padStart(2, "0");
-    const data = await fetchJson("https://id.wikipedia.org/api/rest_v1/feed/onthisday/events/" + month + "/" + day, 6500, budget);
-    const terms = query.toLocaleLowerCase("id-ID").split(/\s+/).filter((term) => term.length > 3);
-    for (const item of (data.events || []).slice(0, 30)) {
-      const page = item.pages?.[0];
-      const text = String(item.text || "");
-      if (terms.some((term) => text.toLocaleLowerCase("id-ID").includes(term)) && page?.title) {
-        add("Pada tanggal ini · " + item.year + " · " + page.title, text, page.content_urls?.desktop?.page || "https://id.wikipedia.org/wiki/" + encodeURIComponent(String(page.title).replace(/ /g, "_")), "Wikipedia On This Day");
-      }
+      for (const item of data?.query?.search || []) add(item.title, (item.snippet || "").replace(/<[^>]+>/g, " ").replace(/&quot;/g, '"').replace(/&amp;/g, "&"), "https://id.wikipedia.org/wiki/" + encodeURIComponent(String(item.title).replace(/ /g, "_")), "Wikipedia API", "", topic);
     }
   }});
+  else diagnostics.push("Wikipedia: dilewati karena tidak ada topik TikTok valid; kata kunci kategori tidak digunakan sebagai pengganti.");
   if (category === "alam") tasks.push({ name: "NASA APOD", run: async () => {
     const data = await fetchJson("https://science.nasa.gov/wp-json/wp/v2/apod-basic?per_page=5", 6500, budget);
     for (const item of Array.isArray(data) ? data : []) add(item.title?.rendered || item.title, item.excerpt?.rendered || item.description || item.content?.rendered || "", item.link || item.url, "NASA APOD", item.date || item.date_gmt || "");
@@ -503,7 +475,7 @@ function json(data:unknown,status=200):Response {
  return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store, max-age=0","CDN-Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 }
 export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
- const url=new URL(request.url),category=(url.searchParams.get("category")||"").toLowerCase(),focus=normalizeText(url.searchParams.get("q")||"");
+ const url=new URL(request.url),category=(url.searchParams.get("category")||"").toLowerCase(),focus=normalizeText(url.searchParams.get("q")||""),trendTopics=(url.searchParams.get("topics")||"").split("|").map((topic)=>topic.trim()).filter(Boolean).slice(0,3);
  const legacyCategory=LEGACY_CATEGORY[category] || category;
  const feeds=FEEDS[legacyCategory];
  if(!feeds)return json({category,error:"Unsupported category",news:[]},400);
@@ -568,7 +540,7 @@ export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
   if(seenUrls.has(canonical)||seenTitles.has(title))return false;
   seenUrls.add(canonical);seenTitles.add(title);return true;
  });
- const apiDiscovery=await discoverApiIdeas(category, env, fetchBudget);
+ const apiDiscovery=await discoverApiIdeas(category, env, fetchBudget, trendTopics);
  const fresh=unique.filter(item=>item.ageHours<=48).sort((a,b)=>a.ageHours-b.ageHours||b.publisherScore-a.publisherScore||b.relevanceScore-a.relevanceScore);
  const archive=unique.filter(item=>item.ageHours>48).sort((a,b)=>a.ageHours-b.ageHours||b.publisherScore-a.publisherScore||b.relevanceScore-a.relevanceScore);
  const selected=fresh.length>=3?fresh.slice(0,7):[...fresh,...archive.slice(0,Math.max(0,7-fresh.length))].slice(0,7);
