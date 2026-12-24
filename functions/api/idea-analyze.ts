@@ -570,12 +570,12 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   };
   const researchPack = sources.map(({ title, publisher, url, publishedAt, text }) => ({ title, publisher, url, publishedAt, text }));
   const researchMode = sources.length > 1 ? "cross_checked" : "single_source";
-  const evidenceInstruction = requiredSources === 1
+  const evidenceInstruction = sources.length === 1
     ? "Cantumkan minimal satu bukti kutipan dari sumber yang berhasil dibaca. Jangan mengklaim verifikasi silang atau menyebut fakta sebagai terkonfirmasi lintas penerbit."
-    : "Cantumkan minimal dua bukti kutipan dari dua penerbit/domain independen.";
-  const crossCheckInstruction = requiredSources === 1
-    ? "Satu sumber utama cukup untuk topik ini. Gunakan sumber pembanding jika tersedia; jangan mengarang perbandingan sumber dan jelaskan keterbatasan jika hanya satu sumber terbaca."
-    : "Bandingkan setidaknya dua penerbit/domain independen. Jika sumber saling berbeda, tampilkan perbedaan dan jangan memilih klaim tanpa dasar.";
+    : "Gunakan kedua sumber yang berhasil dibaca dan cantumkan minimal dua bukti kutipan dari dua penerbit/domain independen.";
+  const crossCheckInstruction = sources.length === 1
+    ? "Satu sumber utama cukup untuk topik ini. Jangan mengarang perbandingan sumber; jelaskan keterbatasan bahwa hanya satu sumber terbaca."
+    : "Bandingkan sumber yang berhasil dibaca dari penerbit/domain independen. Jika sumber saling berbeda, tampilkan perbedaan dan jangan memilih klaim tanpa dasar.";
   const prompt = `Bertindaklah sebagai Creative Producer & Idea Research Strategist untuk penemuan ide konten edukasi dan motivasi pendek untuk audiens Indonesia.
 TUGAS FASE 1 — PENCARI IDE: meneliti dan memverifikasi ide sesuai kategori terpilih, lalu menghasilkan Raw Seed internal dan tepat tiga saran hook edukatif untuk dipilih pengguna sebelum masuk ke Penulis Narasi Fase 2. Anda BUKAN penulis naskah.
 
