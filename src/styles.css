@@ -659,3 +659,16 @@ button:focus-visible,a:focus-visible,input:focus-visible{
 .story-style-field select{width:100%;min-height:40px;padding:0 10px;border:1px solid #cbdde7;border-radius:8px;background:#f9fcfe;color:#214b67;font:700 10px "DM Sans"}
 .story-style-field select:focus{outline:2px solid rgba(54,139,184,.25);border-color:#75afd0}
 .story-manuscript-text .story-script-segment-heading strong{letter-spacing:.06em}
+
+/* Phase 1: concise educational hook selection */
+.hook-choice-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}
+.hook-choice{display:flex;flex-direction:column;align-items:flex-start;gap:9px;min-width:0;padding:16px;border:1px solid rgba(77,120,145,.24);border-radius:13px;background:linear-gradient(145deg,#fff,#edf3f6);color:#294b60;text-align:left;cursor:pointer;transition:border-color .18s,box-shadow .18s,transform .18s}
+.hook-choice:hover{transform:translateY(-2px);border-color:#4c9bc0;box-shadow:0 9px 20px rgba(37,84,111,.1)}
+.hook-choice.selected{border:2px solid #2686b5;background:linear-gradient(145deg,#f4fbff,#e2f2fa);box-shadow:0 8px 22px rgba(38,134,181,.13);padding:15px}
+.hook-choice-index{color:#6f8b9b;font-size:9px;font-weight:900;letter-spacing:.1em}
+.hook-choice>strong{color:#214e69;font:850 13px Manrope;line-height:1.45}
+.hook-choice>p{margin:0;color:#405f72;font-size:12px;line-height:1.7}
+.hook-choice-action{margin-top:auto;padding-top:6px;color:#287da7;font-size:10px;font-weight:850}
+.selected-hook-note{margin-top:14px!important;padding:12px 14px;border-left:3px solid #2786b4;border-radius:7px;background:rgba(225,242,250,.75);color:#31566d!important}
+.story-selected-hook{margin-top:12px!important;padding:11px 13px;border-left:3px solid #2786b4;border-radius:7px;background:rgba(225,242,250,.7);color:#31566d!important}
+@media(max-width:720px){.hook-choice-list{grid-template-columns:1fr}.hook-choice{padding:14px}.hook-choice.selected{padding:13px}}
