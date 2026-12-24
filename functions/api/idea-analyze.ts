@@ -526,7 +526,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     ...feedItems.slice(0, 3),
     ...searchItems.slice(0, 4).map((item) => ({ url: item.url, title: item.title, publisher: item.publisher, publishedAt: item.publishedAt })),
     ...feedItems.slice(3, 6),
-  ].filter((item) => item.url);
+  ].filter((item): item is { url: string; title: string; publisher: string; publishedAt: string } => typeof item.url === "string" && item.url.length > 0);
   // Google News RSS links often share news.google.com before redirecting.
   // Deduplicate by full URL first; identify distinct publishers only after redirects.
   const seenUrls = new Set<string>();
