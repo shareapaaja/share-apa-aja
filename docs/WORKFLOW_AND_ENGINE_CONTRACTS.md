@@ -34,6 +34,15 @@ Engines must return structured output with:
 
 **Scope:** scriptwriting only. VO production, voice selection, visual direction, storyboard, image/video assets, sound design, editing, subtitles and rendering belong to later engines.
 
+**Mandatory narrative persona prompts:** the backend stores four separate persona instruction blocks and injects the selected block into the Phase 2 model prompt whenever the router chooses a style. The same selected persona is preserved during whole-script and single-phase revisions.
+
+- **Detective / Mystery:** treat the educational core as a genuine mystery whose answer is revealed in the final 25% of the video; use natural investigative transitions such as "Anehnya...", "Tapi begitu diteliti lebih dalam...", and "Jawabannya ternyata tersembunyi di..."; sustain curiosity without lecturing. Clues must be evidence-led, and safety-critical information must never be withheld.
+- **Contrarian:** use a firm, intelligent, slightly provocative, data-grounded voice; contrast a genuinely prevalent belief with the sourced facts; prefer short, pointed sentences. Never invent a myth, majority opinion, or public belief to create a contrast.
+- **Object POV:** mandatory first-person ("gue" or "aku") narration as the main object/subject; explain educational mechanisms through what the object experiences and does. Adapt the Phase 1 hook to flow naturally in first person without changing its factual meaning. Clearly mark fictionalized object narration as dramatization.
+- **Raw Slice-of-Life:** write like friends having an honest, lightly satirical conversation about everyday habits; avoid poetic, dramatic, or cliché motivational language; let the educational fact near the ending deliver a subtle realization.
+
+The selected persona is a style layer, not a replacement for the mandatory five-phase Snyder/McKee structure, evidence constraints, or factual accuracy rules. The persona applies to generation and subsequent revisions; revision requests must preserve the draft's existing selected mode rather than silently randomizing it.
+
 **Mandatory narrative framework:** every script, regardless of target duration, must contain these five phases in this exact order. The paired Blake Snyder and Robert McKee beats and their narrative functions are mandatory:
 1. **The Hook & Inciting Incident** — Snyder: Opening Image (attention-grabbing opening image or opening line); McKee: Inciting Incident (establishes the initial value/state and triggering problem).
 2. **Relatable Setup & Desire** — Snyder: Save the Cat (builds empathy/relatability); McKee: Object of Desire (establishes a clear goal).
