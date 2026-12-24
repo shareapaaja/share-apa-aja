@@ -89,6 +89,16 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (!script.trim() || script.length > 22000) return json({ error: "Naskah VO wajib tersedia dan maksimal 22.000 karakter." }, 400);
   if (!Number.isFinite(durationSeconds) || Math.round(durationSeconds * 10) !== durationSeconds * 10 || durationSeconds < 15 || durationSeconds > 900) return json({ error: "Durasi harus antara 15 dan 900 detik dengan presisi maksimal 0,1 detik." }, 400);
   const words = script.trim().split(/\s+/).filter(Boolean).length;
+  const audioTimeline = Array.isArray(body?.audioTimeline) ? body.audioTimeline.map((item: any, index: number) => ({
+    sceneId: Number(item?.sceneId), voText: typeof item?.voText === "string" ? item.voText : "",
+    durationSeconds: Number(item?.durationSeconds), emotion: clean(item?.emotion, 40),
+  })) : [];
+  if (audioTimeline.length && (audioTimeline.length > 80 || audioTimeline.some((item: any, index: number) => item.sceneId !== index + 1 || !item.voText || !Number.isFinite(item.durationSeconds) || item.durationSeconds <= 0) || audioTimeline.map((item: any) => item.voText).join("") !== script)) {
+    return json({ error: "Timeline audio tidak valid atau tidak identik dengan naskah sumber." }, 422);
+  }
+  const timelineDirective = audioTimeline.length
+    ? "\\n\\nTIMELINE AUDIO TERKUNCI DARI FASE 3 (WAJIB):\\n" + JSON.stringify(audioTimeline) + "\\nBuat TEPAT satu scene visual untuk setiap scene audio di atas, dengan urutan dan voText yang sama persis. Jangan gabungkan atau pecah scene audio. durationSeconds setiap scene harus sama dengan durasi timeline scene audio (termasuk jeda). Scene visual harus sinkron dengan delivery emotion yang diberikan. Tetap beri phase 1..5 secara berurutan dan distribusikan secara logis."
+    : "";
   // Word count is informational only; Director must adapt to the supplied script instead of rejecting it.
   const prompt = `BERTINDAK SEBAGAI SUTRADARA VIDEO PENDEK PROFESIONAL. Gabungkan pendekatan Alfred Hitchcock (pengaturan informasi, suspense, juxtaposition, show-don't-tell) dan Steven Spielberg (eye-trace, human scale, pengarahan emosi, pacing). Buat Scene Breakdown untuk panduan Storyboard Artist Fase 4 dari naskah VO yang ditempatkan pada timeline ${durationSeconds} detik. Jumlah kata sumber: ${words} (informasi saja, BUKAN syarat kelayakan).
 IDE/JUDUL: ${ideaTitle || "Tidak diberikan"}
@@ -128,6 +138,10 @@ ${script}
     const parsed = parseJson(result);
     const checked = validateScenes(parsed?.scenes, script, durationSeconds);
     if (checked.error) return json({ error: checked.error, retryable: true }, 422);
-    return json({ scenes: checked.scenes, integrityVerified: true, totalSeconds: durationSeconds, sceneCount: checked.scenes.length, sourceWordCount: words });
+    if (audioTimeline.length) {
+      if (checked.scenes.length !== audioTimeline.length || checked.scenes.some((scene: any, index: number) => scene.voText !== audioTimeline[index].voText)) return json({ error: "Director belum mempertahankan batas scene audio Fase 3. Generate ulang agar visual sinkron dengan VO." }, 422);
+      checked.scenes = checked.scenes.map((scene: any, index: number) => ({ ...scene, durationSeconds: audioTimeline[index].durationSeconds }));
+    }
+    return json({ scenes: checked.scenes, integrityVerified: true, totalSeconds: durationSeconds, sceneCount: checked.scenes.length, sourceWordCount: words, audioTimelineLocked: audioTimeline.length > 0 });
   } catch (error) { return json({ error: error instanceof Error ? error.message : "Director Engine gagal memproses naskah." }, 502); }
 };
