@@ -143,7 +143,7 @@ The twelve categories are exactly: Alam; Fesyen & Kecantikan; Gaya hidup; Hewan 
 - RSSly currently describes its directory as 152 curated feeds across 15 topics. Directory content may change; do not hardcode the directory count as a permanent total. Feeder's list is a separate popular-feed collection. Feed URLs discovered from either directory are candidates, not proof of operational status.
 - A feed is operational only when its fetch succeeds and RSS/Atom parsing returns entries. A listed feed that is blocked, malformed, or unavailable must be reported as failed and must not be counted as a successful source.
 - After ingestion, filter by the selected category's relevance terms, freshness, source credibility, and content quality. Deduplicate articles by canonical URL and normalized title. Never fill the results with unrelated items.
-- RSS metadata is discovery evidence only. Before a news Creative Brief is accepted, read substantive article text and compare at least two independently published sources. If the minimum research gate is not met, return diagnostics and block the final brief.
+- RSS metadata is discovery evidence only. Before three educational hooks are generated for a news-based idea, read substantive article text and compare at least two independently published sources. If the minimum research gate is not met, return diagnostics and block hook generation.
 - Trend data, if available, is a separate signal from publisher RSS. Do not present news frequency or RSS popularity as TikTok virality.
 - Motivation content must remain grounded and constructive. Do not fabricate personal success stories, quotations, statistics, guarantees, or manipulative fear/shame-based hooks.
 
