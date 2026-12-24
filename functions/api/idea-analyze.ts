@@ -467,11 +467,11 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const sourceText = clean(body?.sourceText, 9000);
   const title = clean(idea.title, 300);
   if (!title) return json({ error: "Pilih ide terlebih dahulu." }, 400);
-  const primaryUrl = safeUrl(clean(idea.evidenceUrl, 1000)) || safeUrl(clean(idea.articleUrl, 1000));
+  const primaryUrl = [idea.evidenceUrl, idea.articleUrl, idea.article_url, idea.source_url, idea.url, idea.link].map((value) => safeUrl(clean(value, 1000))).find((value): value is string => Boolean(value)) || null;
   const contextUrl = safeUrl(clean(idea.contextUrl, 1000));
   // idea.sourceUrl is the publisher RSS feed URL, not the selected article URL; never fetch it as article evidence.
-  const ideaContext = [title, clean(idea.summary, 1800), clean(idea.hook, 700), clean(idea.hashtag, 120), clean(idea.trendTopic, 160)].filter(Boolean).join(" ");
-  const summary = clean(idea.summary, 1800);
+  const sourceExcerpt = clean(idea.sourceExcerpt || idea.summary || body?.sourceExcerpt, 2400);\n  const ideaContext = [title, sourceExcerpt, clean(idea.hook, 700), clean(idea.hashtag, 120), clean(idea.trendTopic, 160)].filter(Boolean).join(" ");
+  const summary = sourceExcerpt.slice(0, 1800);
   const risk = researchRisk(clean(idea.category, 120), title, summary);
   const requiredSources = risk.highRisk ? 2 : 1;
   const coreSearchQuery = buildCoreSearchQuery(title, summary);
@@ -584,7 +584,7 @@ TUGAS FASE 1 — PENCARI IDE: meneliti dan memverifikasi ide sesuai kategori ter
 IDE / METADATA:
 ${JSON.stringify(source)}
 MATERI TAMBAHAN PENGGUNA (opsional, bukan pengganti riset):
-${sourceText || "Tidak ada. Riset mandiri tetap wajib."}
+${[sourceText, sourceExcerpt].filter(Boolean).join("\\n\\n") || "Tidak ada. Riset mandiri tetap wajib."}
 HASIL RISET WEB — artikel yang berhasil dibaca:
 ${JSON.stringify(researchPack)}
 
