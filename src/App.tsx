@@ -135,19 +135,19 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
     setIsAnalyzingIdea(true); setAnalysisError("");
     try {
       const response = await fetch("/api/idea-analyze", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ idea: savedIdea, sourceText, durationSeconds: 120 }) });
-      const payload = await response.json() as { brief?: IdeaBrief; error?: string; research?: { selectedArticleUrlProvided?: boolean; selectedArticleHost?: string; searchResultsCount?: number; sourcesFound?: number; fetchableArticles?: number; sourcesReadCount?: number; failedReads?: number; searchDiagnostics?: string[]; readDiagnostics?: string[] } };
+      const payload = await response.json() as { brief?: IdeaBrief; error?: string; research?: { selectedArticleUrlProvided?: boolean; selectedIdeaSourceType?: string; selectedArticleHost?: string; searchResultsCount?: number; sourcesFound?: number; fetchableArticles?: number; sourcesReadCount?: number; failedReads?: number; searchDiagnostics?: string[]; readDiagnostics?: string[] } };
       if (!response.ok || !payload.brief) {
         const diagnostics = payload.research;
         const detail = diagnostics ? [
-          "Diagnostik: URL artikel " + (diagnostics.selectedArticleUrlProvided ? "tersedia (" + diagnostics.selectedArticleHost + ")" : "tidak terkirim"),
+          "Diagnostik: URL artikel " + (diagnostics.selectedArticleUrlProvided ? "tersedia (" + diagnostics.selectedArticleHost + ")" : diagnostics.selectedIdeaSourceType === "trend" ? "tidak disertakan pada ide tren; pencarian topik digunakan" : "tidak terkirim"),
           "hasil pencarian " + (diagnostics.searchResultsCount ?? 0),
           "kandidat " + (diagnostics.sourcesFound ?? 0),
           "artikel berhasil diambil " + (diagnostics.fetchableArticles ?? 0),
           "penerbit independen terbaca " + (diagnostics.sourcesReadCount ?? 0),
-          ...(diagnostics.searchDiagnostics || []).slice(0, 4),
+          ...(diagnostics.searchDiagnostics || []).slice(0, 6),
           ...(diagnostics.readDiagnostics || []).slice(0, 6)
         ].join(" · ") : "";
-        throw new Error([payload.error || "AI belum berhasil menganalisis ide.", detail].filter(Boolean).join("\\n"));
+        throw new Error([payload.error || "AI belum berhasil menganalisis ide.", detail].filter(Boolean).join("\n"));
       }
       onSaveIdea({ ...savedIdea, creativeBrief: payload.brief, selectedHook: undefined });
     } catch (error) {
