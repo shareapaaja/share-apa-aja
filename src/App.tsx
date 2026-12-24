@@ -135,7 +135,7 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
     setIsAnalyzingIdea(true); setAnalysisError("");
     try {
       const response = await fetch("/api/idea-analyze", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ idea: savedIdea, sourceText, durationSeconds: 120 }) });
-      const payload = await response.json() as { brief?: IdeaBrief; error?: string; research?: { selectedArticleUrlProvided?: boolean; selectedIdeaSourceType?: string; selectedArticleHost?: string; searchResultsCount?: number; sourcesFound?: number; fetchableArticles?: number; sourcesReadCount?: number; failedReads?: number; searchDiagnostics?: string[]; readDiagnostics?: string[] } };
+      const payload = await response.json() as { brief?: IdeaBrief; error?: string; research?: { selectedArticleUrlProvided?: boolean; selectedIdeaSourceType?: string; selectedArticleHost?: string; searchResultsCount?: number; sourcesFound?: number; fetchableArticles?: number; sourcesReadCount?: number; failedReads?: number; searchDiagnostics?: string[]; readDiagnostics?: string[]; coreSearchQuery?: string; researchMode?: string; riskReason?: string; requiredIndependentSources?: number } };
       if (!response.ok || !payload.brief) {
         const diagnostics = payload.research;
         const detail = diagnostics ? [
@@ -144,6 +144,7 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
           "kandidat " + (diagnostics.sourcesFound ?? 0),
           "artikel berhasil diambil " + (diagnostics.fetchableArticles ?? 0),
           "penerbit independen terbaca " + (diagnostics.sourcesReadCount ?? 0),
+          ...(diagnostics.coreSearchQuery ? ["kata kunci inti: " + diagnostics.coreSearchQuery] : []),
           ...(diagnostics.searchDiagnostics || []).slice(0, 10),
           ...(diagnostics.readDiagnostics || []).slice(0, 10)
         ].join(" · ") : "";
@@ -241,7 +242,7 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
       {savedIdea && <section className="saved-idea-panel"><div className="saved-idea-content"><span className="eyebrow">IDE DIPILIH · PENCARI IDE</span><h2>{savedIdea.title}</h2><p>{savedIdea.summary}</p>
         {!savedIdea.creativeBrief && <><p>Pencari Ide akan meneliti dan membandingkan sumber, memeriksa fakta, lalu menyiapkan tiga saran hook edukatif. Kamu tidak perlu menulis naskah di tahap ini.</p><details className="optional-source-details"><summary>Tambah materi sumber tambahan (opsional)</summary><label className="field-label" htmlFor="idea-source-text">Materi tambahan untuk konteks khusus</label><textarea id="idea-source-text" className="idea-source-text" value={sourceText} onChange={(event) => setSourceText(event.target.value)} maxLength={9000} placeholder="Tempel konteks tambahan jika ada. Materi ini tidak menggantikan riset mandiri dari sumber independen." /></details><p>Fase 1 hanya melakukan pencarian ide, riset, dan menyiapkan pilihan hook. Penulisan narasi sepenuhnya menjadi tugas Fase 2.</p>{analysisError && <div className="story-ai-error" role="alert">{analysisError}</div>}<div className="saved-idea-actions"><button className="button-primary" onClick={analyzeSelectedIdea} disabled={isAnalyzingIdea}>{isAnalyzingIdea ? "Meneliti sumber & menyusun hook..." : "Buat 3 Saran Hook Edukatif ↗"}</button></div></>}
         {savedIdea.creativeBrief && <div className="idea-brief hook-suggestions">
-          <section><span className="eyebrow">PILIH SATU HOOK UNTUK FASE 2</span><p>Tiga pembuka berikut disusun khusus dari ide terpilih. Semuanya harus mengantar audiens pada pemahaman edukatif, bukan sekadar clickbait.</p>
+          <section><span className="eyebrow">PILIH SATU HOOK UNTUK FASE 2</span>{savedIdea.creativeBrief.research.status === "single_source" && <span className="format-tag" role="status">BERDASARKAN 1 SUMBER UTAMA</span>}<p>Tiga pembuka berikut disusun khusus dari ide terpilih. Semuanya harus mengantar audiens pada pemahaman edukatif, bukan sekadar clickbait.</p>
             <div className="hook-choice-list">{savedIdea.creativeBrief.hooks.map((hook,index)=><button type="button" key={index} className={savedIdea.selectedHook?.text===hook.text?"hook-choice selected":"hook-choice"} aria-pressed={savedIdea.selectedHook?.text===hook.text} onClick={()=>onSaveIdea({...savedIdea,selectedHook:hook})}><span className="hook-choice-index">HOOK 0{index+1}{index===savedIdea.creativeBrief!.bestHookIndex?" · REKOMENDASI AI":""}</span><strong>{hook.type}</strong><p>{hook.text}</p><span className="hook-choice-action">{savedIdea.selectedHook?.text===hook.text?"✓ Sudah dipilih":"Pilih hook ini →"}</span></button>)}</div>
             {savedIdea.selectedHook && <p className="selected-hook-note"><strong>Hook terpilih untuk Fase 2:</strong> {savedIdea.selectedHook.text}</p>}
           </section>
