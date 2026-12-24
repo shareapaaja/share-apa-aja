@@ -418,7 +418,7 @@ function StoryEngine({ idea, initialRecord, onBack, onHome, onLibrary, onDirecto
   function startManualEdit() { setRevisionText(fullScript); setIsEditing(true); setRevisionInstruction(""); }
   function saveManualEdit() {
     if (!revisionText.trim()) return;
-    setScriptOverride(revisionText.trim()); setApproved(false); setIsEditing(false);
+    setScriptOverride(revisionText.trim()); setDraft((current) => ({ ...current, isAutoRewritten: false })); setApproved(false); setIsEditing(false);
   }
   return <div className="workspace-page story-engine-page">
     <header className="workspace-topbar"><div className="wrap workspace-topbar-inner"><Brand onClick={onHome} /><div className="workspace-top-actions"><span className="preview-pill"><i /> PREVIEW MODE</span><button className="back-home" onClick={onLibrary}>Riwayat Naskah</button><button className="back-home" onClick={onBack}>← Kembali ke ide</button></div></div></header>
