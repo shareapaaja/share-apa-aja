@@ -474,7 +474,6 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const ideaContext = [title, sourceExcerpt, clean(idea.hook, 700), clean(idea.hashtag, 120), clean(idea.trendTopic, 160)].filter(Boolean).join(" ");
   const summary = sourceExcerpt.slice(0, 1800);
   const risk = researchRisk(clean(idea.category, 120), title, summary);
-  const requiredSources = risk.highRisk ? 2 : 1;
   const coreSearchQuery = buildCoreSearchQuery(title, summary);
   // Lightweight discovery: one Google News query, then category RSS feeds only
   // until a plausible independent publisher is found. No Bing/GDELT fan-out.
@@ -550,13 +549,6 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     if (readCandidates.length >= 2) break;
   }
   const sources = readCandidates;
-  const sourceDomains = new Set(sources.map((item) => registrableDomain(publisherFromUrl(item.url, item.publisher))));
-  if (sources.length < requiredSources || sourceDomains.size < requiredSources) {
-    return json({
-      error: "Riset belum memiliki cukup bukti yang dapat dibaca. Berhasil membaca " + sources.length + " dari " + requiredSources + " sumber independen yang diwajibkan.",
-      research: { status: "insufficient_evidence", researchMode: risk.highRisk ? "high_risk" : "single_source", riskReason: risk.reason, sourcesRead: sources.map(({ title, publisher, url, publishedAt, text }) => ({ title, publisher, url, publishedAt, excerpt: text.slice(0, 500) })), selectedArticleUrlProvided: !!primaryUrl, selectedIdeaSourceType: clean(idea.sourceType, 30) || "unknown", selectedArticleHost: primaryUrl ? publisherFromUrl(primaryUrl, "unknown") : "none", providedUrlFields: ["evidenceUrl","articleUrl","article_url","source_url","url","link"].filter((key) => typeof idea[key] === "string" && idea[key].trim().length > 0), contextUrlProvided: !!contextUrl, sourceExcerptProvided: !!sourceExcerpt, searchResultsCount: searchItems.length, coreSearchQuery, sourcesFound: unique.length, rssMatchedCandidates: feedItems.length, fetchableArticles: readCandidates.length, sourcesReadCount: sources.length, failedReads: unique.length - readCandidates.length, requiredIndependentSources: requiredSources, searchDiagnostics: searchDiagnostics.slice(0, 12), readDiagnostics: readDiagnostics.slice(0, 12), subrequestsRemaining: fetchBudget.remaining }
-    }, 422);
-  }
   const source = {
     title,
     summary: clean(idea.summary, 5000),
@@ -573,12 +565,16 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   };
   const researchPack = sources.map(({ title, publisher, url, publishedAt, text }) => ({ title, publisher, url, publishedAt, text }));
   const researchMode = sources.length > 1 ? "cross_checked" : "single_source";
-  const evidenceInstruction = sources.length === 1
-    ? "Cantumkan minimal satu bukti kutipan dari sumber yang berhasil dibaca. Jangan mengklaim verifikasi silang atau menyebut fakta sebagai terkonfirmasi lintas penerbit."
-    : "Gunakan kedua sumber yang berhasil dibaca dan cantumkan minimal dua bukti kutipan dari dua penerbit/domain independen.";
-  const crossCheckInstruction = sources.length === 1
-    ? "Satu sumber utama cukup untuk topik ini. Jangan mengarang perbandingan sumber; jelaskan keterbatasan bahwa hanya satu sumber terbaca."
-    : "Bandingkan sumber yang berhasil dibaca dari penerbit/domain independen. Jika sumber saling berbeda, tampilkan perbedaan dan jangan memilih klaim tanpa dasar.";
+  const evidenceInstruction = sources.length === 0
+    ? "Tidak ada artikel yang berhasil dibaca. Jangan membuat kutipan, sumber, atau fakta seolah-olah sudah diverifikasi. Susun hook sebatas informasi yang tersedia pada ide dan konteks pengguna, serta tandai keterbatasan sumber."
+    : sources.length === 1
+      ? "Gunakan sumber yang berhasil dibaca sebagai konteks. Jangan mengklaim verifikasi silang atau menyebut fakta sebagai terkonfirmasi lintas penerbit."
+      : "Gunakan sumber-sumber yang berhasil dibaca sebagai konteks. Jika terdapat perbedaan, jangan memilih klaim tanpa dasar.";
+  const crossCheckInstruction = sources.length === 0
+    ? "Tidak ada sumber artikel yang dapat dibandingkan. Jangan mengarang hasil verifikasi."
+    : sources.length === 1
+      ? "Hanya satu sumber artikel terbaca. Jangan mengarang perbandingan sumber."
+      : "Bandingkan sumber yang berhasil dibaca jika relevan. Jika sumber berbeda, nyatakan perbedaannya.";
   const prompt = `Bertindaklah sebagai Creative Producer & Idea Research Strategist untuk penemuan ide konten edukasi dan motivasi pendek untuk audiens Indonesia.
 TUGAS FASE 1 — PENCARI IDE: meneliti dan memverifikasi ide sesuai kategori terpilih, lalu menghasilkan Raw Seed internal dan tepat tiga saran hook edukatif untuk dipilih pengguna sebelum masuk ke Penulis Narasi Fase 2. Anda BUKAN penulis naskah.
 
@@ -630,7 +626,7 @@ FORMAT OUTPUT JSON VALID SAJA:
  "research":{"status":"sufficient","sources":[{"title":"judul artikel","publisher":"penerbit","url":"URL","publishedAt":"tanggal atau tidak tersedia","evidenceLevel":"Fakta utama | Konteks | Klaim"}],"crossCheckSummary":"ringkasan perbandingan sumber"},
  "warnings":["keterbatasan yang masih ada"]
 }
-Pilih bestHookIndex 0–2. Gunakan hanya sumber yang benar-benar diberikan. Jangan mengulang fakta yang sama pada semua bagian. RAW SEED WAJIB: Hasilkan tepat satu fakta inti yang didukung sumber yang dibaca, satu sudut pandang edukasi, dan satu sudut pandang motivasi. ${evidenceInstruction} Field claim wajib berupa kutipan pendek yang disalin persis dari isi artikel yang dibaca (bukan parafrasa), agar kutipan dapat diverifikasi otomatis. Jika tidak ada fakta yang cukup kuat, hentikan dan beri warnings; jangan mengarang Raw Seed. Raw Seed adalah bahan fakta internal untuk Fase 2, bukan narasi atau naskah. Ketiga hook harus bisa dipahami langsung, tetap edukatif, dan masing-masing menawarkan sudut pembuka berbeda. Catatan riset lainnya hanya disimpan sebagai konteks internal dan tidak ditampilkan sebagai Creative Brief kepada pengguna.`;
+Pilih bestHookIndex 0–2. Gunakan hanya sumber yang benar-benar diberikan. Jangan mengulang fakta yang sama pada semua bagian. Raw Seed merupakan konteks pendukung internal untuk Fase 2, bukan narasi atau naskah. Isi bagian yang memang didukung oleh informasi tersedia; bila tidak ada dasar, gunakan string kosong dan evidence kosong. Jangan membuat sumber atau kutipan palsu. ${evidenceInstruction} Ketiga hook harus bisa dipahami langsung, tetap edukatif, dan masing-masing menawarkan sudut pembuka berbeda. Catatan riset lainnya hanya disimpan sebagai konteks internal dan tidak ditampilkan sebagai Creative Brief kepada pengguna.`;
   try {
     const result = await env.AI.run(MODEL, {
       messages: [
@@ -713,9 +709,8 @@ Pilih bestHookIndex 0–2. Gunakan hanya sumber yang benar-benar diberikan. Jang
       },
       warnings: [...asStringArray(raw.warnings, 6), ...(sources.length === 1 ? ["Berdasarkan 1 sumber utama. Pembanding independen tidak berhasil/tidak diwajibkan; klaim dibatasi pada isi sumber ini."] : [])],
     };
-    const verifiedEvidenceDomains = new Set(brief.rawSeed.evidence.map((item: { publisher: string; url: string }) => registrableDomain(publisherFromUrl(item.url, item.publisher))));
-    const uniqueHookTexts = new Set(brief.hooks.map((hook: { type: string; text: string }) => hook.text.trim().toLocaleLowerCase("id-ID")).filter(Boolean));
-    if (!brief.rawSeed.coreFact || !brief.rawSeed.educationalAngle || !brief.rawSeed.motivationalAngle || brief.rawSeed.evidence.length < requiredSources || verifiedEvidenceDomains.size < requiredSources || !brief.coreAngle || !brief.openLoop || brief.hooks.length !== 3 || brief.hooks.some((hook: { type: string; text: string }) => !hook.type.trim() || !hook.text.trim()) || uniqueHookTexts.size !== 3 || !brief.research.crossCheckSummary) return json({ error: "Hasil riset belum lengkap. Raw Seed harus memiliki bukti kutipan sesuai tingkat risiko topik dan tiga hook edukatif yang berbeda.", research: { sourcesRead: sources.length, verifiedEvidenceCount: brief.rawSeed.evidence.length, independentEvidencePublishers: verifiedEvidenceDomains.size, hookCount: brief.hooks.length, uniqueHookCount: uniqueHookTexts.size, requiredIndependentSources: requiredSources, researchMode } }, 502);
+    // Do not reject the complete brief because optional research fields or hook metadata are incomplete.
+    // The frontend receives the generated hook array and renders the available choices.
     return json({ brief, model: MODEL });
   } catch (error) {
     return json({ error: error instanceof Error ? error.message : "Analisis ide gagal." }, 502);
