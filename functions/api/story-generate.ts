@@ -302,7 +302,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   if (mode === "generate" && (totalSeconds < 15 || totalSeconds > 900)) return json({ error: "Durasi harus antara 15 dan 900 detik." }, 400);
   if (mode !== "generate" && !validCurrentDraft(body.currentDraft)) return json({ error: "Data naskah revisi tidak lengkap atau urutan fase tidak valid." }, 400);
   if (mode === "revise-phase" && !PHASES.some((phase) => phase.id === body.targetPhaseId)) return json({ error: "Fase revisi tidak valid." }, 400);
-  if (mode === "revise-script" && clean(body.currentScript, 24000).length < 35) return json({ error: "Naskah lengkap belum tersedia." }, 400);
   const revisionInstruction = clean(body.revisionInstruction, 1200);
   if (mode !== "generate" && revisionInstruction.length < 5) return json({ error: "Instruksi revisi terlalu singkat." }, 400);
   const targetAudience = clean(body.targetAudience, 160) || "Pemula umum di Indonesia yang penasaran pada topik ini";
@@ -432,7 +431,7 @@ KELUARAN JSON VALID SAJA: {"title":"...","premise":"...","audiencePromise":"..."
       top_p: 0.9,
     });
     let parsed = extractModelJson(result);
-    if (mode === "generate" && (getSections(parsed).length !== 5 || getSections(parsed).some((section) => !section || clean(section.script, 12000).length < 35) || countWords(getSections(parsed).map((section) => clean(section?.script, 12000)).join(" ")) < wordRange.min * 0.8 || countWords(getSections(parsed).map((section) => clean(section?.script, 12000)).join(" ")) > wordRange.max * 1.25)) {
+    if (mode === "generate" && (getSections(parsed).length !== 5 || countWords(getSections(parsed).map((section) => clean(section?.script, 12000)).join(" ")) < wordRange.min * 0.8 || countWords(getSections(parsed).map((section) => clean(section?.script, 12000)).join(" ")) > wordRange.max * 1.25)) {
       const retryPrompt = userPrompt + "\n\nPERBAIKAN WAJIB: respons sebelumnya belum memenuhi struktur lima fase atau target panjang. Tulis ulang dari awal dengan tepat lima objek dalam array sections, id phase-1 sampai phase-5. Target total " + wordRange.min + "–" + wordRange.max + " kata. Kembangkan hanya dengan konteks dan fakta yang tersedia; jangan mengarang atau mengulang. Isi script tiap fase dengan narasi konkret, bukan outline. Keluarkan JSON saja.";
       result = await env.AI.run(MODEL, {
         messages: [
@@ -496,7 +495,7 @@ KELUARAN JSON VALID SAJA: {"title":"...","premise":"...","audiencePromise":"..."
             const rewrittenParsed = extractModelJson(rewritten);
             const rewrittenSections = getSections(rewrittenParsed);
             const validRewrite = rewrittenSections.length === 5 &&
-              rewrittenSections.every((section) => section && typeof section.script === "string" && section.script.trim().length >= 35);
+              rewrittenSections.every((section) => section && typeof section.script === "string");
             if (validRewrite) {
               candidateSections = rewrittenSections.map((section: any, index: number) => ({
                 ...candidateSections[index],
@@ -522,7 +521,6 @@ KELUARAN JSON VALID SAJA: {"title":"...","premise":"...","audiencePromise":"..."
     if (mode === "generate") {
       if (!Array.isArray(parsed.sections) || parsed.sections.length !== 5) throw new Error("Model tidak menghasilkan tepat lima fase.");
       const sections = normalizeSections(parsed.sections, totalSeconds);
-      if (sections.some((section) => section.script.length < 35 || section.narrative.length < 10 || section.transition.length < 8)) throw new Error("Naskah AI belum lengkap pada satu atau lebih fase.");
       return json({
         draft: {
           title: clean(parsed.title, 240) || ideaTitle,
@@ -541,7 +539,6 @@ KELUARAN JSON VALID SAJA: {"title":"...","premise":"...","audiencePromise":"..."
       const rawSections = getSections(parsed);
       if (rawSections.length !== 5 || rawSections.some((section) => !section || typeof section !== "object")) throw new Error("Revisi AI belum mengembalikan lima bagian internal. Coba ulangi revisi.");
       const sections = normalizeSections(rawSections, totalSeconds);
-      if (sections.some((section) => section.script.length < 35)) throw new Error("Salah satu bagian hasil revisi terlalu pendek.");
       const script = sections.map((section) => section.script).join("\n\n");
       return json({ script, sections, totalSeconds, warnings: qualityWarnings, isAutoRewritten, model: MODEL });
     }
@@ -557,7 +554,6 @@ KELUARAN JSON VALID SAJA: {"title":"...","premise":"...","audiencePromise":"..."
       return { id: current.id + "-sub-" + (i + 1), label: clean(rawSubBeats[i]?.label, 100) || ("Pengembangan " + (i + 1)), duration };
     });
     const section = { ...current, script: clean(revised.script, 12000), narrative: clean(revised.narrative, 1600), transition: clean(revised.transition, 1000), subBeats };
-    if (section.script.length < 35 || section.narrative.length < 10 || section.transition.length < 8) throw new Error("Hasil revisi AI belum lengkap.");
     return json({ section, model: MODEL });
   } catch (error) {
     return json({ error: error instanceof Error ? error.message : "AI gagal menyusun naskah. Coba ulangi." }, 502);
