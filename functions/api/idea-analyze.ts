@@ -10,14 +10,45 @@ function json(data: unknown, status = 200): Response {
 }
 function clean(value: unknown, max: number): string { return typeof value === "string" ? value.trim().slice(0, max) : ""; }
 function extractJson(result: any): any {
-  const raw = typeof result?.response === "string" ? result.response : typeof result?.choices?.[0]?.message?.content === "string" ? result.choices[0].message.content : "";
-  if (!raw) throw new Error("AI tidak mengembalikan hasil yang dapat dibaca.");
-  const text = raw.replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "").trim();
-  try { return JSON.parse(text); } catch {
-    const first = text.indexOf("{"), last = text.lastIndexOf("}");
-    if (first >= 0 && last > first) return JSON.parse(text.slice(first, last + 1));
-    throw new Error("Format analisis AI tidak valid.");
+  const candidates: string[] = [];
+  if (result?.response && typeof result.response === "object" && !Array.isArray(result.response)) return result.response;
+  if (typeof result?.response === "string") candidates.push(result.response);
+  const content = result?.choices?.[0]?.message?.content;
+  if (typeof content === "string") candidates.push(content);
+  if (Array.isArray(content)) {
+    for (const part of content) if (typeof part?.text === "string") candidates.push(part.text);
   }
+  if (typeof result?.generated_text === "string") candidates.push(result.generated_text);
+  if (typeof result?.output_text === "string") candidates.push(result.output_text);
+  for (const raw of candidates) {
+    const text = raw.replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "").trim();
+    try {
+      const parsed = JSON.parse(text);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+    } catch {
+      const first = text.indexOf("{");
+      if (first >= 0) {
+        let depth = 0, inString = false, escaped = false;
+        for (let i = first; i < text.length; i += 1) {
+          const ch = text[i];
+          if (inString) {
+            if (escaped) escaped = false;
+            else if (ch === "\\\\") escaped = true;
+            else if (ch === '"') inString = false;
+          } else if (ch === '"') inString = true;
+          else if (ch === "{") depth += 1;
+          else if (ch === "}" && --depth === 0) {
+            try {
+              const parsed = JSON.parse(text.slice(first, i + 1));
+              if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+            } catch {}
+            break;
+          }
+        }
+      }
+    }
+  }
+  throw new Error("Respons Gemma tidak berisi objek JSON yang valid pada field respons yang tersedia.");
 }
 function asString(value: unknown, max = 1200): string { return clean(value, max); }
 function asStringArray(value: unknown, maxItems = 8): string[] {
@@ -635,6 +666,7 @@ FORMAT OUTPUT JSON VALID SAJA:
 Pilih bestHookIndex 0–2. Gunakan hanya sumber yang benar-benar diberikan. Jangan mengulang fakta yang sama pada semua bagian. Raw Seed merupakan konteks pendukung internal untuk Fase 2, bukan narasi atau naskah. Isi bagian yang memang didukung oleh informasi tersedia; bila tidak ada dasar, gunakan string kosong dan evidence kosong. Jangan membuat sumber atau kutipan palsu. ${evidenceInstruction} Ketiga hook harus bisa dipahami langsung, tetap edukatif, dan masing-masing menawarkan sudut pembuka berbeda. Catatan riset lainnya hanya disimpan sebagai konteks internal dan tidak ditampilkan sebagai Creative Brief kepada pengguna.`;
   try {
     const result = await env.AI.run(MODEL, {
+      chat_template_kwargs: { enable_thinking: false },
       messages: [
         { role: "system", content: "Anda adalah peneliti editorial dan analis ide yang teliti. Anda tidak menulis naskah. Keluarkan JSON valid saja." },
         { role: "user", content: prompt },
