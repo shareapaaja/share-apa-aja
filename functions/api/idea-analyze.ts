@@ -459,7 +459,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const sourceDomains = new Set(sources.map((item) => registrableDomain(publisherFromUrl(item.url, item.publisher))));
   if (sources.length < 2 || sourceDomains.size < 2) {
     return json({
-      error: "Riset belum memiliki cukup bukti independen untuk membuat Creative Brief. Saya berhasil membaca " + sources.length + " sumber. Coba lagi nanti. Materi tambahan pengguna dapat memberi konteks, tetapi tidak menggantikan kewajiban riset dari sumber independen.",
+      error: "Riset belum memiliki cukup bukti independen untuk menyusun tiga saran hook edukatif. Saya berhasil membaca " + sources.length + " sumber. Coba lagi nanti. Materi tambahan pengguna dapat memberi konteks, tetapi tidak menggantikan kewajiban riset dari sumber independen.",
       research: { status: "insufficient_evidence", sourcesRead: sources.map(({ title, publisher, url, publishedAt, text }) => ({ title, publisher, url, publishedAt, excerpt: text.slice(0, 500) })), selectedArticleUrlProvided: !!primaryUrl, selectedArticleHost: primaryUrl ? publisherFromUrl(primaryUrl, "unknown") : "none", searchResultsCount: searchItems.length, sourcesFound: unique.length, fetchableArticles: readCandidates.length, sourcesReadCount: sources.length, failedReads: unique.length - readCandidates.length, requiredIndependentSources: 2, searchDiagnostics: searchDiagnostics.slice(0, 12), readDiagnostics: readDiagnostics.slice(0, 12), subrequestsRemaining: fetchBudget.remaining }
     }, 422);
   }
@@ -479,7 +479,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   };
   const researchPack = sources.map(({ title, publisher, url, publishedAt, text }) => ({ title, publisher, url, publishedAt, text }));
   const prompt = `Bertindaklah sebagai Creative Producer & Idea Research Strategist untuk penemuan ide konten edukasi dan motivasi pendek untuk audiens Indonesia.
-TUGAS FASE 1 — PENCARI IDE: meneliti dan memverifikasi ide sesuai kategori terpilih, lalu menghasilkan Creative Brief ringkas untuk Penulis Narasi Fase 2. Anda BUKAN penulis naskah.
+TUGAS FASE 1 — PENCARI IDE: meneliti dan memverifikasi ide sesuai kategori terpilih, lalu menghasilkan Raw Seed internal dan tepat tiga saran hook edukatif untuk dipilih pengguna sebelum masuk ke Penulis Narasi Fase 2. Anda BUKAN penulis naskah.
 
 IDE / METADATA:
 ${JSON.stringify(source)}
@@ -507,7 +507,7 @@ PRINSIP IDE (PERTAHANKAN FORMAT PROMPT PENGGUNA):
 BATAS KERAS FASE 1 — DILARANG MENULIS:
 - Dilarang membuat naskah, narasi, cerita, dialog, voice-over, paragraf pembuka/penutup, atau kalimat transisi video.
 - Dilarang mengembangkan peta konflik menjadi urutan adegan atau lima babak naskah.
-- Hook hanya boleh berupa tiga kalimat pembuka alternatif satu kalimat per opsi; bukan paragraf atau naskah.
+- Hook hanya boleh berupa tepat tiga kalimat pembuka alternatif, masing-masing satu kalimat. Ketiganya wajib bertema edukasi, memancing rasa ingin tahu untuk memahami fakta/konsep, berbeda pendekatan satu sama lain, dan tidak boleh menjadi clickbait atau klaim yang melampaui bukti.
 - Core Angle hanya 1–2 kalimat analitis, bukan sinopsis cerita atau narasi.
 - Peta konflik setiap poin maksimal satu kalimat faktual/analitis.
 - Jangan menulis materi yang menjadi tanggung jawab Penulis Narasi Fase 2.
@@ -521,7 +521,7 @@ FORMAT OUTPUT JSON VALID SAJA:
  "emotion":{"primary":"satu emosi dominan","supporting":["maksimal dua"],"styleWords":["tepat tiga kata sifat"],"reason":"alasan singkat"},
  "conflictMap":{"incitingIncident":"satu kalimat","expectation":"satu kalimat","development":"satu kalimat","gap":"satu kalimat","payoff":"nilai pemahaman yang mungkin dicapai, bukan akhir cerita"},
  "openLoop":"satu pertanyaan riset utama, bukan kalimat narasi",
- "hooks":[{"type":"Fakta Mengejutkan / Angka","text":"satu kalimat"},{"type":"Peringatan Dampak Langsung","text":"satu kalimat"},{"type":"Pertanyaan Kontras / Ironi","text":"satu kalimat"}],
+ "hooks":[{"type":"Fakta edukatif yang memancing rasa ingin tahu","text":"satu kalimat edukatif"},{"type":"Pertanyaan sebab-akibat","text":"satu kalimat edukatif"},{"type":"Kontras atau miskonsepsi yang teruji","text":"satu kalimat edukatif"}],
  "bestHookIndex":0,
  "audienceValue":"nilai informasi/pengetahuan",
  "practicalValue":{"steps":[],"classification":"Rekomendasi resmi | Analisis praktis | Tidak ada tindakan khusus","note":"dasar dan batasan"},
@@ -529,7 +529,7 @@ FORMAT OUTPUT JSON VALID SAJA:
  "research":{"status":"sufficient","sources":[{"title":"judul artikel","publisher":"penerbit","url":"URL","publishedAt":"tanggal atau tidak tersedia","evidenceLevel":"Fakta utama | Konteks | Klaim"}],"crossCheckSummary":"ringkasan perbandingan sumber"},
  "warnings":["keterbatasan yang masih ada"]
 }
-Pilih bestHookIndex 0–2. Gunakan hanya sumber yang benar-benar diberikan. Jangan mengulang fakta yang sama pada semua bagian. RAW SEED WAJIB: Sebelum Creative Brief, hasilkan tepat satu fakta inti yang didukung sumber yang dibaca, satu sudut pandang edukasi, dan satu sudut pandang motivasi. Cantumkan minimal dua bukti dari dua penerbit/domain independen. Field claim wajib berupa kutipan pendek yang disalin persis dari isi artikel yang dibaca (bukan parafrasa), agar kutipan dapat diverifikasi otomatis. Jika tidak ada fakta yang cukup kuat, hentikan dan beri warnings; jangan mengarang Raw Seed. Raw Seed adalah bahan mentah untuk Fase 2, bukan narasi atau naskah.\nCreative Brief harus padat, berupa poin kerja editorial, bukan tulisan untuk dibacakan.`;
+Pilih bestHookIndex 0–2. Gunakan hanya sumber yang benar-benar diberikan. Jangan mengulang fakta yang sama pada semua bagian. RAW SEED WAJIB: Hasilkan tepat satu fakta inti yang didukung sumber yang dibaca, satu sudut pandang edukasi, dan satu sudut pandang motivasi. Cantumkan minimal dua bukti dari dua penerbit/domain independen. Field claim wajib berupa kutipan pendek yang disalin persis dari isi artikel yang dibaca (bukan parafrasa), agar kutipan dapat diverifikasi otomatis. Jika tidak ada fakta yang cukup kuat, hentikan dan beri warnings; jangan mengarang Raw Seed. Raw Seed adalah bahan fakta internal untuk Fase 2, bukan narasi atau naskah. Ketiga hook harus bisa dipahami langsung, tetap edukatif, dan masing-masing menawarkan sudut pembuka berbeda. Catatan riset lainnya hanya disimpan sebagai konteks internal dan tidak ditampilkan sebagai Creative Brief kepada pengguna.`;
   try {
     const result = await env.AI.run(MODEL, {
       messages: [
@@ -611,7 +611,8 @@ Pilih bestHookIndex 0–2. Gunakan hanya sumber yang benar-benar diberikan. Jang
       warnings: asStringArray(raw.warnings, 6),
     };
     const verifiedEvidenceDomains = new Set(brief.rawSeed.evidence.map((item: { publisher: string; url: string }) => registrableDomain(publisherFromUrl(item.url, item.publisher))));
-    if (!brief.rawSeed.coreFact || !brief.rawSeed.educationalAngle || !brief.rawSeed.motivationalAngle || brief.rawSeed.evidence.length < 2 || verifiedEvidenceDomains.size < 2 || !brief.coreAngle || !brief.openLoop || brief.hooks.length !== 3 || !brief.research.crossCheckSummary) return json({ error: "Analisis belum lengkap. Raw Seed wajib didukung bukti kutipan dari minimal dua penerbit independen.", research: { sourcesRead: sources.length, verifiedEvidenceCount: brief.rawSeed.evidence.length, independentEvidencePublishers: verifiedEvidenceDomains.size, requiredIndependentSources: 2 } }, 502);
+    const uniqueHookTexts = new Set(brief.hooks.map((hook: { type: string; text: string }) => hook.text.trim().toLocaleLowerCase("id-ID")).filter(Boolean));
+    if (!brief.rawSeed.coreFact || !brief.rawSeed.educationalAngle || !brief.rawSeed.motivationalAngle || brief.rawSeed.evidence.length < 2 || verifiedEvidenceDomains.size < 2 || !brief.coreAngle || !brief.openLoop || brief.hooks.length !== 3 || brief.hooks.some((hook: { type: string; text: string }) => !hook.type.trim() || !hook.text.trim()) || uniqueHookTexts.size !== 3 || !brief.research.crossCheckSummary) return json({ error: "Hasil riset belum lengkap. Raw Seed wajib didukung bukti kutipan dari minimal dua penerbit independen dan harus menghasilkan tiga hook edukatif yang berbeda.", research: { sourcesRead: sources.length, verifiedEvidenceCount: brief.rawSeed.evidence.length, independentEvidencePublishers: verifiedEvidenceDomains.size, hookCount: brief.hooks.length, uniqueHookCount: uniqueHookTexts.size, requiredIndependentSources: 2 } }, 502);
     return json({ brief, model: MODEL });
   } catch (error) {
     return json({ error: error instanceof Error ? error.message : "Analisis ide gagal." }, 502);
