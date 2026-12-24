@@ -161,9 +161,16 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
     const focus = topicQuery.trim().toLocaleLowerCase("id-ID");
     const trendTask = fetch(`/api/idea-trends?category=${encodeURIComponent(selectedCategory.slug)}`, { cache: "no-store" })
       .then(async response => { const type = response.headers.get("content-type") || ""; if (!type.includes("application/json")) { const body = (await response.text()).slice(0, 160); throw new Error(`Endpoint tren tidak mengembalikan JSON (HTTP ${response.status}). ${body.startsWith("<") ? "Server mengirim HTML, bukan data API." : ""}`); } const payload = await response.json(); if (!response.ok) throw new Error(payload.error || "Sumber tren TikTok sedang tidak tersedia."); return payload; });
-    const newsTask = fetch(`/api/idea-news?category=${encodeURIComponent(selectedCategory.slug)}`, { cache: "no-store" })
+    const trendResult = await trendTask.then(value => ({ status: "fulfilled" as const, value })).catch(reason => ({ status: "rejected" as const, reason }));
+    const wikiTopics = trendResult.status === "fulfilled"
+      ? (trendResult.value.ideas || []).filter((item: any) => item.score >= 60)
+          .filter((item: any) => !focus || (item.title + " " + item.hook + " " + item.summary + " " + item.hashtag).toLocaleLowerCase("id-ID").includes(focus))
+          .slice(0, 3).map((item: any) => String(item.hashtag || "").replace(/^#/, "").trim()).filter(Boolean)
+      : [];
+    const topicParam = wikiTopics.length ? "&topics=" + encodeURIComponent(wikiTopics.join("|")) : "";
+    const newsTask = fetch(`/api/idea-news?category=${encodeURIComponent(selectedCategory.slug)}${topicParam}`, { cache: "no-store" })
       .then(async response => { const type = response.headers.get("content-type") || ""; if (!type.includes("application/json")) { const body = (await response.text()).slice(0, 160); throw new Error(`Endpoint berita tidak mengembalikan JSON (HTTP ${response.status}). ${body.startsWith("<") ? "Server mengirim HTML, bukan data API." : ""}`); } const payload = await response.json(); if (!response.ok) throw new Error(payload.error || "Sumber berita sedang tidak tersedia."); return payload; });
-    const [trendResult, newsResult] = await Promise.allSettled([trendTask, newsTask]);
+    const [newsResult] = await Promise.allSettled([newsTask]);
     if (trendResult.status === "fulfilled") {
       const payload = trendResult.value;
       const matchingIdeas = (payload.ideas || []).filter((item: any) => item.score >= 60)
@@ -191,7 +198,7 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
         .map((item: any, index: number) => ({ id: "api-" + selectedCategory.slug + "-" + index,
           title: item.title, hook: "Apa hal menarik yang bisa kita pelajari dari fakta ini?",
           summary: item.summary, format: "Referensi pengetahuan · API",
-          score: 0, reason: "Materi penemuan ide dari " + item.source + "; perlu verifikasi tambahan sebelum menjadi naskah.", category: selectedCategory.name,
+          score: 0, reason: item.trendTopic ? "Konteks Wikipedia untuk topik TikTok #" + item.trendTopic + "; bukan indikator tren atau bukti final." : "Materi pengetahuan pendukung dari " + item.source + "; perlu verifikasi tambahan sebelum menjadi naskah.", category: selectedCategory.name,
           sourceType: "api" as const, source: item.source, sourceUrl: "", evidenceUrl: "", contextSource: item.source, contextUrl: item.url,
           publishedAt: item.publishedAt || "", checkedAt: payload.fetchedAt, freshnessLabel: "REFERENSI API" }));
       setNewsIdeas([...articles, ...apiIdeas]);
