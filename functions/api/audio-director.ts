@@ -42,6 +42,15 @@ function groupSentences(sentences:string[]): string[] {
  return groups;
 }
 
+function voiceRole(index:number,total:number): keyof typeof VOICE_DIRECTIONS {
+ if(index===0)return "hook";
+ if(index===total-1)return "payoff";
+ if(total>=5 && index===total-2)return "shift";
+ if(index===1)return "problem";
+ return "explanation";
+}
+const VOICE_DIRECTIONS = {"hook":"Speak in an intriguing, slightly hushed, and urgent tone, like revealing a hidden secret.","problem":"Speak with a serious, concerned, and grounded tone, emphasizing key numbers with a slight pause.","explanation":"Speak in a clear, engaging, and conversational educator tone, steady pacing.","shift":"Shift to a slightly dramatic and contemplative tone, slowing down slightly before the main reveal.","payoff":"Speak with a firm, warm, and inspiring resolution tone, confident and memorable."} as const;
+
 function parseModelObject(raw:string): any {
  try { return JSON.parse(raw); } catch {}
  const start=raw.indexOf("{");
@@ -90,7 +99,7 @@ Scene input: ${JSON.stringify(chunks.map((text,i)=>({sceneId:i+1,text,sentenceCo
  }
  const scenes=chunks.map((text,i)=>{
   const tag=modelTags.find((x:any)=>Number(x.sceneId)===i+1)||{};
-  return {sceneId:i+1,sentenceCount:splitSentences(text).length,displayText:text,ttsText:text,emotion:clean(tag.emotion,30)||"calm",deliveryStyle:clean(tag.deliveryStyle,180)||"natural Indonesian narration",speakingRate:Math.max(.85,Math.min(1.15,Number(tag.speakingRate)||1)),pitch:clean(tag.pitch,30)||"natural"};
+  const role=voiceRole(i,chunks.length); return {sceneId:i+1,sentenceCount:splitSentences(text).length,displayText:text,ttsText:text,emotion:clean(tag.emotion,30)||"calm",deliveryStyle:clean(tag.deliveryStyle,180)||"natural Indonesian narration",voice_direction:VOICE_DIRECTIONS[role],narrativeRole:role,speakingRate:Math.max(.85,Math.min(1.15,Number(tag.speakingRate)||1)),pitch:clean(tag.pitch,30)||"natural"};
  });
  if(scenes.some((s:any)=>!s.displayText||s.sentenceCount>2))return json({error:"Validasi scene gagal: setiap scene harus berisi maksimal dua kalimat utuh."},500);
  if(scenes.map((s:any)=>s.displayText).join("")!==script)return json({error:"Pemeriksaan teks gagal: potongan scene tidak identik dengan naskah asli."},500);
