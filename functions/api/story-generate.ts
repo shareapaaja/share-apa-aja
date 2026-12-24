@@ -230,8 +230,11 @@ function validCurrentDraft(value: any): boolean {
 }
 
 function parseJsonObjectText(raw: string): any {
-  const text = raw.trim();
-  try { return JSON.parse(text); } catch {}
+  const text = raw.trim().replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "").trim();
+  try {
+    const parsed = JSON.parse(text);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+  } catch {}
   const start = text.indexOf("{");
   if (start < 0) throw new Error("Respons model tidak berisi objek JSON.");
   let depth = 0, inString = false, escaped = false;
@@ -239,41 +242,52 @@ function parseJsonObjectText(raw: string): any {
     const char = text[i];
     if (inString) {
       if (escaped) escaped = false;
-      else if (char === "\\") escaped = true;
-      else if (char === '"') inString = false;
+      else if (char === "\\\\") escaped = true;
+      else if (char === '"' ) inString = false;
       continue;
     }
-    if (char === '"') inString = true;
+    if (char === '"' ) inString = true;
     else if (char === "{") depth += 1;
     else if (char === "}") {
       depth -= 1;
-      if (depth === 0) return JSON.parse(text.slice(start, i + 1));
+      if (depth === 0) {
+        const parsed = JSON.parse(text.slice(start, i + 1));
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+        break;
+      }
     }
   }
-  throw new Error("Objek JSON dari model terpotong atau tidak lengkap.");
+  throw new Error("Objek JSON dari model terpotong atau sintaksnya tidak valid.");
 }
 function extractModelJson(result: any): any {
+  if (!result || typeof result !== "object") throw new Error("Respons model kosong atau bukan objek.");
   const candidates: string[] = [];
-  if (result?.response && typeof result.response === "object" && !Array.isArray(result.response)) return result.response;
-  if (typeof result?.response === "string") candidates.push(result.response);
-  const messageContent = result?.choices?.[0]?.message?.content;
-  if (typeof messageContent === "string") candidates.push(messageContent);
-  if (Array.isArray(messageContent)) {
-    for (const part of messageContent) {
-      if (typeof part?.text === "string") candidates.push(part.text);
+  const seen = new Set<object>();
+  const preferred = ["response","text","output_text","generated_text","content","completion","generatedText","outputText","message"];
+  const walk = (value: any, depth = 0, key = ""): void => {
+    if (depth > 7 || value == null) return;
+    if (typeof value === "string") {
+      if (value.trim() && (preferred.includes(key) || value.includes("{") || value.includes("\`\`\`"))) candidates.push(value);
+      return;
     }
-  }
-  if (typeof result?.generated_text === "string") candidates.push(result.generated_text);
-  if (typeof result?.output_text === "string") candidates.push(result.output_text);
+    if (typeof value !== "object" || seen.has(value)) return;
+    seen.add(value);
+    if (Array.isArray(value)) { for (const item of value) walk(item, depth + 1, key); return; }
+    for (const field of preferred) if (Object.prototype.hasOwnProperty.call(value, field)) walk(value[field], depth + 1, field);
+    for (const [field, child] of Object.entries(value)) {
+      if (!preferred.includes(field) && !["usage","timings","metrics","logprobs"].includes(field) && child && typeof child === "object") walk(child, depth + 1, field);
+    }
+  };
+  walk(result);
   let lastError: unknown;
-  for (const candidate of candidates) {
-    try {
-      const parsed = parseJsonObjectText(candidate);
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
-    } catch (error) { lastError = error; }
+  for (const candidate of [...new Set(candidates)]) {
+    try { const parsed = parseJsonObjectText(candidate); if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed; }
+    catch (error) { lastError = error; }
   }
-  if (lastError instanceof Error) throw lastError;
-  throw new Error("Model tidak mengembalikan JSON yang dapat dibaca dari field respons yang tersedia.");
+  const finishReason = clean(result?.choices?.[0]?.finish_reason ?? result?.finish_reason ?? result?.stop_reason ?? result?.status, 80);
+  if (candidates.length === 0) throw new Error("Model tidak mengirim teks keluaran yang dapat dibaca. Status: " + (finishReason || "tidak tersedia") + ".");
+  if (lastError instanceof Error && /terpotong|tidak valid/i.test(lastError.message)) throw new Error("Keluaran model terdeteksi terpotong atau JSON-nya tidak valid. Status: " + (finishReason || "tidak tersedia") + ".");
+  throw new Error("Model mengirim teks, tetapi tidak ditemukan objek JSON valid. Status: " + (finishReason || "tidak tersedia") + ".");
 }
 function getSections(parsed: any): any[] { if (Array.isArray(parsed?.sections)) return parsed.sections; if (Array.isArray(parsed?.phases)) return parsed.phases; if (parsed?.sections && typeof parsed.sections === "object") return PHASES.map((phase, index) => parsed.sections[phase.id] || parsed.sections["phase" + (index + 1)] || null); return PHASES.map((phase, index) => parsed?.[phase.id] || parsed?.["phase" + (index + 1)] || null); }
 function normalizeSections(rawSections: any[], totalSeconds: number) {
