@@ -25,7 +25,7 @@ const NARRATIVE_PERSONAS = {
   '- Gunakan transisi investigasi secara wajar seperti "Anehnya...", "Tapi begitu diteliti lebih dalam...", atau "Petunjuk berikutnya justru..."; jangan mengulang formula.',
   "- Jaga rasa penasaran tanpa sensasi palsu atau detail yang tidak didukung.",
   "- Peringatan, risiko, dan langkah perlindungan harus disampaikan segera saat relevan; jangan menahannya demi misteri.",
- ].join("\\n"),
+ ].join("\n"),
  contrarian: [
   "GAYA NARASI: CONTRARIAN (KONTRAS FAKTUAL)",
   "- Dua kalimat pertama harus menyajikan kontras konkret dan tajam; jangan mulai dengan pertanyaan akademis, definisi, atau pengantar.",
@@ -34,7 +34,7 @@ const NARRATIVE_PERSONAS = {
   "- Jika tidak ada kepercayaan umum yang terbukti, gunakan kontras sahih seperti tujuan vs hasil tercatat, tampilan vs proses, atau dua fakta yang berbeda.",
   "- Nada tegas, cerdas, sedikit provokatif, dan lisan. Kalimat pendek lebih baik daripada jargon.",
   "- Jangan mengubah korelasi menjadi sebab-akibat atau membesar-besarkan data. Jika bukti lemah, akui batasnya.",
- ].join("\\n"),
+ ].join("\n"),
  object_pov: [
   "GAYA NARASI: OBJECT POV (OBJEK MENJADI NARATOR)",
   '- Objek/subjek utama WAJIB berbicara sebagai "gue" atau "aku" sejak hook dan menjadi narator utama sepanjang naskah.',
@@ -42,7 +42,7 @@ const NARRATIVE_PERSONAS = {
   "- Terangkan mekanisme edukasi melalui tindakan/perubahan objek dengan analogi akurat; jangan memberi objek kesadaran atau emosi sebagai fakta.",
   "- Jika objek tidak benar-benar bisa berbicara/merasakan, perlakukan sudut pandang sebagai dramatisasi kreatif, bukan kesaksian ilmiah.",
   "- Adaptasi hook Fase 1 ke orang pertama tanpa mengubah makna, inti edukasi, atau fakta.",
- ].join("\\n"),
+ ].join("\n"),
  raw_slice_of_life: [
   "GAYA NARASI: RAW SLICE-OF-LIFE",
   "- Tulis seperti teman ngobrol yang jujur: santai, lugas, dekat dengan kebiasaan sehari-hari, dan boleh sedikit satir.",
@@ -51,7 +51,7 @@ const NARRATIVE_PERSONAS = {
   "- Jangan terdengar seperti pidato, iklan, atau artikel formal. Humor muncul dari pengamatan, bukan lelucon paksa.",
   "- Letakkan fakta/insight edukasi sebagai tamparan halus di bagian akhir: sederhana, tepat, dan tidak menggurui.",
   "- Jangan menambahkan CTA generik atau arahan musik/produksi.",
- ].join("\\n"),
+ ].join("\n"),
 } as const;
 const NARRATIVE_STRATEGIES = {
  in_media_res:{label:"In Media Res",instruction:"Mulai dari tengah aksi/kejadian konkret seolah penonton masuk saat sesuatu sedang berlangsung. Kalimat pertama memuat tindakan, perubahan, atau konsekuensi spesifik yang didukung konteks; setelah itu baru beri konteks. Hindari salam, pengantar, definisi, dan pembuka generik."},
@@ -322,11 +322,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   const savedStrategy = mode !== "generate" && validStrategies.includes(body.currentDraft?.narrativeStyle?.strategyId)
     ? body.currentDraft.narrativeStyle.strategyId as keyof typeof NARRATIVE_STRATEGIES
     : styleStrategyId;
-  const styleInstruction = "PERSONA GAYA NARASI (WAJIB DIIKUTI):\\n" + NARRATIVE_PERSONAS[personaMode] +
-    "\\n\\nMODE: " + NARRATIVE_MODES[personaMode].label + ". " + NARRATIVE_MODES[personaMode].description +
-    "\\nSTRATEGI UTAMA: " + NARRATIVE_STRATEGIES[savedStrategy].label + ". " + NARRATIVE_STRATEGIES[savedStrategy].instruction +
-    "\\n\\nATURAN KOMBINASI: Persona mengatur identitas suara, sikap, dan rasa bahasa; strategi mengatur cara cerita dibuka, dibangun, dan dibayar. Keduanya wajib tampak sekaligus. Jika ada ketegangan, gabungkan tanpa menghapus salah satunya. Jangan mengganti persona atau strategi saat revisi, retry, atau repair." +
-    "\\nJaga akurasi, sumber, dan kejelasan. Persona dan strategi berlaku untuk seluruh naskah dan semua jenis revisi; jangan mengubah fakta demi gaya.";
+  const styleInstruction = "PERSONA GAYA NARASI (WAJIB DIIKUTI):\n" + NARRATIVE_PERSONAS[personaMode] +
+    "\n\nMODE: " + NARRATIVE_MODES[personaMode].label + ". " + NARRATIVE_MODES[personaMode].description +
+    "\nSTRATEGI UTAMA: " + NARRATIVE_STRATEGIES[savedStrategy].label + ". " + NARRATIVE_STRATEGIES[savedStrategy].instruction +
+    "\n\nATURAN KOMBINASI: Persona mengatur identitas suara, sikap, dan rasa bahasa; strategi mengatur cara cerita dibuka, dibangun, dan dibayar. Keduanya wajib tampak sekaligus. Jika ada ketegangan, gabungkan tanpa menghapus salah satunya. Jangan mengganti persona atau strategi saat revisi, retry, atau repair." +
+    "\nJaga akurasi, sumber, dan kejelasan. Persona dan strategi berlaku untuk seluruh naskah dan semua jenis revisi; jangan mengubah fakta demi gaya.";
 
 const wordRange = getWordRange(totalSeconds);
   const phaseWeights = [0.125, 0.208, 0.292, 0.208, 0.167];
