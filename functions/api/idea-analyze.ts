@@ -585,7 +585,7 @@ TUGAS FASE 1 — PENCARI IDE: meneliti dan memverifikasi ide sesuai kategori ter
 IDE / METADATA:
 ${JSON.stringify(source)}
 MATERI TAMBAHAN PENGGUNA (opsional, bukan pengganti riset):
-${[sourceText, sourceExcerpt].filter(Boolean).join("\\n\\n") || "Tidak ada. Riset mandiri tetap wajib."}
+${[sourceText, sourceExcerpt].filter(Boolean).join("\n\n") || "Tidak ada. Riset mandiri tetap wajib."}
 HASIL RISET WEB — artikel yang berhasil dibaca:
 ${JSON.stringify(researchPack)}
 
