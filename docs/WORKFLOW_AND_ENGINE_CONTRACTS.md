@@ -4,7 +4,7 @@
 
 ## Pipeline overview
 
-`Brief → Story → Direction → Storyboard → Edit Blueprint + Cinematography + Sound Blueprint → QC → Approval → Handoff`
+`Idea + Educational Hook → Story → Direction → Storyboard → Edit Blueprint + Cinematography + Sound Blueprint → QC → Approval → Handoff`
 
 The workflow is sequential for required decisions, but revision is selective. A user may revise one scene or one deliverable without regenerating unrelated approved content.
 
@@ -133,7 +133,7 @@ A failed gate blocks final approval but should explain the issue and point to th
 
 Share Apa Aja Studio focuses on educational and motivational short-form content. The top-level product workflow has two clear phases before downstream creative production:
 
-1. **Phase 1 — Pencari Ide:** contains the twelve user-facing categories, discovers category-matched ideas, researches and verifies sources, and prepares a concise Creative Brief for the selected idea. It must not write narration, story prose, dialogue, or VO.
+1. **Phase 1 — Pencari Ide:** contains the twelve user-facing categories, discovers category-matched ideas, researches and verifies sources, and prepares three distinct educational hook suggestions and retains the Raw Seed/source evidence internally. It must not write narration, story prose, dialogue, or VO.
 2. **Phase 2 — Penulis Narasi:** receives only the idea selected from Phase 1 and writes the educational or motivational narration. It owns script structure, hooks, progression, emotional arc, and payoff. It does not perform source discovery or replace the upstream evidence record.
 
 The twelve categories are exactly: Alam; Fesyen & Kecantikan; Gaya hidup; Hewan Peliharaan; Humor; Kesehatan & Kebugaran; Konten Buatan AI; Makanan & Minuman; Olahraga; Perjalanan; Seni Kreatif; Tarian.
@@ -184,17 +184,31 @@ Penulis Narasi drafts are persisted in browser IndexedDB under the Share Apa Aja
 Penulis Narasi generation and full-script revision run an additional server-side narrative quality check before returning the draft. The check compares sentence-level content across the five phases and compares the opening with the ending to flag likely repeated ideas. When issues are detected, the system requests one constrained AI repair pass using the original idea context and existing five-phase draft; the repair must preserve the five-phase order and must not invent facts. The ending must answer the opening's specific open loop and add a new insight, consequence, or value shift rather than restating the hook. The check is a heuristic safeguard, not a guarantee of editorial perfection; any remaining detected issue is returned as a warning for user review. The quality gate applies to generation and full-script revision, not isolated phase revision, because isolated revision must preserve all untouched phases.
 
 
-## Phase 1 — Pencari Ide Creative Brief
+## Phase 1 — Pencari Ide: 3 Hook Edukatif + Raw Seed Internal
 
-After a user selects a news article or trend idea, Phase 1 can generate a structured Creative Brief through `POST /api/idea-analyze`. The brief contains: working title, core angle, personal impact and relevance, dominant emotion and language direction, evidence-based conflict map, one Open Loop, three distinct hooks with a recommended option, audience value, practical action classification, and a handoff contract for Penulis Narasi.
+Phase 1 is a research and idea-discovery stage, not a scriptwriting stage. After the user selects an idea, the system researches and verifies its factual basis, retains a concise Raw Seed internally, and presents exactly three distinct educational hook suggestions for the user to choose from.
 
-The analyzer must treat supplied title/summary/metadata as the available evidence. A URL is a reference only; the analyzer must not claim it has read the linked article unless article text is actually supplied. Trend records are treated as trend signals, not verified news. It must distinguish facts, claims, interpretation, and unknowns; avoid invented conflict, impact, urgency, figures, quotes, or solutions; and return verification warnings when source context is insufficient.
+**User-facing output:**
+- The selected idea and its context.
+- Exactly three one-sentence educational hook options, each with a distinct approach.
+- A clear selection state; the user must choose one hook before continuing to Phase 2.
+- The AI may mark one option as its recommendation, but must not preselect it on the user's behalf.
 
-A selected idea must have a generated Creative Brief before continuing from a fresh Pencari Ide session into Penulis Narasi. The brief is attached to the selected idea and passed into Penulis Narasi as editorial guidance, not as an independent source of facts. Penulis Narasi must prioritize the raw source context if it conflicts with the brief, preserve required facts, follow the emotional direction, develop the evidence-based conflict, and pay off the specified Open Loop. Existing saved scripts without a Creative Brief remain reopenable; the brief is optional for legacy records.
+**Internal research context (not a Creative Brief shown to the user):**
+- Exactly one core fact supported by article content actually read.
+- One educational angle and one constructive motivational angle.
+- Verifiable evidence excerpts and URLs from at least two independent publishers for news-based ideas.
+- Source comparison, factual limits, claims to avoid, and unresolved verification notes for Phase 2.
 
+The three hooks must all remain educational: curiosity-led, connected to a verifiable fact or concept, and designed to make the audience want to understand something. They must use meaningfully different approaches (for example, a curiosity-provoking fact, a cause-and-effect question, and a supported misconception/contrast). Avoid generic openers, fear-based manipulation, unsupported statistics, exaggerated claims, and empty clickbait.
 
-The Idea Discovery UI also allows the user to paste up to 9,000 characters of article/source text before analysis. When supplied, this text is included as primary evidence alongside the selected article metadata; when absent, the analyzer must explicitly limit its conclusions to the available title and summary. The generated brief is shown for review before handoff to Phase 2.
+**Hard boundary — no writing:** Phase 1 must not produce narration, story prose, dialogue, voice-over, transitions, scene sequences, or a full script. A hook is one short alternative opening sentence only. All scriptwriting belongs exclusively to Phase 2 — Penulis Narasi.
 
+The selected hook is saved on the selected idea and passed to Phase 2. Phase 2 must use it as the opening sentence or make only the smallest accuracy-preserving edit; it must not silently replace or ignore the user's choice. Raw Seed and source evidence remain internal data and are supplied to Phase 2 as factual context, not as a script or an additional source of truth.
+
+**Research gate:** Before generating hooks for a news-based idea, attempt to read substantive article content and compare at least two independently published sources. RSS metadata, search snippets, and URLs alone are not proof that an article was read. If fewer than two independent publishers can be read or the evidence is insufficient, block hook generation and return diagnostics. User-supplied text may add context but does not replace independent research.
+
+The Idea Discovery UI may accept up to 9,000 characters of optional source text. When supplied, it is supporting evidence only and remains subject to the same verification and source-independence rules.
 
 ## News ingestion freshness and source coverage
 
@@ -205,25 +219,18 @@ Freshness policy: valid publication timestamps are required; items more than 3 h
 This registry is an initial verified-source candidate set, not a guarantee that every publisher feed remains reachable. Runtime failures must be reported and used to maintain the source registry; never silently claim all configured feeds are active.
 
 
-## Phase 1 — Pencari Ide research-only contract
+## Phase 1 — Research-only and hook-selection contract
 
-**Purpose:** discover and evaluate content ideas, conduct source research, verify the available evidence, and produce the concise Creative Brief defined by the user's editorial prompt. Phase 1 is not a writing engine.
-
-**Autonomous research is mandatory before a news Creative Brief is produced:**
-- Start from the selected news item and search for independent coverage using the available free search/RSS sources.
-- Attempt to open and read article content, not just titles, snippets, or feed metadata.
-- Compare at least two independently published sources where accessible; identify agreement, disagreement, single-source claims, and missing context.
-- Preserve publisher, article title, publication date when available, and the exact URL for every source actually read.
-- Do not treat a search result, URL, title, or RSS snippet as proof that an article was read.
-- If fewer than two independent article sources can be read, or evidence is materially insufficient/contradictory, block the final Creative Brief and return a clear research-insufficient status with diagnostics. Never fabricate research or silently downgrade to title-only analysis.
-- User-supplied source text is optional supporting material. It does not replace the autonomous research requirement.
-
-**Required Creative Brief content:** Working Title (maximum seven words), Core Angle (one or two analytical sentences), dominant emotion and three language-style adjectives, factual conflict map (one sentence per point), and three distinct one-sentence hook options with a selected strongest option. Supporting fields may carry audience impact, audience value, practical-value classification, source evidence, handoff facts, claims to avoid, and unresolved verification items.
-
-**Hard boundary — no writing:** Phase 1 must not create or develop a script, narrative, story prose, dialogue, voice-over, opening/closing paragraphs, transitions, scene sequence, or five-act narration. Hooks are only three alternative one-sentence openings. Core Angle is editorial analysis, not a synopsis or narration. Phase 1 hands factual research and concise editorial direction to Penulis Narasi Phase 2; all scriptwriting belongs exclusively to Phase 2.
-
-**Preview implementation note:** the Phase 1 endpoint searches Google News RSS for independent coverage, attempts to fetch readable article content, deduplicates by publisher domain, and requires at least two successfully read independent sources before invoking Workers AI. Article extraction and source access vary by publisher; failed or inaccessible sources are not counted as read evidence. This is an initial free-source research implementation, not a guarantee that every publisher permits automated reading.
-
+- Start from the selected idea and use free search/RSS sources to locate independent coverage.
+- Attempt to open and read article content, not just titles, snippets, feed metadata, or URLs.
+- Compare at least two independently published sources; identify agreement, disagreement, single-source claims, and missing context.
+- Preserve publisher, article title, publication date when available, and exact URL for every source actually read.
+- Do not count blocked, inaccessible, or unread sources toward the evidence threshold.
+- If fewer than two independent articles can be read, or evidence is materially insufficient/contradictory, block hook generation and return a clear research-insufficient status with diagnostics.
+- Raw Seed evidence excerpts must match the text of the article actually read and must point to the exact verified source URL.
+- Trend records are interest signals, not verified news facts. Do not use trend rank, views, or post counts as proof of an educational claim.
+- Keep the user-facing output limited to exactly three distinct educational hooks and a selection action. Do not expose the internal research packet or editorial analysis as a Creative Brief.
+- Preserve all factual limits and evidence URLs in the selected idea so Phase 2 can use them.
 
 ## Phase 2 — Penulis Narasi
 
