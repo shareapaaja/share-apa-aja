@@ -398,7 +398,6 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const searchRequests = selectedQueries.flatMap((query) => [
     { provider: "Google News", url: "https://news.google.com/rss/search?q=" + encodeURIComponent(query) + "&hl=id&gl=ID&ceid=ID:id" },
     { provider: "Bing News", url: "https://www.bing.com/news/search?q=" + encodeURIComponent(query) + "&format=rss&setmkt=id-ID" },
-    { provider: "GDELT", url: "https://api.gdeltproject.org/api/v2/doc/doc?query=" + encodeURIComponent(query) + "&mode=artlist&format=rss&maxrecords=20&sort=datedesc" },
   ]);
   const searchDiagnostics: string[] = [];
   const searchResults = await Promise.allSettled(searchRequests.map(async ({ provider, url }) => {
@@ -412,6 +411,22 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   }));
   const searchItems = searchResults.flatMap((result) => result.status === "fulfilled" ? result.value : []);
   searchResults.forEach((result) => { if (result.status === "rejected") searchDiagnostics.push("Pencarian gagal: " + (result.reason instanceof Error ? result.reason.name : "FetchError")); });
+  // GDELT is a conditional fallback: one request only when the primary news search is sparse.
+  // Avoid parallel GDELT calls because its public DOC API applies request-rate limits.
+  if (searchItems.length < 2) {
+    try {
+      const gdeltUrl = "https://api.gdeltproject.org/api/v2/doc/doc?query=" + encodeURIComponent(broadQuery || title) + "&mode=artlist&format=rss&maxrecords=20&sort=datedesc";
+      const { response } = await fetchPublicUrl(gdeltUrl, { headers: { Accept: "application/rss+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(7500) }, fetchBudget);
+      if (!response.ok) { await response.body?.cancel(); searchDiagnostics.push("GDELT HTTP " + response.status); }
+      else {
+        const xml = await readLimitedText(response, 600_000);
+        if (XMLValidator.validate(xml) !== true) throw new Error("Malformed GDELT RSS XML.");
+        const gdeltItems = parsePublisherFeed(xml, "GDELT");
+        searchItems.push(...gdeltItems);
+        searchDiagnostics.push("GDELT: " + gdeltItems.length + " hasil");
+      }
+    } catch (error) { searchDiagnostics.push("GDELT gagal: " + (error instanceof Error ? error.name : "FetchError")); }
+  }
   const categoryFeeds = fallbackPublisherFeeds(clean(idea.category, 120));
   const feedResults = await Promise.allSettled(categoryFeeds.map(async (feed) => {
     const { response } = await fetchPublicUrl(feed.url, { headers: { Accept: "application/rss+xml, application/atom+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(6500) }, fetchBudget);
