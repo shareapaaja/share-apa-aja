@@ -276,14 +276,69 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   let userPrompt: string;
   if (mode === "generate") {
     const isNews = ideaContext.sourceType === "news" || !!ideaContext.evidenceUrl;
-    userPrompt = "Bertindaklah sebagai Educational Storyteller & Motivational Narrator yang ahli mengubah topik rumit menjadi cerita ringan, visual, dan bikin penasaran. Tulis naskah video edukasi atau motivasi berbahasa Indonesia untuk durasi " + totalSeconds + " detik. Rentang editorial utama adalah 90–120 detik (sekitar 220–280 kata); untuk durasi lain, sesuaikan panjang secara proporsional dengan target " + wordRange.min + "–" + wordRange.max + " kata.\n\nIDE TERPILIH: " + ideaTitle + "\nTARGET AUDIENS: " + targetAudience + "\n\nKONTEKS IDE DAN SUMBER:\n" + JSON.stringify(ideaContext) +
-      "\n\nHOOK EDUKATIF PILIHAN PENGGUNA (ARAHAN PEMBUKA WAJIB):\n" + (ideaContext.selectedHook?.text ? JSON.stringify(ideaContext.selectedHook) + "\nGunakan hook terpilih sebagai LANDASAN MAKNA dan arah topik pembuka, bukan kewajiban menyalin kalimat mentah. Boleh tulis ulang agar lebih lisan, kuat, dan sesuai persona selama makna inti dan fakta tidak berubah. Untuk Contrarian, ubah pertanyaan akademis menjadi kontras faktual yang tajam jika bahan mendukung; jangan menambahkan klaim baru.\n" : "Tidak ada hook pilihan tersimpan (naskah lama); buat pembuka edukatif berdasarkan ide dan sumber yang tersedia.\n") + "\nRAW SEED & CATATAN RISET INTERNAL FASE 1 (bahan fakta, bukan naskah):\n" + (ideaContext.creativeBrief || "Tidak tersedia. Gunakan konteks sumber/ide yang ada dan jangan mengarang fakta.") + "\nCatatan riset adalah konteks editorial, bukan sumber fakta baru. Pertahankan fakta, batasan bukti, dan ketidakpastian dari sumber. Jika topik berasal dari berita, jelaskan fakta relevan tanpa dramatisasi. Jika topik berupa konsep edukasi umum, jelaskan prinsipnya dengan akurat dan tandai ketidakpastian.\n\nGAYA BAHASA & STORYTELLING:\n- Bahasa VO harus terdengar seperti orang Indonesia berbicara langsung kepada penonton, bukan artikel, makalah, atau pembaca berita formal. Pilih kata sederhana dan natural; hindari diksi seperti 'signifikan', 'dipresentasikan', 'miskonsepsi', 'dengan demikian', 'oleh karena itu', 'dapat disimpulkan', 'merupakan' jika ada padanan lisan yang akurat.
-- Baca setiap kalimat seolah diucapkan sekali dengar. Jika terasa seperti bahasa tulisan, sederhanakan. Variasikan ritme; jangan membuat semua kalimat berpola seragam.
-- Hindari mengulang judul, hook, atau tesis dengan sinonim untuk menambah panjang. Setiap paragraf harus membawa fakta, penjelasan, konsekuensi, contoh bersumber, atau perubahan pemahaman baru.
-- Jangan membuat CTA yang tidak realistis atau tidak relevan dengan konteks; closing boleh berupa refleksi atau pertanyaan yang spesifik.\n- Ubah istilah teknis/abstrak menjadi analogi benda atau kejadian sehari-hari yang akurat. Setiap istilah rumit yang benar-benar diperlukan harus langsung dijelaskan dengan analogi sederhana; jangan memaksakan analogi jika justru menyesatkan.\n- Gunakan micro-hook alami pada perpindahan gagasan/babak, tetapi jangan mengulang pola kalimat atau memakai frasa klise secara berlebihan.\n- Kalimat pendek, jelas, ritmis, mudah dipahami sekali dengar. Satu kalimat membawa satu gagasan utama.\n- Pilih contoh yang dekat dengan target audiens. Contoh hipotetis harus jelas sebagai ilustrasi, bukan fakta nyata.\n- Nada boleh ringan dan penuh rasa ingin tahu, tetapi jangan meremehkan topik sensitif atau membuat klaim sensasional.\n\nSTRUKTUR LIMA BABAK WAJIB — urutan dan fungsi tidak boleh diubah:\n" + phaseContract +
-      "\n\nNARRATIVE STYLE RANDOMIZER & STRATEGI WAJIB:\n" + styleInstruction +
-      "\n\nALUR EDUKASI / MOTIVASI UNTUK DURASI 120 DETIK (skalakan proporsional untuk durasi lain):\n- 0:00–0:15 | Hook & Open Loop: patahkan mitos atau angkat masalah yang dekat dengan audiens. Tanam satu pertanyaan besar yang spesifik dan jawab di akhir.\n- 0:15–0:40 | Stakes (Kenapa Penting?): jelaskan dampak nyata jika konsep ini tidak dipahami. Jangan menakut-nakuti atau membesar-besarkan risiko.\n- 0:40–1:15 | Core Concept / Insight: jelaskan inti pengetahuan atau prinsip motivasi secara bertahap. Gunakan analogi yang akurat bila diperlukan dan hadirkan satu insight yang benar-benar berguna.\n- 1:15–1:40 | The Twist (Hambatan / Asumsi): tunjukkan miskonsepsi, asumsi pembatas, tantangan nyata, atau keterbatasan yang relevan. Jangan menciptakan konflik atau hambatan palsu.\n- 1:40–2:00 | Payoff & Actionable Step: jawab Open Loop, rangkum perubahan pemahaman atau dorongan yang realistis, lalu beri tepat satu langkah praktis yang aman dan dapat dilakukan audiens.\n- Sisipkan micro-hook lisan hanya jika transisi membutuhkannya; jangan mengulang frasa contoh.
-- Jika strategi Contradiction Loop dipilih, jalankan urutan: dua gagasan A dan B yang sama-sama bersumber → pertanyaan hubungan → petunjuk/mekanisme → pengungkapan hubungan → payoff yang menjawab pembuka. Jangan sekadar menyebut dua topik secara berdampingan.\n\nATURAN KUALITAS EDUKASI & MOTIVASI:\n- Akurasi lebih penting daripada dramatisasi. Jangan mengarang fakta, angka, kutipan, studi, mekanisme, definisi, sebab-akibat, atau nasihat.\n- Bedakan fakta mapan, teori/model, hipotesis, dan hal yang masih diperdebatkan. Jangan menyederhanakan sampai maknanya salah.\n- Untuk motivasi, jangan menjanjikan keberhasilan, hasil instan, atau perubahan hidup yang tidak realistis. Jangan menggunakan kisah sukses, kutipan, angka, atau pengalaman seolah nyata jika tidak memiliki sumber. Untuk kesehatan, keuangan, hukum, dan keselamatan, hindari nasihat personal berisiko; berikan prinsip umum yang aman dan batasan yang jelas.\n- Hindari jargon tanpa penjelasan. Jangan menumpuk terlalu banyak konsep; pilih satu gagasan inti dan maksimal beberapa konsep pendukung.\n- Jangan mengulang hook, pertanyaan, analogi, atau definisi pada bagian akhir. Payoff harus menambah pemahaman, bukan mengulang pembukaan.\n- Jangan membuat konflik atau 'All Is Lost' palsu. Pada topik tanpa konflik alami, jadikan babak empat sebagai miskonsepsi, keterbatasan, atau pengecualian yang nyata.\n- Hindari ajakan like/follow dan salam pembuka generik.\n\nFORMAT OUTPUT KONTEN:\n- Model boleh menyusun lima fase internal untuk menjaga fungsi cerita, tetapi hasil yang dibaca pengguna wajib berupa SATU NASKAH UTUH tanpa judul segmen, nomor part, timestamp, atau pemecahan Part 1/Part 2.\n- Lima fase hanya metadata internal. Teks VO seluruh fase harus menyambung mulus menjadi satu manuskrip kontinu.\n- Jangan menyebut nama fase, nama metode, atau istilah teknis penulisan di dalam VO.\n- Tanda baca membantu intonasi dan jeda napas alami. Jangan menulis arahan suara/akting dalam tanda kurung.\n- Fungsi naratif dan sub-beat adalah metadata internal, bukan bagian dari teks VO.\n\nPANJANG & TEMPO:\n- Untuk 90–120 detik, gunakan sekitar 220–280 kata sebagai sasaran umum; untuk durasi lain ikuti kisaran dinamis " + wordRange.min + "–" + wordRange.max + " kata. Target bukan alasan untuk mengulang atau mengarang.\n- Durasi pendek: prioritaskan satu konsep utama. Durasi panjang: tambahkan penjelasan, contoh, bukti, dan batasan yang benar-benar relevan.\n- Jika bahan faktual tidak cukup untuk memenuhi panjang ideal, prioritaskan kebenaran dan keringkasan; beri warning daripada mengisi dengan omong kosong.\n\nBATAS RUANG LINGKUP:\nTugas ini hanya menulis narasi edukasi atau motivasi sesuai ide terpilih. Jangan membuat produksi VO, memilih suara, storyboard, shot list, arahan visual produksi, gambar/video, musik, SFX, subtitle, editing, atau rendering.\n\nQUALITY CONTROL INTERNAL:\nPastikan hook memancing rasa ingin tahu; tujuan belajar jelas; stakes relevan; konsep dijelaskan bertahap; analogi akurat; ada Aha Moment; hambatan atau asumsi ditangani secara jujur; Open Loop terjawab; ada satu langkah praktis; tidak ada repetisi; dan seluruh klaim akurat. Jangan tampilkan checklist atau skor QC.\n\nKELUARAN JSON VALID SAJA: {\"title\":\"...\",\"premise\":\"...\",\"audiencePromise\":\"...\",\"totalSeconds\":" + totalSeconds + ",\"sections\":[{\"id\":\"phase-1\",\"duration\":15,\"script\":\"narasi VO segmen\",\"narrative\":\"fungsi internal\",\"transition\":\"micro-hook/transisi internal\",\"subBeats\":[{\"label\":\"...\"}]}],\"warnings\":[\"...\"]}. sections wajib tepat lima objek berurutan phase-1 sampai phase-5. Total durasi kelima segmen harus tepat " + totalSeconds + " detik.";  } else if (mode === "revise-script") {
+    userPrompt = `Bertindaklah sebagai Educational Storyteller & Motivational Narrator profesional. Tulis naskah video berbahasa Indonesia untuk durasi ${totalSeconds} detik dengan target ${wordRange.min}–${wordRange.max} kata. Utamakan kualitas, akurasi, dan bahasa VO natural daripada memaksakan durasi.
+
+IDE TERPILIH: ${ideaTitle}
+TARGET AUDIENS: ${targetAudience}
+KONTEKS IDE DAN SUMBER:
+${JSON.stringify(ideaContext)}
+
+HOOK EDUKATIF PILIHAN PENGGUNA:
+${ideaContext.selectedHook?.text ? JSON.stringify(ideaContext.selectedHook) + "\nGunakan hook sebagai LANDASAN MAKNA, bukan kewajiban menyalin kalimat mentah. Boleh tulis ulang agar lebih lisan, kuat, dan sesuai persona selama makna inti dan fakta tidak berubah. Untuk Contrarian, ubah pertanyaan akademis menjadi kontras faktual yang tajam jika bahan mendukung; jangan menambahkan klaim baru." : "Tidak ada hook pilihan tersimpan; buat pembuka edukatif berdasarkan ide dan sumber yang tersedia."}
+
+RAW SEED & CATATAN RISET INTERNAL:
+${ideaContext.creativeBrief || "Tidak tersedia. Gunakan konteks sumber/ide yang ada dan jangan mengarang fakta."}
+Catatan riset adalah konteks editorial, bukan sumber fakta baru. Pertahankan fakta, batasan bukti, dan ketidakpastian. Jangan mengarang dampak, opini publik, sebab-akibat, angka, atau pengalaman.
+
+GAYA BAHASA & VO:
+- Tulis seperti orang Indonesia berbicara langsung kepada penonton, bukan artikel, makalah, atau pembaca berita formal.
+- Pilih kata sederhana dan natural. Hindari diksi kaku seperti "signifikan", "dipresentasikan", "miskonsepsi", "dengan demikian", "oleh karena itu", "dapat disimpulkan", dan "merupakan" jika ada padanan lisan yang akurat.
+- Baca setiap kalimat seolah diucapkan sekali dengar. Jika terasa seperti bahasa tulisan, sederhanakan. Variasikan ritme.
+- Kalimat pendek, jelas, dan mudah dipahami sekali dengar. Satu kalimat membawa satu gagasan utama.
+- Jangan mengulang judul, hook, atau tesis dengan sinonim untuk menambah panjang. Setiap paragraf harus membawa fakta, penjelasan, konsekuensi, contoh bersumber, atau perubahan pemahaman baru.
+- Jangan membuat CTA yang tidak realistis atau tidak relevan; closing boleh berupa refleksi atau pertanyaan spesifik.
+- Analogi harus akurat. Contoh hipotetis harus jelas sebagai ilustrasi, bukan fakta nyata.
+
+STRUKTUR LIMA BABAK WAJIB:
+${phaseContract}
+
+NARRATIVE STYLE RANDOMIZER & STRATEGI WAJIB:
+${styleInstruction}
+Jika strategi Contradiction Loop dipilih, jalankan urutan: dua gagasan A dan B yang sama-sama bersumber → pertanyaan spesifik tentang hubungan → petunjuk/mekanisme → pengungkapan hubungan → payoff yang menjawab pembuka. Jangan sekadar menyebut dua topik berdampingan. Jika bahan tidak mendukung dua gagasan, jangan memaksakan hubungan palsu.
+
+ALUR EDUKASI / MOTIVASI:
+- Hook & Open Loop: buka dengan konflik, kontras, kejadian, atau fakta spesifik yang benar-benar didukung konteks. Hindari pembuka akademis dan generik.
+- Stakes: jelaskan mengapa topik relevan tanpa membesar-besarkan dampak.
+- Core Concept: jelaskan inti pengetahuan secara bertahap dengan contoh/analogi akurat.
+- Twist: tunjukkan asumsi, keterbatasan, atau hambatan yang nyata; jangan ciptakan konflik palsu.
+- Payoff: jawab Open Loop dan berikan perubahan pemahaman atau satu langkah praktis yang realistis.
+
+ATURAN KHUSUS CONTRARIAN:
+- Kontras harus terasa sejak 1–2 kalimat pertama.
+- Bangun argumen dari klaim pembanding yang benar-benar tercatat di sumber/konteks, fakta yang mengoreksinya, lalu bukti/alasan yang menjelaskan perbedaan.
+- Jika sumber tidak membuktikan adanya kepercayaan umum, jangan menulis "banyak orang percaya", "orang-orang mengira", atau menciptakan mitos. Gunakan kontras faktual yang tersedia seperti ekspektasi vs kejadian atau tujuan vs cara.
+- Nada tegas, cerdas, sedikit provokatif, tetapi tidak agresif tanpa alasan. Jangan mengubah korelasi menjadi sebab-akibat.
+- Jika bahan tidak mendukung pembantahan kuat, nyatakan batas informasi dengan jujur.
+
+ATURAN KUALITAS:
+- Akurasi lebih penting daripada dramatisasi. Jangan mengarang fakta, angka, kutipan, studi, mekanisme, definisi, sebab-akibat, atau nasihat.
+- Bedakan fakta, teori, hipotesis, dan hal yang belum diketahui.
+- Jangan menumpuk konsep; pilih satu gagasan inti dan beberapa pendukung.
+- Payoff harus menambah pemahaman, bukan mengulang pembukaan.
+- Jika bahan faktual tidak cukup untuk memenuhi panjang ideal, prioritaskan kebenaran dan keringkasan; masukkan warning daripada mengisi dengan omong kosong.
+- Hindari ajakan like/follow dan salam pembuka generik.
+
+FORMAT OUTPUT:
+- Hasil yang dibaca pengguna wajib SATU NASKAH UTUH, tanpa judul segmen, nomor part, timestamp, atau pemecahan part.
+- Lima fase hanya metadata internal; teks VO harus menyambung mulus.
+- Jangan menyebut nama fase/metode di dalam VO.
+- Jangan menulis arahan produksi VO, storyboard, shot list, visual, musik, SFX, subtitle, editing, atau rendering.
+
+QUALITY CONTROL INTERNAL:
+Pastikan hook sesuai persona; stakes relevan; konsep berkembang; bahasa lisan natural; tidak ada repetisi; strategi benar-benar dijalankan; semua klaim akurat; payoff menjawab pembuka; dan closing realistis. Jangan tampilkan checklist/skor QC.
+
+KELUARAN JSON VALID SAJA: {"title":"...","premise":"...","audiencePromise":"...","totalSeconds":${totalSeconds},"sections":[{"id":"phase-1","duration":15,"script":"narasi VO","narrative":"fungsi internal","transition":"transisi internal","subBeats":[{"label":"..."}]}],"warnings":["..."]}. sections wajib tepat lima objek berurutan phase-1 sampai phase-5. Total durasi kelima segmen harus tepat ${totalSeconds} detik.`;
+  } else if (mode === "revise-script") {
     userPrompt = "Revisi narasi edukasi atau motivasi berikut. Pertahankan gaya edukasi dan motivasi:  conversational, anti-gurui, mudah dipahami sekali dengar, dan gunakan analogi sehari-hari yang akurat untuk istilah rumit. Pastikan satu konsep inti atau insight motivasi dijelaskan bertahap, stakes jelas, ada Aha Moment, hambatan atau asumsi ditangani secara jujur, Open Loop terjawab, dan penutup memberi satu langkah praktis. Hilangkan pengulangan dan jangan mengarang fakta. Kembalikan script lengkap dan lima bagian internal berurutan; format JSON wajib memuat script dan sections array tepat lima objek phase-1 sampai phase-5, masing-masing memiliki script, duration, narrative, transition, dan subBeats.\n\nIDE: " + JSON.stringify(ideaContext) +
       "\nTARGET AUDIENS: " + targetAudience + "\nDURASI TARGET: " + totalSeconds + " detik.\nNASKAH SAAT INI:\n" + clean(body.currentScript, 24000) +
       "\nINSTRUKSI PENGGUNA: " + revisionInstruction +
