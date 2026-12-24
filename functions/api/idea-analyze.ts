@@ -345,7 +345,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     }, 422);
   }
   const crossCheckInstruction = requiredIndependentSources === 2
-    ? "${crossCheckInstruction}"
+    ? "- Bandingkan setidaknya dua penerbit/domain independen. Jika sumber saling berbeda, tampilkan perbedaan dan jangan memilih klaim tanpa dasar."
     : "- Kategori ini berisiko ringan: minimal satu sumber berhasil dibaca sudah memenuhi ambang. Jangan mengklaim cross-check lintas penerbit; jelaskan bahwa verifikasi hanya berdasarkan satu sumber jika memang hanya satu sumber tersedia.";
   const source = {
     title,
@@ -374,7 +374,7 @@ ${JSON.stringify(researchPack)}
 
 ATURAN RISET DAN FAKTA:
 - Gunakan isi artikel yang benar-benar berhasil dibaca di atas. Jangan mengaku membaca sumber yang tidak ada di paket riset.
-- Bandingkan setidaknya dua penerbit/domain independen. Jika sumber saling berbeda, tampilkan perbedaan dan jangan memilih klaim tanpa dasar.
+${crossCheckInstruction}
 - Metadata Google News bukan bukti isi artikel; isi artikel yang berhasil diekstrak adalah bahan pemeriksaan.
 - Bedakan fakta terkonfirmasi lintas sumber, klaim narasumber, fakta yang hanya muncul di satu sumber, interpretasi, prediksi, dan hal yang belum diketahui.
 - Pertahankan tanggal, angka, nama, kronologi, dan kutipan hanya jika tersedia dalam isi sumber. Jangan mengarang.
