@@ -499,7 +499,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const categoryFeeds = fallbackPublisherFeeds(clean(idea.category, 120));
   const feedItems: SearchCandidate[] = [];
   const primaryDomain = primaryUrl ? registrableDomain(publisherFromUrl(primaryUrl, "")) : "";
-  if (risk.highRisk || !primaryUrl) {\n  for (const feed of categoryFeeds) {
+  if (risk.highRisk || !primaryUrl) {
+  for (const feed of categoryFeeds) {
     if (primaryDomain && registrableDomain(publisherFromUrl(feed.url, feed.publisher)) === primaryDomain) continue;
     try {
       const { response } = await fetchPublicUrl(feed.url, {
@@ -517,7 +518,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       if (matched.length > 0) break;
     } catch (error) { searchDiagnostics.push(feed.publisher + " RSS gagal: " + errorLabel(error)); }
   }
-  }\n  const candidates = [
+  }
+  const candidates = [
     { url: primaryUrl, title, publisher: clean(idea.source, 200) || "Sumber berita pilihan", publishedAt: clean(idea.publishedAt, 100) },
     ...(idea.sourceType === "api" ? [] : [{ url: contextUrl, title: clean(idea.title, 300), publisher: clean(idea.contextSource, 200) || "Sumber kontekstual", publishedAt: "" }]),
     ...feedItems.slice(0, 3),
