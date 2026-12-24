@@ -388,23 +388,25 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const primaryUrl = safeUrl(clean(idea.evidenceUrl, 1000)) || safeUrl(clean(idea.articleUrl, 1000));
   const contextUrl = safeUrl(clean(idea.contextUrl, 1000));
   // idea.sourceUrl is the publisher RSS feed URL, not the selected article URL; never fetch it as article evidence.
-  const normalizedWords = title.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((word) => word.length > 3 && !["that","could","with","from","this","into","their","about","after","before","study","researchers"].includes(word));
-  const broadQuery = normalizedWords.slice(0, 10).join(" ");
-  const searchQueries = [...new Set([title, broadQuery, normalizedWords.slice(0, 6).join(" ")].filter(Boolean))];
-  // Google News can return HTTP 503 from Cloudflare Workers egress. Use Bing News RSS as an independent fallback, not a paid API.
+  const ideaContext = [title, clean(idea.summary, 1800), clean(idea.hook, 700), clean(idea.hashtag, 120), clean(idea.trendTopic, 160)].filter(Boolean).join(" ");
+  const normalizedWords = ideaContext.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((word) => word.length > 3 && !["that","could","with","from","this","into","their","about","after","before","study","researchers","yang","dari","untuk","pada","dengan","tentang","dalam","sebuah","adalah"].includes(word));
+  const broadQuery = normalizedWords.slice(0, 12).join(" ");
+  const searchQueries = [...new Set([title, broadQuery].filter(Boolean))];
+  // Free multi-provider search: Google News and Bing News where reachable, plus GDELT as a separate fallback.
   const fetchBudget: FetchBudget = { remaining: 44 };
   const selectedQueries = searchQueries.slice(0, 2);
   const searchRequests = selectedQueries.flatMap((query) => [
     { provider: "Google News", url: "https://news.google.com/rss/search?q=" + encodeURIComponent(query) + "&hl=id&gl=ID&ceid=ID:id" },
     { provider: "Bing News", url: "https://www.bing.com/news/search?q=" + encodeURIComponent(query) + "&format=rss&setmkt=id-ID" },
+    { provider: "GDELT", url: "https://api.gdeltproject.org/api/v2/doc/doc?query=" + encodeURIComponent(query) + "&mode=artlist&format=rss&maxrecords=20&sort=datedesc" },
   ]);
   const searchDiagnostics: string[] = [];
   const searchResults = await Promise.allSettled(searchRequests.map(async ({ provider, url }) => {
-    const { response } = await fetchPublicUrl(url, { headers: { Accept: "application/rss+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(6500) }, fetchBudget);
+    const { response } = await fetchPublicUrl(url, { headers: { Accept: "application/rss+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" }, signal: AbortSignal.timeout(7500) }, fetchBudget);
     if (!response.ok) { await response.body?.cancel(); searchDiagnostics.push(provider + " HTTP " + response.status); return []; }
     const xml = await readLimitedText(response, 600_000);
     if (XMLValidator.validate(xml) !== true) throw new Error("Malformed search RSS XML.");
-    const items = provider === "Bing News" ? parseBingNews(xml) : parseGoogleNews(xml);
+    const items = provider === "Bing News" ? parseBingNews(xml) : provider === "Google News" ? parseGoogleNews(xml) : parsePublisherFeed(xml, "GDELT");
     searchDiagnostics.push(provider + ": " + items.length + " hasil");
     return items;
   }));
@@ -421,8 +423,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const feedItems: SearchCandidate[] = [];
   feedResults.forEach((result, index) => {
     if (result.status === "fulfilled") {
-      const matched = result.value.items.map((item) => ({ ...item, matchScore: titleSimilarityScore(item.title, title) }))
-        .filter((item) => item.matchScore >= 0.34).sort((a, b) => b.matchScore - a.matchScore).slice(0, 3);
+      const matched = result.value.items.map((item) => ({ ...item, matchScore: titleSimilarityScore(item.title, ideaContext) }))
+        .filter((item) => item.matchScore >= 0.24).sort((a, b) => b.matchScore - a.matchScore).slice(0, 4);
       feedItems.push(...matched);
       searchDiagnostics.push(categoryFeeds[index].publisher + " RSS: " + result.value.items.length + " item, " + matched.length + " cocok");
     } else searchDiagnostics.push(categoryFeeds[index].publisher + " RSS gagal: " + (result.reason instanceof Error ? result.reason.name : "FetchError"));
@@ -460,7 +462,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (sources.length < 2 || sourceDomains.size < 2) {
     return json({
       error: "Riset belum memiliki cukup bukti independen untuk menyusun tiga saran hook edukatif. Saya berhasil membaca " + sources.length + " sumber. Coba lagi nanti. Materi tambahan pengguna dapat memberi konteks, tetapi tidak menggantikan kewajiban riset dari sumber independen.",
-      research: { status: "insufficient_evidence", sourcesRead: sources.map(({ title, publisher, url, publishedAt, text }) => ({ title, publisher, url, publishedAt, excerpt: text.slice(0, 500) })), selectedArticleUrlProvided: !!primaryUrl, selectedArticleHost: primaryUrl ? publisherFromUrl(primaryUrl, "unknown") : "none", searchResultsCount: searchItems.length, sourcesFound: unique.length, fetchableArticles: readCandidates.length, sourcesReadCount: sources.length, failedReads: unique.length - readCandidates.length, requiredIndependentSources: 2, searchDiagnostics: searchDiagnostics.slice(0, 12), readDiagnostics: readDiagnostics.slice(0, 12), subrequestsRemaining: fetchBudget.remaining }
+      research: { status: "insufficient_evidence", sourcesRead: sources.map(({ title, publisher, url, publishedAt, text }) => ({ title, publisher, url, publishedAt, excerpt: text.slice(0, 500) })), selectedArticleUrlProvided: !!primaryUrl, selectedIdeaSourceType: clean(idea.sourceType, 30) || "unknown", selectedArticleHost: primaryUrl ? publisherFromUrl(primaryUrl, "unknown") : "none", searchResultsCount: searchItems.length, sourcesFound: unique.length, fetchableArticles: readCandidates.length, sourcesReadCount: sources.length, failedReads: unique.length - readCandidates.length, requiredIndependentSources: 2, searchDiagnostics: searchDiagnostics.slice(0, 12), readDiagnostics: readDiagnostics.slice(0, 12), subrequestsRemaining: fetchBudget.remaining }
     }, 422);
   }
   const source = {
