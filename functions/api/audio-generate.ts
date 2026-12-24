@@ -10,7 +10,8 @@ function durationFromWav(buffer:ArrayBuffer):number{
 async function mapLimit<T,R>(items:T[],limit:number,fn:(item:T,index:number)=>Promise<R>):Promise<R[]>{const out:R[]=new Array(items.length);let next=0;const workers=Array.from({length:Math.min(limit,items.length)},async()=>{while(true){const i=next++;if(i>=items.length)return;out[i]=await fn(items[i],i)}});await Promise.all(workers);return out}
 export const onRequestPost:PagesFunction<Env>=async({request,env})=>{
  const origin=request.headers.get("Origin");if(origin&&new URL(origin).host!==new URL(request.url).host)return json({error:"Origin tidak diizinkan."},403);
- if(env.GEMINI_TTS_ENABLED!=="true")return json({error:"Gemini TTS belum diaktifkan. Perlu persetujuan biaya terlebih dahulu sebelum proses ini dapat digunakan."},503);\n if(!env.GEMINI_API_KEY)return json({error:"Secret GEMINI_API_KEY belum dipasang pada Cloudflare Pages Preview. Tidak ada audio yang dibuat."},503);
+ if(env.GEMINI_TTS_ENABLED!=="true")return json({error:"Gemini TTS belum diaktifkan. Perlu persetujuan biaya terlebih dahulu sebelum proses ini dapat digunakan."},503);
+ if(!env.GEMINI_API_KEY)return json({error:"Secret GEMINI_API_KEY belum dipasang pada Cloudflare Pages Preview. Tidak ada audio yang dibuat."},503);
  let body:any;try{body=await request.json()}catch{return json({error:"JSON permintaan tidak valid."},400)}
  const scenes=Array.isArray(body?.scenes)?body.scenes:[];
  if(!scenes.length||scenes.length>80)return json({error:"Jumlah scene harus antara 1 sampai 80."},400);
