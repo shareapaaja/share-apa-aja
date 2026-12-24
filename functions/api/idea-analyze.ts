@@ -367,7 +367,7 @@ async function readSource(urlValue: string, fallbackTitle: string, fallbackPubli
   if (!url) { diagnostics.push("URL sumber tidak valid atau ditolak."); return null; }
   const host = publisherFromUrl(url, fallbackPublisher || "unknown");
   const readViaReader = async (reason: string): Promise<ResearchSource | null> => {
-    if (/^(?:news\\.google\\.com|www\\.bing\\.com|bing\\.com)$/i.test(new URL(url).hostname)) {
+    if (["news.google.com", "www.bing.com", "bing.com"].includes(new URL(url).hostname.toLowerCase())) {
       diagnostics.push(host + ": link agregator tidak dihitung sebagai penerbit independen; redirect gagal (" + reason + ")");
       return null;
     }
