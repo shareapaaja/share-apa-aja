@@ -87,7 +87,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const durationSeconds = Number(body?.durationSeconds);
   const ideaTitle = clean(body?.ideaTitle, 300);
   if (!script.trim() || script.length > 22000) return json({ error: "Naskah VO wajib tersedia dan maksimal 22.000 karakter." }, 400);
-  if (!Number.isInteger(durationSeconds) || durationSeconds < 15 || durationSeconds > 900) return json({ error: "Durasi harus berupa bilangan bulat antara 15 dan 900 detik." }, 400);
+  if (!Number.isFinite(durationSeconds) || Math.round(durationSeconds * 10) !== durationSeconds * 10 || durationSeconds < 15 || durationSeconds > 900) return json({ error: "Durasi harus antara 15 dan 900 detik dengan presisi maksimal 0,1 detik." }, 400);
   const words = script.trim().split(/\s+/).filter(Boolean).length;
   // Word count is informational only; Director must adapt to the supplied script instead of rejecting it.
   const prompt = `BERTINDAK SEBAGAI SUTRADARA VIDEO PENDEK PROFESIONAL. Gabungkan pendekatan Alfred Hitchcock (pengaturan informasi, suspense, juxtaposition, show-don't-tell) dan Steven Spielberg (eye-trace, human scale, pengarahan emosi, pacing). Buat Scene Breakdown untuk panduan Storyboard Artist Fase 4 dari naskah VO yang ditempatkan pada timeline ${durationSeconds} detik. Jumlah kata sumber: ${words} (informasi saja, BUKAN syarat kelayakan).
