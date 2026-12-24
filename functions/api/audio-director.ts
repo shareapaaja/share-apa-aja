@@ -3,11 +3,21 @@ const MODEL = "@cf/google/gemma-4-26b-a4b-it";
 function json(data: unknown, status=200): Response { return new Response(JSON.stringify(data), {status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}}); }
 function clean(v: unknown, n:number): string { return typeof v==="string" ? v.trim().slice(0,n) : ""; }
 function splitSentences(source:string): string[] {
- const out:string[]=[]; let start=0; let quote="";
- for(let i=0;i<source.length;i++){const c=source[i]; if((c==="“"||c==="‘"||c==="\""||c==="'")&&!quote){quote=c;continue;} if(quote&&(c==="”"||c==="’"||c===quote)){quote="";continue;}
- if((c==="."||c==="?") && !(c==="." && /\d/.test(source[i-1]||"") && /\d/.test(source[i+1]||"")) && (i===source.length-1||/\s/.test(source[i+1]||""))){let end=i+1; while(end<source.length&&/[”’\"')\]]/.test(source[end]))end++; const part=source.slice(start,end); if(part.trim())out.push(part); start=end; while(start<source.length&&/\s/.test(source[start]))start=i+1; }
+ const out:string[]=[]; let start=0;
+ for(let i=0;i<source.length;i++){
+  const ch=source[i];
+  if((ch==="."||ch==="?") && !(ch==="." && /\\d/.test(source[i-1]||"") && /\\d/.test(source[i+1]||"")) && (i===source.length-1||/\\s/.test(source[i+1]||""))){
+   let end=i+1;
+   while(end<source.length && /[”’"')\\]]/.test(source[end])) end++;
+   while(end<source.length && /\\s/.test(source[end])) end++;
+   const part=source.slice(start,end);
+   if(part.trim()) out.push(part);
+   start=end;
+  }
  }
- const tail=source.slice(start); if(tail.trim())out.push(tail); return out;
+ const tail=source.slice(start);
+ if(tail.trim()) out.push(tail);
+ return out;
 }
 export const onRequestPost: PagesFunction<Env> = async ({request,env}) => {
  const origin=request.headers.get("Origin"); if(origin&&new URL(origin).host!==new URL(request.url).host)return json({error:"Origin tidak diizinkan."},403);
