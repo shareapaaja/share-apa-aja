@@ -447,7 +447,7 @@ function StoryEngine({ idea, initialRecord, onBack, onHome, onLibrary, onVoice }
 
 
 type VoiceScene = { sceneId: number; sentenceCount: number; displayText: string; ttsText: string; emotion: string; deliveryStyle: string; speakingRate: number; pitch: string; audioDataUrl?: string; audioDurationSec?: number; sceneDurationSec?: number; status?: string };
-function VoiceEngine({ script, duration, idea, onBack, onHome, onDirector }: { script: string; duration: number; idea: Idea; onBack: () => void; onHome: () => void; onDirector: (script: string, duration: number) => void }) {
+function VoiceEngine({ script, duration, idea, onBack, onHome, onDirector }: { script: string; duration: number; idea: Idea; onBack: () => void; onHome: () => void; onDirector: (script: string, duration: number, audioTimeline: VoiceScene[]) => void }) {
   const [scenes, setScenes] = useState<VoiceScene[]>([]);
   const [isDirecting, setIsDirecting] = useState(false);
   const [isRendering, setIsRendering] = useState(false);
@@ -498,7 +498,7 @@ function VoiceEngine({ script, duration, idea, onBack, onHome, onDirector }: { s
 }
 
 type DirectorScene = { sceneNumber: number; phase: number; durationSeconds: number; voText: string; intent: string; visualStrategy: string; focus: string; pacing: "Cepat" | "Sedang" | "Melambat" | "Jeda Tahan" };
-function DirectorEngine({ script, duration, idea, onBack, onHome }: { script: string; duration: number; idea: Idea; onBack: () => void; onHome: () => void }) {
+function DirectorEngine({ script, duration, idea, audioTimeline, onBack, onHome }: { script: string; duration: number; idea: Idea; audioTimeline?: VoiceScene[]; onBack: () => void; onHome: () => void }) {
   const [scenes, setScenes] = useState<DirectorScene[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState("");
@@ -507,7 +507,7 @@ function DirectorEngine({ script, duration, idea, onBack, onHome }: { script: st
     if (isGenerating || !script.trim()) return;
     setIsGenerating(true); setError(""); setIntegrity(false); setScenes([]);
     try {
-      const response = await fetch("/api/director-generate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ script, durationSeconds: duration, ideaTitle: idea.title }) });
+      const response = await fetch("/api/director-generate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ script, durationSeconds: duration, ideaTitle: idea.title, audioTimeline: audioTimeline?.map(scene => ({ sceneId: scene.sceneId, voText: scene.displayText, durationSeconds: scene.sceneDurationSec || scene.audioDurationSec || 0, emotion: scene.emotion })) }) });
       const payload = await response.json() as { scenes?: DirectorScene[]; error?: string; integrityVerified?: boolean };
       if (!response.ok || !Array.isArray(payload.scenes)) throw new Error(payload.error || "Director Engine belum berhasil menyusun scene breakdown.");
       setScenes(payload.scenes); setIntegrity(Boolean(payload.integrityVerified));
@@ -538,7 +538,7 @@ function DirectorEngine({ script, duration, idea, onBack, onHome }: { script: st
 
 export default function App() {
   const [page, setPage] = useState<Page>("home");
-  const [voiceSource, setVoiceSource] = useState<{ script: string; duration: number; idea: Idea } | null>(null);
+  const [voiceSource, setVoiceSource] = useState<{ script: string; duration: number; idea: Idea; audioTimeline: VoiceScene[] } | null>(null);
   const [savedIdea, setSavedIdea] = useState<Idea | null>(null);
   const [selectedScript, setSelectedScript] = useState<ScriptRecord | null>(null);
   const [directorSource, setDirectorSource] = useState<{ script: string; duration: number; idea: Idea } | null>(null);
@@ -550,9 +550,9 @@ export default function App() {
   function goHome() { setPage("home"); window.scrollTo({ top: 0, behavior: "smooth" }); }
   if (page === "home") return <HomePage onStart={startDiscovery} onLibrary={openLibrary} />;
   if (page === "library") return <ScriptLibrary onHome={goHome} onOpen={openSavedScript} />;
-  if (page === "voice" && voiceSource) return <VoiceEngine script={voiceSource.script} duration={voiceSource.duration} idea={voiceSource.idea} onBack={() => setPage("story")} onHome={goHome} onDirector={(script, duration) => { setDirectorSource({ script, duration, idea: voiceSource.idea }); setPage("director"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />;
-  if (page === "director" && directorSource) return <DirectorEngine script={directorSource.script} duration={directorSource.duration} idea={directorSource.idea} onBack={() => setPage("story")} onHome={goHome} />;
-  if (page === "story" && savedIdea) return <StoryEngine key={selectedScript?.id || savedIdea.id} idea={savedIdea} initialRecord={selectedScript} onBack={() => { setPage("ideas"); window.scrollTo({ top: 0, behavior: "smooth" }); }} onHome={goHome} onLibrary={openLibrary} onVoice={(script, duration) => { setVoiceSource({ script, duration, idea: savedIdea }); setPage("voice"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />;
+  if (page === "voice" && voiceSource) return <VoiceEngine script={voiceSource.script} duration={voiceSource.duration} idea={voiceSource.idea} onBack={() => setPage("story")} onHome={goHome} onDirector={(script, duration, audioTimeline) => { setDirectorSource({ script, duration, idea: voiceSource.idea }); setVoiceSource(current => current ? { ...current, audioTimeline } : current); setPage("director"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />;
+  if (page === "director" && directorSource) return <DirectorEngine script={directorSource.script} duration={directorSource.duration} idea={directorSource.idea} audioTimeline={voiceSource?.audioTimeline} onBack={() => setPage("story")} onHome={goHome} />;
+  if (page === "story" && savedIdea) return <StoryEngine key={selectedScript?.id || savedIdea.id} idea={savedIdea} initialRecord={selectedScript} onBack={() => { setPage("ideas"); window.scrollTo({ top: 0, behavior: "smooth" }); }} onHome={goHome} onLibrary={openLibrary} onVoice={(script, duration) => { setVoiceSource({ script, duration, idea: savedIdea, audioTimeline: [] }); setPage("voice"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />;
   return <IdeaDiscovery onHome={goHome} onSaveIdea={chooseIdea} onContinue={continueToStory} onLibrary={openLibrary} savedIdea={savedIdea} />;
 }
 
