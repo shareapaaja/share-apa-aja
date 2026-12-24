@@ -5,7 +5,7 @@ function clean(v: unknown, n:number): string { return typeof v==="string" ? v.tr
 function splitSentences(source:string): string[] {
  const out:string[]=[]; let start=0;
  const isDigit=(ch:string|undefined)=>!!ch && ch>="0" && ch<="9";
- const isSpace=(ch:string|undefined)=>!!ch && /\\s/.test(ch);
+ const isSpace=(ch:string|undefined)=>ch===" " || ch==="\n" || ch==="\r" || ch==="\t";
  const isClosing=(ch:string|undefined)=>!!ch && "”’\"')]}»".includes(ch);
  for(let i=0;i<source.length;i++){
   const ch=source[i];
