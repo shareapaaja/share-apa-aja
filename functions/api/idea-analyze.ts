@@ -715,7 +715,7 @@ Pilih bestHookIndex 0–2. Gunakan hanya sumber yang benar-benar diberikan. Jang
           : asString(raw.research?.crossCheckSummary),
         sources: sources.map((item) => ({ title: item.title, publisher: item.publisher, url: item.url, publishedAt: item.publishedAt, excerpt: item.text.slice(0, 350) })),
       },
-      warnings: [...asStringArray(raw.warnings, 6), ...(sources.length === 1 && risk.highRisk ? ["Topik berisiko tinggi: baru satu sumber utama yang berhasil dibaca; pembanding independen belum terverifikasi."] : [])],
+      warnings: [...asStringArray(raw.warnings, 6).filter((warning) => risk.highRisk || !/pembanding|sumber kedua|sumber independen|verifikasi silang/i.test(warning)), ...(sources.length === 1 && risk.highRisk ? ["Topik berisiko tinggi: baru satu sumber utama yang berhasil dibaca; pembanding independen belum terverifikasi."] : [])],
     };
     // Do not reject the complete brief because optional research fields or hook metadata are incomplete.
     // The frontend receives the generated hook array and renders the available choices.
