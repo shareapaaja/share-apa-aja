@@ -106,7 +106,7 @@ ATURAN STRUKTUR WAJIB:
 - Maksimal 2 kalimat utuh per item. Dilarang memotong di tengah klausa.
 - Gunakan sceneId dan teks scene persis seperti input; jangan membuat atau menghapus scene.
 - Jika jumlah scene input berada di luar 5–8 karena batas maksimal dua kalimat dan jumlah kalimat sumber, tetap pertahankan seluruh scene input tanpa melanggar batas dua kalimat.
-Keluarkan JSON valid saja dengan bentuk: {"scenes":[{"sceneId":1,"emotion":"curious","deliveryStyle":"curious, conversational, build gentle suspense","voice_direction":"Speak in a curious, category-appropriate and emotionally expressive way.","speakingRate":1.0,"pitch":"natural"}]}.
+Keluarkan JSON valid saja dengan bentuk: {"scenes":[{"sceneId":1,"emotion":"curious","deliveryStyle":"curious, conversational, build gentle suspense","voice_direction":"Speak in a curious, category-appropriate and emotionally expressive way.","speakingRate":1.0,"pitch":"natural","sentenceDirections":[{"text":"Exact first sentence.","emotion":"curious","deliveryStyle":"Begin with a curious, controlled lift.","voice_direction":"Deliver this sentence with focused curiosity."}]}]}. Untuk SETIAP scene, sentenceDirections WAJIB berisi satu item untuk SETIAP kalimat sumber, dengan teks identik karakter demi karakter termasuk tanda baca dan spasi; jangan menggabungkan atau mengubah teks. Arahan tiap kalimat harus spesifik terhadap fungsi Hook, Problem/Fact, Explanation, Shift, atau Payoff dan tetap konsisten dengan persona kategori + gaya narasi.
 Satu objek untuk setiap sceneId. emotion singkat dari curious, tense, warm, emphatic, reflective, playful, calm, surprised. speakingRate angka 0.85 sampai 1.15 sebagai arahan internal, pitch deskriptif natural/low/slightly-high (bukan kontrol numerik). Bahasa Indonesia, gaya VO alami, bukan pembacaan berita.
 Judul: ${clean(body.ideaTitle,250)}
 Scene input: ${JSON.stringify(chunks.map((text,i)=>({sceneId:i+1,text,sentenceCount:splitSentences(text).length}))) }`;
@@ -126,7 +126,19 @@ Scene input: ${JSON.stringify(chunks.map((text,i)=>({sceneId:i+1,text,sentenceCo
  }
  const scenes=chunks.map((text,i)=>{
   const tag=modelTags.find((x:any)=>Number(x.sceneId)===i+1)||{};
-  const role=voiceRole(i,chunks.length); return {sceneId:i+1,sentenceCount:splitSentences(text).length,displayText:text,ttsText:text,emotion:clean(tag.emotion,30)||"calm",deliveryStyle:clean(tag.deliveryStyle,180)||"natural Indonesian narration",voice_direction:clean(tag.voice_direction,500)||buildVoiceDirection(category,narrativeStyle,role,clean(tag.emotion,30)||"calm"),narrativeRole:role,speakingRate:Math.max(.85,Math.min(1.15,Number(tag.speakingRate)||1)),pitch:clean(tag.pitch,30)||"natural"};
+  const role=voiceRole(i,chunks.length);
+  const emotion=clean(tag.emotion,30)||"calm";
+  const deliveryStyle=clean(tag.deliveryStyle,180)||"natural Indonesian narration";
+  const voiceDirection=clean(tag.voice_direction,500)||buildVoiceDirection(category,narrativeStyle,role,emotion);
+  const sentenceTexts=splitSentences(text);
+  const proposed=Array.isArray(tag.sentenceDirections)?tag.sentenceDirections:[];
+  const proposedValid=proposed.length===sentenceTexts.length && proposed.every((item:any,j:number)=>item && item.text===sentenceTexts[j]);
+  const sentenceDirections=sentenceTexts.map((sentence,j)=>{
+   const item=proposedValid?proposed[j]:{};
+   const sentenceVoice=clean(item.voice_direction,500)||(j===0?voiceDirection:voiceDirection+" Continue the same emotional beat naturally; do not restart the delivery.");
+   return {text:sentence,emotion:clean(item.emotion,30)||emotion,deliveryStyle:clean(item.deliveryStyle,180)||(j===0?deliveryStyle:deliveryStyle+", continue smoothly from the previous sentence"),voice_direction:sentenceVoice};
+  });
+  return {sceneId:i+1,sentenceCount:sentenceTexts.length,displayText:text,ttsText:text,emotion,deliveryStyle,voice_direction:voiceDirection,sentenceDirections,narrativeRole:role,speakingRate:Math.max(.85,Math.min(1.15,Number(tag.speakingRate)||1)),pitch:clean(tag.pitch,30)||"natural"};
  });
  if(scenes.some((s:any)=>!s.displayText||s.sentenceCount>2))return json({error:"Validasi scene gagal: setiap scene harus berisi maksimal dua kalimat utuh."},500);
  if(scenes.map((s:any)=>s.displayText).join("")!==script)return json({error:"Pemeriksaan teks gagal: potongan scene tidak identik dengan naskah asli."},500);
