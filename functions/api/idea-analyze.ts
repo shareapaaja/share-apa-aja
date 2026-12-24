@@ -485,7 +485,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     const searchUrl = "https://news.google.com/rss/search?q=" + encodeURIComponent(query) + "&hl=en-US&gl=US&ceid=US:en";
     const { response } = await fetchPublicUrl(searchUrl, {
       headers: { Accept: "application/rss+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" },
-      signal: AbortSignal.timeout(6500)
+      signal: AbortSignal.timeout(4000)
     }, fetchBudget);
     if (!response.ok) { await response.body?.cancel(); searchDiagnostics.push("Google News HTTP " + response.status); }
     else {
@@ -499,7 +499,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const categoryFeeds = fallbackPublisherFeeds(clean(idea.category, 120));
   const feedItems: SearchCandidate[] = [];
   const primaryDomain = primaryUrl ? registrableDomain(publisherFromUrl(primaryUrl, "")) : "";
-  for (const feed of categoryFeeds) {
+  if (risk.highRisk || !primaryUrl) {\n  for (const feed of categoryFeeds) {
     if (primaryDomain && registrableDomain(publisherFromUrl(feed.url, feed.publisher)) === primaryDomain) continue;
     try {
       const { response } = await fetchPublicUrl(feed.url, {
@@ -517,7 +517,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       if (matched.length > 0) break;
     } catch (error) { searchDiagnostics.push(feed.publisher + " RSS gagal: " + errorLabel(error)); }
   }
-  const candidates = [
+  }\n  const candidates = [
     { url: primaryUrl, title, publisher: clean(idea.source, 200) || "Sumber berita pilihan", publishedAt: clean(idea.publishedAt, 100) },
     ...(idea.sourceType === "api" ? [] : [{ url: contextUrl, title: clean(idea.title, 300), publisher: clean(idea.contextSource, 200) || "Sumber kontekstual", publishedAt: "" }]),
     ...feedItems.slice(0, 3),
