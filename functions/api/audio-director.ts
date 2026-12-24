@@ -106,13 +106,13 @@ ATURAN STRUKTUR WAJIB:
 - Maksimal 2 kalimat utuh per item. Dilarang memotong di tengah klausa.
 - Gunakan sceneId dan teks scene persis seperti input; jangan membuat atau menghapus scene.
 - Jika jumlah scene input berada di luar 5–8 karena batas maksimal dua kalimat dan jumlah kalimat sumber, tetap pertahankan seluruh scene input tanpa melanggar batas dua kalimat.
-Keluarkan JSON valid saja dengan bentuk: {"scenes":[{"sceneId":1,"emotion":"curious","deliveryStyle":"curious, conversational, build gentle suspense","speakingRate":1.0,"pitch":"natural"}]}.
+Keluarkan JSON valid saja dengan bentuk: {"scenes":[{"sceneId":1,"emotion":"curious","deliveryStyle":"curious, conversational, build gentle suspense","voice_direction":"Speak in a curious, category-appropriate and emotionally expressive way.","speakingRate":1.0,"pitch":"natural"}]}.
 Satu objek untuk setiap sceneId. emotion singkat dari curious, tense, warm, emphatic, reflective, playful, calm, surprised. speakingRate angka 0.85 sampai 1.15 sebagai arahan internal, pitch deskriptif natural/low/slightly-high (bukan kontrol numerik). Bahasa Indonesia, gaya VO alami, bukan pembacaan berita.
 Judul: ${clean(body.ideaTitle,250)}
 Scene input: ${JSON.stringify(chunks.map((text,i)=>({sceneId:i+1,text,sentenceCount:splitSentences(text).length}))) }`;
  let modelTags:any[]=[]; let parseFallback=false;
  try {
-  const result=await env.AI.run(MODEL,{messages:[{role:"system",content:"Keluarkan JSON murni. Jangan ubah teks atau jumlah scene."},{role:"user",content:prompt}],max_tokens:3000,temperature:0.2,response_format:{type:"json_object"},chat_template_kwargs:{enable_thinking:false}});
+  const result=await env.AI.run(MODEL,{messages:[{role:"system",content:`Keluarkan JSON murni. Jangan ubah teks atau jumlah scene. VOCAL PERSONA MATRIX (WAJIB): ${category} + ${narrativeStyle}. Alam & Perjalanan = awe-filled, cinematic, calm, curious; Fesyen & Kecantikan/Gaya Hidup/Makanan & Minuman = friendly, modern, enthusiastic, stylish; Hewan Peliharaan/Humor = cheerful, warm, expressive, playful; Kesehatan & Kebugaran/Konten Buatan AI/Ekonomi/Berita = credible, sharp, alert, reassuring; Olahraga/Seni Kreatif/Tarian = energetic, passionate, grounded and inspiring. Blend the category voice with the narrative persona: Object POV is intimate first-person and characterful; Detective/Mystery is investigative and suspenseful; Contrarian is crisp and confident without exaggeration; Raw Slice-of-Life is candid, relaxed and lightly witty. For every scene output a specific English voice_direction that adapts this combined persona to its narrative role and emotion, with dynamic variation from hook to payoff.`},{role:"user",content:prompt}],max_tokens:3000,temperature:0.2,response_format:{type:"json_object"},chat_template_kwargs:{enable_thinking:false}});
   const candidate=typeof result?.response==="string"?result.response:typeof result?.choices?.[0]?.message?.content==="string"?result.choices[0].message.content:"";
   try {
    const parsed=parseModelObject(candidate);
