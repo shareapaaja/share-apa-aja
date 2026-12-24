@@ -253,16 +253,27 @@ function parseJsonObjectText(raw: string): any {
   throw new Error("Objek JSON dari model terpotong atau tidak lengkap.");
 }
 function extractModelJson(result: any): any {
-  const response = result?.response;
-  if (response && typeof response === "object") return response;
-  if (typeof response === "string") return parseJsonObjectText(response);
+  const candidates: string[] = [];
+  if (result?.response && typeof result.response === "object" && !Array.isArray(result.response)) return result.response;
+  if (typeof result?.response === "string") candidates.push(result.response);
   const messageContent = result?.choices?.[0]?.message?.content;
-  if (typeof messageContent === "string") return parseJsonObjectText(messageContent);
+  if (typeof messageContent === "string") candidates.push(messageContent);
   if (Array.isArray(messageContent)) {
-    const textPart = messageContent.find((part: any) => typeof part?.text === "string")?.text;
-    if (typeof textPart === "string") return parseJsonObjectText(textPart);
+    for (const part of messageContent) {
+      if (typeof part?.text === "string") candidates.push(part.text);
+    }
   }
-  throw new Error("Model tidak mengembalikan JSON yang dapat dibaca.");
+  if (typeof result?.generated_text === "string") candidates.push(result.generated_text);
+  if (typeof result?.output_text === "string") candidates.push(result.output_text);
+  let lastError: unknown;
+  for (const candidate of candidates) {
+    try {
+      const parsed = parseJsonObjectText(candidate);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+    } catch (error) { lastError = error; }
+  }
+  if (lastError instanceof Error) throw lastError;
+  throw new Error("Model tidak mengembalikan JSON yang dapat dibaca dari field respons yang tersedia.");
 }
 function getSections(parsed: any): any[] { if (Array.isArray(parsed?.sections)) return parsed.sections; if (Array.isArray(parsed?.phases)) return parsed.phases; if (parsed?.sections && typeof parsed.sections === "object") return PHASES.map((phase, index) => parsed.sections[phase.id] || parsed.sections["phase" + (index + 1)] || null); return PHASES.map((phase, index) => parsed?.[phase.id] || parsed?.["phase" + (index + 1)] || null); }
 function normalizeSections(rawSections: any[], totalSeconds: number) {
@@ -449,6 +460,7 @@ KELUARAN JSON VALID SAJA: {"title":"...","premise":"...","audiencePromise":"..."
   try {
     const maxTokens = mode === "generate" ? Math.min(MAX_OUTPUT_TOKENS, Math.max(1800, Math.ceil(totalSeconds * 5.5))) : mode === "revise-script" ? 3200 : 1600;
     let result = await env.AI.run(MODEL, {
+      chat_template_kwargs: { enable_thinking: false },
       messages: [
         { role: "system", content: "Anda adalah Educational Storyteller & Motivational Narrator profesional. Ubah konsep rumit menjadi penjelasan ringan, visual, akurat, dan membuat penasaran untuk audiens Indonesia. Gunakan bahasa lisan conversational, analogi sehari-hari yang tidak menyesatkan, micro-hook, Aha Moment, pengolahan hambatan atau asumsi yang nyata, dan satu langkah praktis. Patuhi lima fungsi fase edukasi secara berurutan. Jangan menggurui, jangan mengarang fakta/studi/angka/kutipan, jangan menyederhanakan sampai salah, dan jangan mengulang kalimat. Untuk revisi, pertahankan fakta dan struktur yang sudah benar." },
         { role: "user", content: userPrompt },
@@ -464,6 +476,7 @@ KELUARAN JSON VALID SAJA: {"title":"...","premise":"...","audiencePromise":"..."
       parsed = extractModelJson(result);
     } catch {
       const formatRecovery = await env.AI.run(MODEL, {
+      chat_template_kwargs: { enable_thinking: false },
         messages: [
           { role: "system", content: "Keluarkan satu objek JSON murni yang valid. Tanpa markdown, code fence, atau teks pengantar. Jangan menambah fakta." },
           { role: "user", content: userPrompt + "\n\nPERBAIKAN FORMAT WAJIB: respons sebelumnya gagal dibaca sebagai JSON. Buat ulang sesuai FORMAT OUTPUT di atas. Pastikan objek lengkap dan sintaks valid." },
@@ -480,6 +493,7 @@ KELUARAN JSON VALID SAJA: {"title":"...","premise":"...","audiencePromise":"..."
     if (mode === "generate" && (!firstPassStructureValid || countWords(firstPassSections.map((section) => clean(section?.script, 12000)).join(" ")) < wordRange.min * 0.8 || countWords(firstPassSections.map((section) => clean(section?.script, 12000)).join(" ")) > wordRange.max * 1.25)) {
       const retryPrompt = userPrompt + "\n\nPERBAIKAN WAJIB: respons sebelumnya belum memenuhi struktur lima fase atau target panjang. Tulis ulang dari awal dengan tepat lima objek dalam array sections, id phase-1 sampai phase-5. Target total " + wordRange.min + "–" + wordRange.max + " kata. Kembangkan hanya dengan konteks dan fakta yang tersedia; jangan mengarang atau mengulang. Isi script tiap fase dengan narasi konkret, bukan outline. Keluarkan JSON saja.";
       result = await env.AI.run(MODEL, {
+      chat_template_kwargs: { enable_thinking: false },
         messages: [
           { role: "system", content: "Anda editor naskah senior. Perbaiki struktur dan panjang tanpa mengorbankan akurasi. WAJIB pertahankan persona serta strategi narasi yang tercantum di prompt pengguna, termasuk hook yang sesuai persona, bahasa VO natural, anti-repetisi, dan payoff yang relevan. Jangan mengarang fakta. Keluarkan JSON valid saja." },
           { role: "user", content: retryPrompt },
@@ -529,6 +543,7 @@ KELUARAN JSON VALID SAJA: {"title":"...","premise":"...","audiencePromise":"..."
           ].join("\n");
           try {
             const rewritten = await env.AI.run(MODEL, {
+      chat_template_kwargs: { enable_thinking: false },
               messages: [
                 { role: "system", content: "Anda editor naskah VO bahasa Indonesia yang ringkas, tajam, natural, anti-pengulangan, dan sangat setia pada fakta sumber. Pertahankan persona serta strategi narasi yang diberikan. Jangan menambah fakta. Keluarkan JSON valid saja." },
                 { role: "user", content: rewritePrompt },
