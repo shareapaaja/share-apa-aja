@@ -431,7 +431,9 @@ KELUARAN JSON VALID SAJA: {"title":"...","premise":"...","audiencePromise":"..."
       top_p: 0.9,
     });
     let parsed = extractModelJson(result);
-    if (mode === "generate" && (getSections(parsed).length !== 5 || countWords(getSections(parsed).map((section) => clean(section?.script, 12000)).join(" ")) < wordRange.min * 0.8 || countWords(getSections(parsed).map((section) => clean(section?.script, 12000)).join(" ")) > wordRange.max * 1.25)) {
+    const firstPassSections = getSections(parsed);
+    const firstPassStructureValid = firstPassSections.length === 5 && firstPassSections.every((section) => section && typeof section === "object" && !Array.isArray(section));
+    if (mode === "generate" && (!firstPassStructureValid || countWords(firstPassSections.map((section) => clean(section?.script, 12000)).join(" ")) < wordRange.min * 0.8 || countWords(firstPassSections.map((section) => clean(section?.script, 12000)).join(" ")) > wordRange.max * 1.25)) {
       const retryPrompt = userPrompt + "\n\nPERBAIKAN WAJIB: respons sebelumnya belum memenuhi struktur lima fase atau target panjang. Tulis ulang dari awal dengan tepat lima objek dalam array sections, id phase-1 sampai phase-5. Target total " + wordRange.min + "–" + wordRange.max + " kata. Kembangkan hanya dengan konteks dan fakta yang tersedia; jangan mengarang atau mengulang. Isi script tiap fase dengan narasi konkret, bukan outline. Keluarkan JSON saja.";
       result = await env.AI.run(MODEL, {
         messages: [
@@ -519,8 +521,14 @@ KELUARAN JSON VALID SAJA: {"title":"...","premise":"...","audiencePromise":"..."
       }
     }
     if (mode === "generate") {
-      if (!Array.isArray(parsed.sections) || parsed.sections.length !== 5) throw new Error("Model tidak menghasilkan tepat lima fase.");
-      const sections = normalizeSections(parsed.sections, totalSeconds);
+      // Canonicalize supported model shapes (sections[], phases[], or keyed phase objects)
+      // before validation so the final gate matches getSections() used by retry and QC.
+      const generatedSections = getSections(parsed);
+      if (generatedSections.length !== 5 || generatedSections.some((section) => !section || typeof section !== "object" || Array.isArray(section))) {
+        throw new Error("Model belum mengembalikan lima fase yang lengkap. Silakan coba generate sekali lagi.");
+      }
+      parsed = { ...parsed, sections: generatedSections };
+      const sections = normalizeSections(generatedSections, totalSeconds);
       return json({
         draft: {
           title: clean(parsed.title, 240) || ideaTitle,
