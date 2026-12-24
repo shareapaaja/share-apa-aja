@@ -2,7 +2,7 @@ import { XMLValidator } from "fast-xml-parser";
 interface Env {
   AI?: { run: (model: string, input: Record<string, unknown>) => Promise<{ response?: string; [key: string]: unknown }> };
 }
-const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+const MODEL = "@cf/google/gemma-4-26b-a4b-it";
 type ResearchSource = { title: string; publisher: string; url: string; publishedAt: string; text: string };
 type FetchBudget = { remaining: number };
 function json(data: unknown, status = 200): Response {
