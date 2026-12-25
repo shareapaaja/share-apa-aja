@@ -122,14 +122,18 @@ function buildStyle(scene: UIScenePayload): string {
 }
 
 function buildContentParts(scene: UIScenePayload): Array<Record<string, unknown>> {
-  const sourceText = (scene.ttsText || scene.text || "").trim();
+  // Validate against the exact original scene text before trimming anything for synthesis.
+  // Sentence splitting intentionally preserves whitespace after punctuation, so comparing
+  // against a trimmed string would falsely reject an otherwise identical transcript.
+  const originalText = scene.ttsText || scene.text || "";
+  const sourceText = originalText.trim();
   const sentenceDirections = Array.isArray(scene.sentenceDirections)
     ? scene.sentenceDirections
     : [];
 
   if (sentenceDirections.length) {
     const joinedText = sentenceDirections.map(item => item.text || "").join("");
-    if (joinedText !== sourceText) {
+    if (joinedText !== originalText) {
       throw new Error(
         `Arahan per kalimat scene ${scene.sceneId} tidak cocok dengan teks naskah. Audio dibatalkan agar teks tidak berubah.`
       );
