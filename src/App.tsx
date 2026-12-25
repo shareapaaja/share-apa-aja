@@ -450,14 +450,14 @@ type VoiceScene = { sceneId: number; sentenceCount: number; displayText: string;
 function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack, onHome, onDirector }: { script: string; duration: number; idea: Idea; category: string; narrativeStyle: string; onBack: () => void; onHome: () => void; onDirector: (script: string, duration: number, audioTimeline: VoiceScene[]) => void }) {
   const [scenes, setScenes] = useState<VoiceScene[]>([]);
   const [isDirecting, setIsDirecting] = useState(false);
-  const [isRendering, setIsRendering] = useState(false);
+  const [isRenderingSceneId, setIsRenderingSceneId] = useState<number | null>(null);
   const [error, setError] = useState("");
-  const [audioReady, setAudioReady] = useState(false);
+  const audioReady = scenes.length > 0 && scenes.every(scene => Boolean(scene.audioDataUrl));
   const totalAudio = scenes.reduce((sum, scene) => sum + (scene.audioDurationSec || 0), 0);
   const totalTimeline = scenes.reduce((sum, scene) => sum + (scene.sceneDurationSec || scene.audioDurationSec || 0), 0);
   async function directScenes() {
     if (isDirecting || !script.trim()) return;
-    setIsDirecting(true); setError(""); setAudioReady(false);
+    setIsDirecting(true); setError("");
     try {
       const response = await fetch("/api/audio-director", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ script, ideaTitle: idea.title, category, narrativeStyle }) });
       const payload = await response.json() as { scenes?: VoiceScene[]; error?: string; integrityVerified?: boolean };
@@ -466,18 +466,46 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Gagal menganalisis naskah."); }
     finally { setIsDirecting(false); }
   }
-  async function renderAudio() {
-    if (isRendering || !scenes.length) return;
-    setIsRendering(true); setError("");
+  async function renderAudio(sceneId: number) {
+    if (isRenderingSceneId !== null) return;
+    const scene = scenes.find(item => item.sceneId === sceneId);
+    if (!scene) return;
+    setIsRenderingSceneId(sceneId);
+    setError("");
+    setScenes(current => current.map(item => item.sceneId === sceneId ? { ...item, status: "generating" } : item));
     try {
-      const response = await fetch("/api/audio-generate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ scenes: scenes.map(({ sceneId, ttsText, emotion, deliveryStyle, voice_direction, narrativeRole, speakingRate, pitch, sentenceDirections }) => ({ sceneId, ttsText, emotion, deliveryStyle, voice_direction, narrativeRole, speakingRate, pitch, sentenceDirections })) }) });
+      const response = await fetch("/api/audio-generate", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          scenes: [{
+            sceneId: scene.sceneId,
+            ttsText: scene.ttsText,
+            emotion: scene.emotion,
+            deliveryStyle: scene.deliveryStyle,
+            voice_direction: scene.voice_direction,
+            narrativeRole: scene.narrativeRole,
+            speakingRate: scene.speakingRate,
+            pitch: scene.pitch,
+            sentenceDirections: scene.sentenceDirections
+          }]
+        })
+      });
       const payload = await response.json() as { scenes?: Array<{ sceneId: number; audioDataUrl: string; audioDurationSec: number; sceneDurationSec: number }>; error?: string };
-      if (!response.ok || !Array.isArray(payload.scenes)) throw new Error(payload.error || "Gemini TTS belum berhasil membuat audio.");
-      const byId = new Map(payload.scenes.map(item => [item.sceneId, item]));
-      setScenes(current => current.map(scene => ({ ...scene, ...(byId.get(scene.sceneId) || {}), status: byId.has(scene.sceneId) ? "ready" : "error" })));
-      setAudioReady(true);
-    } catch (reason) { setError(reason instanceof Error ? reason.message : "Gagal membuat audio."); }
-    finally { setIsRendering(false); }
+      if (!response.ok || !Array.isArray(payload.scenes) || !payload.scenes.length) {
+        throw new Error(payload.error || `Gemini TTS belum berhasil membuat audio untuk Scene ${sceneId}.`);
+      }
+      const rendered = payload.scenes[0];
+      setScenes(current => current.map(item => item.sceneId === sceneId
+        ? { ...item, ...rendered, status: "ready" }
+        : item
+      ));
+    } catch (reason) {
+      setScenes(current => current.map(item => item.sceneId === sceneId ? { ...item, status: "error" } : item));
+      setError(reason instanceof Error ? reason.message : `Gagal membuat audio Scene ${sceneId}.`);
+    } finally {
+      setIsRenderingSceneId(null);
+    }
   }
   return <div className="workspace-page voice-engine-page">
     <header className="workspace-topbar"><div className="wrap workspace-topbar-inner"><Brand onClick={onHome} /><div className="workspace-top-actions"><span className="preview-pill"><i /> PREVIEW MODE</span><button className="back-home" onClick={onBack}>← Kembali ke Naskah</button><button className="back-home" onClick={onHome}>Beranda</button></div></div></header>
@@ -488,9 +516,9 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
       <section className="voice-steps"><article><b>3A</b><strong>AI Audio Director</strong><span>Pemecahan 1–2 kalimat dan delivery tag.</span></article><article><b>3B</b><strong>Gemini TTS</strong><span>Render audio per scene dengan suara konsisten.</span></article><article><b>3C</b><strong>Precision Duration</strong><span>Ukur durasi dari data WAV aktual.</span></article></section>
       <section className="voice-action-panel"><div><span className="eyebrow">STEP 3A · SCENE & DELIVERY PLAN</span><h2>{scenes.length ? scenes.length + " scene siap diperiksa" : "Siapkan arahan suara"}</h2><p>Pemotongan hanya pada titik atau tanda tanya. Tidak memotong klausa, tidak menulis ulang naskah.</p></div><button className="button-primary" onClick={directScenes} disabled={isDirecting}>{isDirecting ? "Gemma sedang menganalisis..." : scenes.length ? "Analisis ulang scene ↻" : "Buat pembagian scene ✦"}</button></section>
       {error && <div className="voice-error" role="alert">{error}</div>}
-      {scenes.length > 0 && <><section className="voice-action-panel voice-tts-panel"><div><span className="eyebrow">STEP 3B · GEMINI TTS</span><h2>Ubah setiap scene menjadi suara</h2><p>Model: gemini-3.8-flash-tts · Bahasa Indonesia · WAV PCM 24 kHz.</p></div><button className="button-primary" onClick={renderAudio} disabled={isRendering}>{isRendering ? "Sedang membuat audio..." : audioReady ? "Render ulang seluruh audio ↻" : "Generate audio semua scene ♫"}</button></section>
+      {scenes.length > 0 && <><section className="voice-action-panel voice-tts-panel"><div><span className="eyebrow">STEP 3B · GEMINI TTS</span><h2>Generate audio per scene</h2><p>Setiap scene dibuat secara terpisah. Scene yang gagal bisa dicoba ulang tanpa mengulang scene lain. Model: gemini-3.8-flash-tts.</p></div></section>
       <section className="voice-summary"><div><strong>{scenes.length}</strong><span>SCENE</span></div><div><strong>{totalAudio.toFixed(2)}s</strong><span>DURASI AUDIO</span></div><div><strong>{totalTimeline.toFixed(2)}s</strong><span>TIMELINE + JEDA</span></div></section>
-      <section className="voice-scene-list">{scenes.map(scene => <article className="voice-scene-card" key={scene.sceneId}><header><strong>SCENE {String(scene.sceneId).padStart(2,"0")}</strong><span>{scene.sentenceCount} kalimat</span><span className="voice-emotion">{scene.emotion}</span></header><p className="voice-scene-text">{scene.displayText}</p><div className="voice-delivery"><span>PERAN: {scene.narrativeRole || "scene"}</span><span>ARAHAN: {scene.voice_direction}</span><span>GAYA: {scene.deliveryStyle}</span><span>RATE: {scene.speakingRate.toFixed(2)}×</span><span>PITCH: {scene.pitch}</span></div>{scene.audioDataUrl ? <><audio controls preload="none" src={scene.audioDataUrl} /><small>Durasi aktual {scene.audioDurationSec?.toFixed(2)} detik · jeda {((scene.sceneDurationSec || 0) - (scene.audioDurationSec || 0)).toFixed(2)} detik</small></> : <small className="voice-pending">Audio belum dibuat</small>}</article>)}</section>
+      <section className="voice-scene-list">{scenes.map(scene => <article className="voice-scene-card" key={scene.sceneId}><header><strong>SCENE {String(scene.sceneId).padStart(2,"0")}</strong><span>{scene.sentenceCount} kalimat</span><span className="voice-emotion">{scene.emotion}</span></header><p className="voice-scene-text">{scene.displayText}</p><div className="voice-delivery"><span>PERAN: {scene.narrativeRole || "scene"}</span><span>ARAHAN: {scene.voice_direction}</span><span>GAYA: {scene.deliveryStyle}</span><span>RATE: {scene.speakingRate.toFixed(2)}×</span><span>PITCH: {scene.pitch}</span></div>{scene.audioDataUrl ? <><audio controls preload="none" src={scene.audioDataUrl} /><small>Durasi aktual {scene.audioDurationSec?.toFixed(2)} detik · jeda {((scene.sceneDurationSec || 0) - (scene.audioDurationSec || 0)).toFixed(2)} detik</small></> : <small className="voice-pending">{scene.status === "generating" ? "Sedang membuat audio..." : scene.status === "error" ? "Gagal dibuat — silakan coba ulang." : "Audio belum dibuat"}</small>}<button className="button-primary" onClick={() => renderAudio(scene.sceneId)} disabled={isRenderingSceneId !== null}>{isRenderingSceneId === scene.sceneId ? "Membuat audio scene..." : scene.audioDataUrl ? "Generate ulang scene ↻" : "Generate audio scene ♫"}</button></article>)}</section>
       {audioReady && <section className="voice-handoff"><strong>Step 3C selesai · Durasi audio terukur</strong><p>Fase 4 akan menerima durasi audio aktual sekitar {totalAudio.toFixed(2)} detik. Timeline dengan jeda antarscene sekitar {totalTimeline.toFixed(2)} detik.</p><button className="button-primary" onClick={() => onDirector(script, Math.max(15, Number(totalTimeline.toFixed(1))), scenes)}>Lanjut ke Fase 4 · AI Director →</button></section>}</>}
       <p className="voice-note">TTS membutuhkan secret GEMINI_API_KEY pada Cloudflare Pages Preview. Secret tidak dimasukkan ke kode dan tidak diminta melalui chat. Audio sementara dikirim sebagai data URL untuk preview; penyimpanan permanen ke R2 belum diaktifkan.</p>
     </main>
