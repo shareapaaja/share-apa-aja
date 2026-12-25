@@ -1,6 +1,5 @@
 interface Env {
   GEMINI_API_KEY?: string;
-  GEMINI_TTS_ENABLED?: string;
 }
 
 interface SentenceDirection {
@@ -185,12 +184,6 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     return json({ error: "Origin tidak diizinkan." }, 403);
   }
 
-  // Safety gate remains OFF until the owner explicitly enables TTS.
-  if (env.GEMINI_TTS_ENABLED !== "true") {
-    return json({
-      error: "Gemini TTS masih nonaktif. Tidak ada permintaan audio atau biaya yang dibuat."
-    }, 503);
-  }
   if (!env.GEMINI_API_KEY) {
     return json({
       error: "Secret GEMINI_API_KEY belum dipasang pada Cloudflare Pages Preview."
