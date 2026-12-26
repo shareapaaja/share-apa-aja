@@ -8,7 +8,7 @@ export interface CanvaAppUser {
   brandId: string;
 }
 
-type JwkSet = { keys?: JsonWebKey[] & Array<{ kid?: string }> };
+type JwkSet = { keys?: Array<JsonWebKey & { kid?: string }> };
 type CachedKeys = { expiresAt: number; keys: Array<JsonWebKey & { kid?: string }> };
 const jwksCache = new Map<string, CachedKeys>();
 
@@ -41,7 +41,7 @@ async function getCanvaJwk(appId: string, kid: string): Promise<JsonWebKey> {
     if (!Array.isArray(payload.keys) || payload.keys.length === 0) {
       throw new Error("Canva tidak mengembalikan kunci verifikasi yang valid.");
     }
-    keys = payload.keys as Array<JsonWebKey & { kid?: string }>;
+    keys = payload.keys;
     jwksCache.set(appId, { keys, expiresAt: Date.now() + 60 * 60 * 1000 });
   }
   const key = keys.find((item) => item.kid === kid);
@@ -99,8 +99,21 @@ export function canvaAppJson(data: unknown, status = 200): Response {
       "content-type": "application/json; charset=utf-8",
       "cache-control": "no-store",
       "x-content-type-options": "nosniff",
-      "access-control-allow-origin": "null",
-      "vary": "Origin",
+      "access-control-allow-origin": "*",
+      "access-control-allow-headers": "Authorization, Content-Type",
+      "access-control-allow-methods": "GET, POST, OPTIONS",
+    },
+  });
+}
+
+export function canvaAppOptions(): Response {
+  return new Response(null, {
+    status: 204,
+    headers: {
+      "access-control-allow-origin": "*",
+      "access-control-allow-headers": "Authorization, Content-Type",
+      "access-control-allow-methods": "GET, POST, OPTIONS",
+      "access-control-max-age": "86400",
     },
   });
 }
