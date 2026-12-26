@@ -24,7 +24,5 @@
     "functions/lib/**/*.ts",
     "functions/api/canva/**/*.ts",
     "functions/api/visual-choreography.ts",
-    "functions/api/audio-director.ts",
-    "functions/api/audio-generate.ts"
   ]
 }
