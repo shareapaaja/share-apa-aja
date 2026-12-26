@@ -39,7 +39,7 @@ export function App() {
   const [message, setMessage] = useState("Hubungkan Canva ke Share Apa Aja Studio untuk melihat hasil render Fase 4.");
 
   async function requestImages(token: string) {
-    const response = await fetch("https://feat-canva-app-sdk-connection.share-apa-aja.pages.dev/api/canva-app/images", {
+    const response = await fetch("https://feat-canva-app-sdk-connectio.share-apa-aja.pages.dev/api/canva-app/images", {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });
@@ -54,7 +54,7 @@ export function App() {
     setMessage("Memverifikasi koneksi Canva...");
     try {
       const token = await getUserToken();
-      const response = await fetch("https://feat-canva-app-sdk-connection.share-apa-aja.pages.dev/api/canva-app/connect", {
+      const response = await fetch("https://feat-canva-app-sdk-connectio.share-apa-aja.pages.dev/api/canva-app/connect", {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -128,7 +128,7 @@ export function App() {
         setBusy(true);
         try {
           const token = await getUserToken();
-          const response = await fetch("https://feat-canva-app-sdk-connection.share-apa-aja.pages.dev/api/canva-app/connect", {
+          const response = await fetch("https://feat-canva-app-sdk-connectio.share-apa-aja.pages.dev/api/canva-app/connect", {
             method: "POST",
             headers: { Authorization: `Bearer ${token}` },
           });
