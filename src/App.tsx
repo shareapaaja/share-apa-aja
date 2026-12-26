@@ -823,23 +823,21 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
     }
   }
 
-  async function copySceneJson(scene: VisualScene) {
-    if (!project || !scene.shots?.length) return;
+  async function copyShotJson(scene: VisualScene, shot: VisualShot) {
+    if (!project) return;
     const value = {
       projectId: project.projectId,
       visualMoodBoard: project.visualMoodBoard,
-      scenes: [{
-        sceneId: scene.sceneId,
-        totalVisualDurationSec: scene.totalSceneDurationSec,
-        transitionToNext: scene.transitionToNext,
-        shots: scene.shots
-      }]
+      sceneId: scene.sceneId,
+      totalSceneDurationSec: scene.totalSceneDurationSec,
+      transitionToNext: scene.transitionToNext,
+      shot
     };
     try {
       await navigator.clipboard.writeText(JSON.stringify(value, null, 2));
-      setCopyStatus("JSON Scene " + String(scene.sceneId).padStart(2, "0") + " berhasil disalin.");
+      setCopyStatus("JSON Shot " + shot.shotId + " berhasil disalin secara terpisah.");
     } catch {
-      setCopyStatus("Clipboard tidak tersedia pada browser ini. Salin JSON dari panel keluaran secara manual.");
+      setCopyStatus("Clipboard tidak tersedia pada browser ini. Salin JSON Shot " + shot.shotId + " secara manual.");
     }
   }
 
@@ -893,10 +891,10 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
                   <details className="voice-json-details"><summary>Image Prompt · English</summary><pre>{shot.imagePrompt}</pre><button className="back-home" onClick={() => copyPrompt(shot.imagePrompt, "Image prompt Shot " + shot.shotId)}>Salin Image Prompt</button></details>
                   <details className="voice-json-details"><summary>Video Prompt · English</summary><pre>{shot.videoPrompt}</pre><button className="back-home" onClick={() => copyPrompt(shot.videoPrompt, "Video prompt Shot " + shot.shotId)}>Salin Video Prompt</button></details>
                   <details className="voice-json-details"><summary>Negative Prompt</summary><pre>{shot.negativePrompt}</pre><button className="back-home" onClick={() => copyPrompt(shot.negativePrompt, "Negative prompt Shot " + shot.shotId)}>Salin Negative Prompt</button></details>
+                  <details className="voice-json-details"><summary>Lihat JSON Shot {shot.shotId}</summary><pre>{JSON.stringify({ projectId: project.projectId, visualMoodBoard: project.visualMoodBoard, sceneId: scene.sceneId, totalSceneDurationSec: scene.totalSceneDurationSec, transitionToNext: scene.transitionToNext, shot }, null, 2)}</pre></details>
+                  <button className="button-primary" onClick={() => copyShotJson(scene, shot)}>Salin JSON Shot {shot.shotId}</button>
                 </article>)}
               </div>
-              <details className="voice-json-details"><summary>Lihat JSON lengkap Scene {scene.sceneId}</summary><pre>{JSON.stringify({ projectId: project.projectId, visualMoodBoard: project.visualMoodBoard, scenes: [{ sceneId: scene.sceneId, totalVisualDurationSec: scene.totalSceneDurationSec, transitionToNext: scene.transitionToNext, shots: scene.shots }] }, null, 2)}</pre></details>
-              <button className="button-primary" onClick={() => copySceneJson(scene)}>Salin JSON Scene {scene.sceneId}</button>
             </>}
           </article>)}
         </section>
