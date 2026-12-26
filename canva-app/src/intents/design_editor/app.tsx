@@ -84,11 +84,25 @@ export function App() {
     }
   }
 
-  function disconnect() {
-    localStorage.removeItem(CONNECTION_KEY);
-    setConnected(false);
-    setImages([]);
-    setMessage("Koneksi panel ke Share Apa Aja Studio telah diputuskan.");
+  async function disconnect() {
+    setBusy(true);
+    try {
+      const token = await getUserToken();
+      const response = await fetch("https://feat-canva-app-sdk-connectio.share-apa-aja.pages.dev/api/canva-app/disconnect", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const payload = await response.json() as ApiPayload;
+      if (!response.ok) throw new Error(payload.error || "Koneksi belum dapat diputuskan.");
+      localStorage.removeItem(CONNECTION_KEY);
+      setConnected(false);
+      setImages([]);
+      setMessage("Koneksi panel ke Share Apa Aja Studio telah diputuskan.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Koneksi belum dapat diputuskan.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function addRenderedImage(image: RenderedImage) {
