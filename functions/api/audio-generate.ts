@@ -25,20 +25,15 @@ function mapVoiceSettings(scene:UIScenePayload):MappedVoiceSettings{
   .map(item=>[item.voice_direction,item.deliveryStyle,item.emotion].filter(Boolean).join(" "))
   .join(" ").toLowerCase();
  const hints=[role,style,direction,emotion,sentenceHints].join(" ");
- const serious=/credible|serious|scientific|informative|factual|educational|documentary|authoritative|reassuring|calm|measured|objective|analytical|grounded/.test(hints);
- const expressive=/dramatic|urgent|expressive|humou?r|playful|curious|mystery|suspense|excited|enthusiastic|energetic|sarcastic|emphatic|passionate|tense|investigative|whisper/.test(hints);
- const warm=/warm|empathetic|comforting|reflective|resolution|gentle|soothing|reassuring/.test(hints);
+ const expressiveEmotion=/curious|curiosity|playful|playfully|humou?r|witty|excited|enthusiastic|energetic|passionate|emphatic|wonder|surprised|suspense/.test(hints);
+ const explicitlyFormal=/documentary|clinical|formal|solemn|authoritative|grave|scientific presenter|strictly factual/.test(hints);
+ const warm=/warm|empathetic|comforting|reflective|gentle|soothing|reassuring/.test(hints);
  let profile:MappedVoiceSettings["profile"]="balanced";
- let stability=.55,styleValue=.25;
- if(serious&&!expressive){profile="credible";stability=.68;styleValue=.15;}
- else if(expressive&&!serious){profile="expressive";stability=.35;styleValue=.50;}
- else if(serious&&expressive){
-  const rolePrefersExpressive=/hook|shift|payoff|climax|opening|closing/.test(role);
-  profile=rolePrefersExpressive?"expressive":"credible";
-  stability=rolePrefersExpressive?.35:.68;
-  styleValue=rolePrefersExpressive?.50:.15;
- }else if(warm){profile="warm";stability=.50;styleValue=.35;}
- const speed=Math.max(.7,Math.min(1.2,Number(scene.speakingRate)||1));
+ let stability=.46,styleValue=.28;
+ if(explicitlyFormal&&!expressiveEmotion){profile="credible";stability=.56;styleValue=.18;}
+ else if(expressiveEmotion){profile="expressive";stability=.42;styleValue=.36;}
+ else if(warm||/payoff|closing|resolution/.test(role)){profile="warm";stability=.46;styleValue=.28;}
+ const speed=Math.max(.96,Math.min(1.08,Number(scene.speakingRate)||1));
  return {stability,style:styleValue,similarityBoost:.78,speed,profile};
 }
 function durationFromMp3(buffer:ArrayBuffer):number{
