@@ -33,7 +33,9 @@ function mapVoiceSettings(scene:UIScenePayload):MappedVoiceSettings{
  if(explicitlyFormal&&!expressiveEmotion){profile="credible";stability=.56;styleValue=.18;}
  else if(expressiveEmotion){profile="expressive";stability=.42;styleValue=.36;}
  else if(warm||/payoff|closing|resolution/.test(role)){profile="warm";stability=.46;styleValue=.28;}
- const speed=Math.max(.96,Math.min(1.08,Number(scene.speakingRate)||1));
+ const requestedSpeed=Math.max(.92,Math.min(1.08,Number(scene.speakingRate)||1));
+ // Slightly slow every scene by 0.03x without making the narration sluggish.
+ const speed=Math.max(.92,Math.min(1.05,Number((requestedSpeed-.03).toFixed(2))));
  return {stability,style:styleValue,similarityBoost:.78,speed,profile};
 }
 function durationFromMp3(buffer:ArrayBuffer):number{
