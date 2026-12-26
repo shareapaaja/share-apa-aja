@@ -3,14 +3,58 @@ interface Env { AI?: { run: (model: string, input: Record<string, unknown>) => P
 const MODEL = "@cf/google/gemma-4-26b-a4b-it";
 function json(data: unknown, status=200): Response { return new Response(JSON.stringify(data), {status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}}); }
 function clean(v: unknown, n:number): string { return typeof v==="string" ? v.trim().slice(0,n) : ""; }
-function applyPhoneticDictionary(value:string):string {
- // Minimal deterministic pronunciation aid: only the acronym AI.
- // Keep ordinary English loanwords, numbers, names, punctuation and sentence rhythm intact.
- const expanded=value.replace(/\bE[\s-]+I\b/gi, "Ei-Ai");
- return expanded.replace(/\bAI\b/gi, (match:string, offset:number, source:string) => {
-  const prefix=source.slice(Math.max(0,offset-3),offset);
-  return /Ei-$/i.test(prefix) ? match : "Ei-Ai";
+const ONES=["nol","satu","dua","tiga","empat","lima","enam","tujuh","delapan","sembilan","sepuluh","sebelas"];
+function integerToIndonesianWords(value:number):string {
+ const n=Math.floor(value);
+ if(n<0||n>999999999999)return String(value);
+ if(n<12)return ONES[n];
+ if(n<20)return ONES[n-10]+" belas";
+ if(n<100){const tens=Math.floor(n/10),rest=n%10;return ONES[tens]+" puluh"+(rest?" "+integerToIndonesianWords(rest):"");}
+ if(n<200)return "seratus"+(n>100?" "+integerToIndonesianWords(n-100):"");
+ if(n<1000){const hundreds=Math.floor(n/100),rest=n%100;return ONES[hundreds]+" ratus"+(rest?" "+integerToIndonesianWords(rest):"");}
+ if(n<2000)return "seribu"+(n>1000?" "+integerToIndonesianWords(n-1000):"");
+ if(n<1000000){const thousands=Math.floor(n/1000),rest=n%1000;return integerToIndonesianWords(thousands)+" ribu"+(rest?" "+integerToIndonesianWords(rest):"");}
+ if(n<1000000000){const millions=Math.floor(n/1000000),rest=n%1000000;return integerToIndonesianWords(millions)+" juta"+(rest?" "+integerToIndonesianWords(rest):"");}
+ if(n<1000000000000){const billions=Math.floor(n/1000000000),rest=n%1000000000;return integerToIndonesianWords(billions)+" miliar"+(rest?" "+integerToIndonesianWords(rest):"");}
+ return String(value);
+}
+function normalizeIndonesianNumbers(value:string):string {
+ const identifierContext=/(?:nomor|no\.?|kode|id|serial|seri|telepon|telp|ponsel|hp|rekening|akun|paspor|passport|tiket|ticket|resi|otp|pin|nik|npwp|barcode|qr)\s*(?:adalah|:|#|-)?\s*$/i;
+ const pattern=/(?<![\p{L}\p{N}\/-])(?:\d{1,3}(?:\.\d{3})+|\d+[,.]\d+|\d+)(?:\s*%)?(?![\p{L}\p{N}\/-])/gu;
+ return value.replace(pattern,(token:string,offset:number,whole:string)=>{
+  const prefix=whole.slice(Math.max(0,offset-32),offset);
+  if(identifierContext.test(prefix))return token;
+  const percent=/\s*%$/.test(token);
+  const raw=token.replace(/\s*%$/,"");
+  const grouped=/^\d{1,3}(?:\.\d{3})+$/.test(raw);
+  if(!grouped&&/[,.]/.test(raw)){
+   const parts=raw.split(/[,.]/); if(parts.length!==2)return token;
+   const wholePart=Number(parts[0]),fraction=parts[1];
+   if(!Number.isSafeInteger(wholePart)||fraction.length>6)return token;
+   const spoken=integerToIndonesianWords(wholePart)+" koma "+fraction.split("").map(d=>ONES[Number(d)]).join(" ");
+   return spoken+(percent?" persen":"");
+  }
+  const digits=raw.replace(/\./g,"");
+  if(!/^\d+$/.test(digits))return token;
+  const number=Number(digits);
+  if(!Number.isSafeInteger(number)||number>999999999999)return token;
+  // Leave long ungrouped identifiers untouched; four-digit years are read as years.
+  if(!grouped&&digits.length>=7)return token;
+  if(!grouped&&digits.length===4&&(number<1900||number>2099))return token;
+  if(!grouped&&digits.length===5&&number>99999)return token;
+  const spoken=integerToIndonesianWords(number);
+  return spoken+(percent?" persen":"");
  });
+}
+function applyPhoneticDictionary(value:string):string {
+ // Deterministic pronunciation: acronym AI plus safe Indonesian cardinal numbers.
+ // Source/display text is never modified; identifier-like sequences remain numeric.
+ const expanded=value.replace(/\bE[\s-]+I\b/gi,"Ei-Ai");
+ const acronymFixed=expanded.replace(/\bAI\b/gi,(match:string,offset:number,source:string)=>{
+  const prefix=source.slice(Math.max(0,offset-3),offset);
+  return /Ei-$/i.test(prefix)?match:"Ei-Ai";
+ });
+ return normalizeIndonesianNumbers(acronymFixed);
 }
 function splitSentences(source:string): string[] {
  const out:string[]=[]; let start=0;
@@ -140,7 +184,7 @@ PERSONA GAYA: Object POV = intim dan karakterful; Detective/Mystery = investigat
 KAMUS FONETIK OTOMATIS KHUSUS ttsText:
 1. Singkatan Inggris dieja dengan nama huruf yang mudah dibaca penutur Indonesia: AI menjadi Ei-Ai, VO menjadi Vi-O, DNA menjadi Di-En-E. Akronim yang lazim dibaca sebagai kata (mis. NASA) tetap sebagai kata.
 2. Jangan mengubah kata Inggris yang sudah lazim dipakai dalam percakapan Indonesia menjadi ejaan bunyi secara massal. Pertahankan kata seperti feedback, mindset, update, startup, dan istilah teknis dalam ejaan aslinya; biarkan ElevenLabs melakukan normalisasi otomatis.
-3. Pertahankan angka, tahun, nominal, desimal, dan persentase dalam bentuk numerik aslinya. Jangan mengeja angka secara paksa kecuali konteks naskah memang meminta pembacaan literal.
+3. Pertahankan angka, tahun, nominal, desimal, dan persentase dalam bentuk numerik pada JSON hasil model. Backend akan mengubah bilangan kardinal yang aman menjadi kata bahasa Indonesia untuk ttsText; jangan mengubah angka sendiri, dan jangan mengeja nomor telepon, kode, ID, OTP, nomor seri, atau rangkaian identifikasi.
 4. Jangan menambahkan é secara massal. Gunakan hanya jika ada kebutuhan pelafalan yang benar-benar jelas.
 5. Jangan mengubah tanda baca atau struktur kalimat hanya demi menambah efek dramatis. Pertahankan jeda alami dari naskah sumber.
 6. Aturan fonetik hanya berlaku pada ttsText. displayText dan sourceText wajib identik karakter demi karakter dengan naskah input.
