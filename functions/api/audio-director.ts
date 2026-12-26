@@ -4,8 +4,8 @@ const MODEL = "@cf/google/gemma-4-26b-a4b-it";
 function json(data: unknown, status=200): Response { return new Response(JSON.stringify(data), {status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}}); }
 function clean(v: unknown, n:number): string { return typeof v==="string" ? v.trim().slice(0,n) : ""; }
 function applyPhoneticDictionary(value:string):string {
- // Keep displayText/sourceText untouched; this normalized text is only for ElevenLabs TTS.
- // Match the standalone acronym, including forms such as "AI-nya", without changing words like "air".
+ // Minimal deterministic pronunciation aid: only the acronym AI.
+ // Keep ordinary English loanwords, numbers, names, punctuation and sentence rhythm intact.
  const expanded=value.replace(/\bE[\s-]+I\b/gi, "Ei-Ai");
  return expanded.replace(/\bAI\b/gi, (match:string, offset:number, source:string) => {
   const prefix=source.slice(Math.max(0,offset-3),offset);
@@ -139,12 +139,12 @@ PERSONA KATEGORI: Alam/Perjalanan = takjub, sinematik, tenang; Fesyen/Kecantikan
 PERSONA GAYA: Object POV = intim dan karakterful; Detective/Mystery = investigatif dan suspenseful; Contrarian = tegas, ringkas, berbasis fakta; Raw Slice-of-Life = jujur, santai, sedikit jenaka. Gabungkan persona kategori dan gaya.
 KAMUS FONETIK OTOMATIS KHUSUS ttsText:
 1. Singkatan Inggris dieja dengan nama huruf yang mudah dibaca penutur Indonesia: AI menjadi Ei-Ai, VO menjadi Vi-O, DNA menjadi Di-En-E. Akronim yang lazim dibaca sebagai kata (mis. NASA) tetap sebagai kata.
-2. Kata Inggris yang terselip dalam kalimat Indonesia diubah ke ejaan fonetik Indonesia yang paling mendekati bunyinya (mis. feedback menjadi fidbek, mindset menjadi mainset, update menjadi apdet). Jangan mengubah nama diri, merek, atau istilah teknis yang tidak memiliki pelafalan aman; tandai needsReview.
-3. Angka, tahun, nominal mata uang, desimal, dan persentase ditulis sebagai kata yang diucapkan lengkap. Pertahankan nilai matematis persis; jangan membulatkan atau mengubah satuan.
-4. Gunakan é secara selektif untuk memberi petunjuk vokal e-taling pada istilah medis/serapan bila membantu.
-5. Jangan sisakan simbol garis miring atau ampersand; ubah sesuai makna menjadi kata seperti "atau" dan "dan".
-6. Aturan ini HANYA untuk ttsText. displayText dan sourceText setiap kalimat wajib identik karakter demi karakter dengan naskah input. Jangan menaruh instruksi performa ke dalam teks yang diucapkan.
-7. ttsText boleh memiliki tanda baca prosodik/elipsis yang membantu pembacaan, tetapi tidak boleh mengubah makna atau menambah/menghapus klaim. sentenceDirections.text jika digabung wajib sama persis dengan ttsText scene.
+2. Jangan mengubah kata Inggris yang sudah lazim dipakai dalam percakapan Indonesia menjadi ejaan bunyi secara massal. Pertahankan kata seperti feedback, mindset, update, startup, dan istilah teknis dalam ejaan aslinya; biarkan ElevenLabs melakukan normalisasi otomatis.
+3. Pertahankan angka, tahun, nominal, desimal, dan persentase dalam bentuk numerik aslinya. Jangan mengeja angka secara paksa kecuali konteks naskah memang meminta pembacaan literal.
+4. Jangan menambahkan é secara massal. Gunakan hanya jika ada kebutuhan pelafalan yang benar-benar jelas.
+5. Jangan mengubah tanda baca atau struktur kalimat hanya demi menambah efek dramatis. Pertahankan jeda alami dari naskah sumber.
+6. Aturan fonetik hanya berlaku pada ttsText. displayText dan sourceText wajib identik karakter demi karakter dengan naskah input.
+7. ttsText tidak boleh mengubah makna, menambah/menghapus klaim, atau membuat transliterasi berlebihan. sentenceDirections.text jika digabung wajib sama persis dengan ttsText scene.
 ARAHAN SUARA:
 - Buat arahan bahasa Inggris yang spesifik untuk setiap kalimat: emosi, tempo, pitch/intonasi, penekanan, jeda alami.
 - Gunakan speech metadata style untuk arahan performa; jeda sesaat boleh ditandai di ttsText dengan tanda baca atau tag <short pause>/<long pause> bila benar-benar diperlukan.
