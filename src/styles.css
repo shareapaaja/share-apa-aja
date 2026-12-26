@@ -818,3 +818,27 @@ button:focus-visible,a:focus-visible,input:focus-visible{
 .voice-engine-page *, .voice-engine-page *::before, .voice-engine-page *::after { box-sizing: border-box; }
 .voice-engine-page { overflow-x: clip; }
 .voice-engine-page pre, .voice-engine-page code { max-width: 100%; }
+
+/* Phase 3 — batch VO controls and approved duration summary */
+.voice-batch-actions{display:grid;gap:10px;margin-top:12px;padding:16px;border:1px solid rgba(255,255,255,.95);border-radius:14px;background:linear-gradient(145deg,#fff,#e1e3e6);box-shadow:0 10px 24px rgba(37,84,111,.07)}
+.voice-batch-actions>.button-primary{width:100%}
+.voice-batch-progress{display:grid;gap:7px}
+.voice-batch-progress-copy{display:flex;justify-content:space-between;gap:10px;color:#315e7a;font-size:10px}
+.voice-batch-progress progress{display:block;width:100%;height:9px;accent-color:#236b43}
+.voice-revision-button{display:block;width:100%;margin:9px 0 2px;text-align:center}
+.voice-duration-breakdown{display:grid;gap:0;margin:14px 0;padding:4px 14px;border:1px solid #cbded0;border-radius:12px;background:rgba(255,255,255,.76)}
+.voice-duration-breakdown>div{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid #e0e9e2;color:#547c64;font-size:11px}
+.voice-duration-breakdown>div:last-child{border-bottom:0}
+.voice-duration-breakdown strong{color:#236b43;font-weight:850;text-align:right;font-variant-numeric:tabular-nums}
+.voice-duration-breakdown .voice-duration-total{align-items:flex-start;padding-top:14px;color:#245d3d;font-weight:900}
+.voice-duration-total strong{font-size:20px}
+.voice-duration-total small{display:block;margin-top:3px;color:#668a73;font-size:10px;font-weight:600}
+.voice-handoff>.back-home{margin:4px 0 8px}
+@media(max-width:650px){
+ .voice-batch-actions{padding:13px}
+ .voice-duration-breakdown{padding:3px 11px}
+ .voice-duration-breakdown>div{align-items:flex-start;flex-direction:column;gap:4px}
+ .voice-duration-breakdown strong{text-align:left}
+ .voice-duration-total strong{font-size:18px}
+ .voice-revision-button{width:100%}
+}
