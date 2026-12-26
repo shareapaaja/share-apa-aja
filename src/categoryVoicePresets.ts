@@ -28,7 +28,7 @@ const aliases: Record<string, string> = {
   "creative arts": "Seni Kreatif", "art": "Seni Kreatif", "dance": "Tarian", "comedy": "Humor"
 };
 
-export function getCategoryVoicePreset(category: string, narrativeStyle = "Natural", ideaTitle = ""): CategoryVoicePreset & { selectedBy: "main" | "alternate" } {
+export function getCategoryVoicePreset(category: string, narrativeStyle = "Natural", ideaTitle = ""): CategoryVoicePreset & { mainVoiceId: string; mainVoiceName: string; selectedBy: "main" | "alternate" } {
   const value = category.toLowerCase().replace(/\s+/g, " ").trim();
   const key = aliases[value] || Object.keys(CATEGORY_VOICE_PRESETS).find(name => name.toLowerCase() === value);
   const preset = (key && CATEGORY_VOICE_PRESETS[key]) || CATEGORY_VOICE_PRESETS["Gaya Hidup"];
@@ -37,8 +37,8 @@ export function getCategoryVoicePreset(category: string, narrativeStyle = "Natur
   for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
   const alternate = (hash % 2) === 1;
   return alternate
-    ? { ...preset, voiceId: preset.altVoiceId, voiceName: preset.altVoiceName, selectedBy: "alternate" }
-    : { ...preset, selectedBy: "main" };
+    ? { ...preset, mainVoiceId: preset.voiceId, mainVoiceName: preset.voiceName, voiceId: preset.altVoiceId, voiceName: preset.altVoiceName, selectedBy: "alternate" }
+    : { ...preset, mainVoiceId: preset.voiceId, mainVoiceName: preset.voiceName, selectedBy: "main" };
 }
 
 export function getElevenLabsVoiceById(voiceId: string): { voiceId: string; voiceName: string } | undefined {
