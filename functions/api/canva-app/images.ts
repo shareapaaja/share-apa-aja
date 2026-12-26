@@ -24,7 +24,8 @@ export const onRequestGet: PagesFunction<CanvaAppEnv> = async ({ request, env })
   }, 503);
 
   try {
-    const listed = await env.CANVA_APP_IMAGES.list({ prefix: "rendered-image:", limit: 100 });
+    const prefix = `rendered-image:${user.brandId}:${user.userId}:`;
+    const listed = await env.CANVA_APP_IMAGES.list({ prefix, limit: 100 });
     const records = await Promise.all(listed.keys.map(async (key) => {
       const value = await env.CANVA_APP_IMAGES!.get<RenderedImage>(key.name, "json");
       return value;
