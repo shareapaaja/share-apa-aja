@@ -682,9 +682,8 @@ type VisualProject = {
   visualMoodBoard: VisualMoodBoard;
   scenes: VisualScene[];
 };
-function DirectorEngine({ script, duration, idea, audioTimeline, category, narrativeStyle, onBack, onHome }: {
+function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle, onBack, onHome }: {
   script: string;
-  duration: number;
   idea: Idea;
   audioTimeline?: VoiceScene[];
   category: string;
@@ -922,7 +921,7 @@ export default function App() {
   if (page === "home") return <HomePage onStart={startDiscovery} onLibrary={openLibrary} />;
   if (page === "library") return <ScriptLibrary onHome={goHome} onOpen={openSavedScript} />;
   if (page === "voice" && voiceSource) return <VoiceEngine script={voiceSource.script} duration={voiceSource.duration} idea={voiceSource.idea} category={voiceSource.category} narrativeStyle={voiceSource.narrativeStyle} onBack={() => setPage("story")} onHome={goHome} onDirector={(script, duration, audioTimeline) => { setDirectorSource({ script, duration, idea: voiceSource.idea, audioTimeline, category: voiceSource.category, narrativeStyle: voiceSource.narrativeStyle }); setVoiceSource(current => current ? { ...current, audioTimeline } : current); setPage("director"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />;
-  if (page === "director" && directorSource) return <DirectorEngine script={directorSource.script} duration={directorSource.duration} idea={directorSource.idea} audioTimeline={directorSource.audioTimeline} category={directorSource.category} narrativeStyle={directorSource.narrativeStyle} onBack={() => setPage("voice")} onHome={goHome} />;
+  if (page === "director" && directorSource) return <DirectorEngine script={directorSource.script} idea={directorSource.idea} audioTimeline={directorSource.audioTimeline} category={directorSource.category} narrativeStyle={directorSource.narrativeStyle} onBack={() => setPage("voice")} onHome={goHome} />;
   if (page === "story" && savedIdea) return <StoryEngine key={selectedScript?.id || savedIdea.id} idea={savedIdea} initialRecord={selectedScript} onBack={() => { setPage("ideas"); window.scrollTo({ top: 0, behavior: "smooth" }); }} onHome={goHome} onLibrary={openLibrary} onVoice={(script, duration, category, narrativeStyle) => { setVoiceSource({ script, duration, idea: savedIdea, category, narrativeStyle, audioTimeline: [] }); setPage("voice"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />;
   return <IdeaDiscovery onHome={goHome} onSaveIdea={chooseIdea} onContinue={continueToStory} onLibrary={openLibrary} savedIdea={savedIdea} />;
 }
