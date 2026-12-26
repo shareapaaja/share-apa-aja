@@ -37,10 +37,20 @@ function parseModelObject(raw:string): any {
  for(let i=start;i<raw.length;i++){const ch=raw[i];if(inString){if(escaped)escaped=false;else if(ch==="\\")escaped=true;else if(ch==='"')inString=false;continue;}if(ch==='"'){inString=true;continue;}if(ch==="{")depth++;if(ch==="}"&&--depth===0)return JSON.parse(raw.slice(start,i+1));}
  throw new Error("JSON model tidak lengkap.");
 }
-const CATEGORY_BASE_RATE:Record<string,number>={
- "konten buatan ai":1.05,"humor":1.06,"olahraga":1.05,"fesyen & kecantikan":1.02,
- "gaya hidup":1.00,"makanan & minuman":1.00,"hewan peliharaan":1.00,"kesehatan & kebugaran":0.98,
- "tarian":0.98,"seni kreatif":0.96,"alam":0.95,"perjalanan":0.95
+type RateProfile={base:number;hook:number;body:number;payoff:number};
+const CATEGORY_RATE_PROFILE:Record<string,RateProfile>={
+ "konten buatan ai":{base:1.05,hook:1.08,body:1.04,payoff:1.00},
+ "humor":{base:1.06,hook:1.08,body:1.05,payoff:.98},
+ "olahraga":{base:1.05,hook:1.08,body:1.04,payoff:1.02},
+ "fesyen & kecantikan":{base:1.02,hook:1.05,body:1.00,payoff:.98},
+ "gaya hidup":{base:1.00,hook:1.04,body:1.00,payoff:.96},
+ "makanan & minuman":{base:1.00,hook:1.03,body:1.00,payoff:.95},
+ "hewan peliharaan":{base:1.00,hook:1.04,body:1.00,payoff:.96},
+ "kesehatan & kebugaran":{base:.98,hook:1.03,body:.96,payoff:.94},
+ "tarian":{base:.98,hook:1.02,body:.98,payoff:.95},
+ "seni kreatif":{base:.96,hook:1.00,body:.95,payoff:.92},
+ "alam":{base:.95,hook:1.00,body:.95,payoff:.92},
+ "perjalanan":{base:.95,hook:1.00,body:.95,payoff:.92}
 };
 function normalizeCategory(value:string):string{
  const v=value.toLowerCase().replace(/\\s+/g," ").trim();
@@ -59,17 +69,14 @@ function normalizeCategory(value:string):string{
  return v;
 }
 function clampRate(rate:number):number{return Math.max(.92,Math.min(1.10,Number(rate.toFixed(2))));}
-function categoryRate(category:string):number{return CATEGORY_BASE_RATE[normalizeCategory(category)]??1.00;}
+function categoryRate(category:string):number{return CATEGORY_RATE_PROFILE[normalizeCategory(category)]?.base??1.00;}
 function calculateSpeakingRate(category:string,role:string,sourceText:string):number{
- const base=categoryRate(category);
+ const profile=CATEGORY_RATE_PROFILE[normalizeCategory(category)]||{base:1,hook:1.04,body:1,payoff:.96};
  const r=role.toLowerCase();
- if(r==="hook")return clampRate(base+.04);
- if(r==="payoff")return clampRate(base-.04);
- if(r==="explanation"){
-  const dense=/\\d|%|persen|tahun|statistik|adenosin|reseptor|metabolisme|hormon|neuron|enzim|molekul|protein|kafein|medis|ilmiah/i.test(sourceText);
-  return clampRate(base-(dense?.02:0));
- }
- return clampRate(base);
+ if(r==="hook")return clampRate(profile.hook);
+ if(r==="payoff")return clampRate(profile.payoff);
+ const dense=/\\d|%|persen|tahun|statistik|adenosin|reseptor|metabolisme|hormon|neuron|enzim|molekul|protein|kafein|medis|ilmiah/i.test(sourceText);
+ return clampRate(profile.body-(r==="explanation"&&dense?.02:0));
 }
 function fallbackDirection(category:string,style:string,role:string,emotion:string):string {
  const c=category.toLowerCase(); let base="Use a natural, engaging Indonesian voice.";
@@ -110,19 +117,21 @@ ARAHAN SUARA:
 - Buat arahan bahasa Inggris yang spesifik untuk setiap kalimat: emosi, tempo, pitch/intonasi, penekanan, jeda alami.
 - Gunakan speech metadata style untuk arahan performa; jeda sesaat boleh ditandai di ttsText dengan tanda baca atau tag <short pause>/<long pause> bila benar-benar diperlukan.
 - RATE OTOMATIS BERDASARKAN KATEGORI (speakingRate):
-  Konten Buatan AI 1.05 (hook 1.08, isi 1.04, payoff 1.00);
-  Humor 1.06 (1.08, 1.05, 0.98);
-  Olahraga 1.05 (1.08, 1.04, 1.02);
-  Fesyen & Kecantikan 1.02 (1.05, 1.00, 0.98);
-  Gaya Hidup 1.00 (1.04, 1.00, 0.96);
-  Makanan & Minuman 1.00 (1.03, 1.00, 0.95);
-  Hewan Peliharaan 1.00 (1.04, 1.00, 0.96);
-  Kesehatan & Kebugaran 0.98 (1.03, 0.96, 0.94);
-  Tarian 0.98 (1.02, 0.98, 0.95);
-  Seni Kreatif 0.96 (1.00, 0.95, 0.92);
-  Alam 0.95 (1.00, 0.95, 0.92);
-  Perjalanan 0.95 (1.00, 0.95, 0.92).
-  Urutan angka variasi adalah Hook -> Isi -> Penutup. Secara umum hook = rate dasar +0.04; payoff = rate dasar -0.04; explanation = rate dasar. Jika explanation memuat angka statistik atau istilah medis/ilmiah, turunkan lagi 0.02. Problem/shift menggunakan rate dasar. Ini adalah target awal, bukan instruksi mengabaikan batas aman.
+  Gunakan profil tetap berikut sebagai nilai Hook -> Isi -> Penutup:
+  Konten Buatan AI: 1.08 -> 1.04 -> 1.00 (dasar 1.05);
+  Humor: 1.08 -> 1.05 -> 0.98 (dasar 1.06);
+  Olahraga: 1.08 -> 1.04 -> 1.02 (dasar 1.05);
+  Fesyen & Kecantikan: 1.05 -> 1.00 -> 0.98 (dasar 1.02);
+  Gaya Hidup: 1.04 -> 1.00 -> 0.96 (dasar 1.00);
+  Makanan & Minuman: 1.03 -> 1.00 -> 0.95 (dasar 1.00);
+  Hewan Peliharaan: 1.04 -> 1.00 -> 0.96 (dasar 1.00);
+  Kesehatan & Kebugaran: 1.03 -> 0.96 -> 0.94 (dasar 0.98);
+  Tarian: 1.02 -> 0.98 -> 0.95 (dasar 0.98);
+  Seni Kreatif: 1.00 -> 0.95 -> 0.92 (dasar 0.96);
+  Alam: 1.00 -> 0.95 -> 0.92 (dasar 0.95);
+  Perjalanan: 1.00 -> 0.95 -> 0.92 (dasar 0.95).
+  Role hook menggunakan nilai Hook; role payoff menggunakan Penutup; role explanation menggunakan Isi. Problem dan shift menggunakan nilai Isi juga.
+  Jika role explanation memuat angka statistik atau istilah medis/ilmiah, kurangi lagi 0.02 dari nilai Isi. Jangan menurunkan problem/shift otomatis.
   Rentang FINAL WAJIB 0.92–1.10x; clamp setiap nilai. Jika nilai tabel contoh berada di luar rentang, utamakan rentang final.
   Backend menghitung speakingRate deterministik dari kategori, role, dan isi kalimat. Jangan gunakan nilai rate dari model sebagai otoritas; isilah JSON dengan hasil perhitungan backend.
 - speakingRate angka 0.85–1.15; pitch natural/low/slightly-high sebagai petunjuk tekstual.
