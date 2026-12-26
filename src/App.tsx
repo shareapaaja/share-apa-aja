@@ -747,6 +747,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
     if (!scene) return;
     setGeneratingShotIds([shot.shotId]);
     setImageHandoffStatus("");
+    let jobId = shot.imageStatus === "generating" ? shot.imageJobId : undefined;
     setProject(current => current ? { ...current, scenes: current.scenes.map(item => item.sceneId === sceneId ? { ...item, shots: item.shots?.map(entry => entry.shotId === shot.shotId ? { ...entry, imageStatus: "generating", imageError: undefined } : entry) } : item) } : current);
     try {
       const mood = project.visualMoodBoard;
@@ -765,28 +766,36 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         "Avoid: " + shot.negativePrompt,
         "Maintain the same character identity, wardrobe, environment, color language, and visual continuity established by the project. No captions, subtitles, typography, logos, or watermarks."
       ].join("\n\n");
-      const response = await fetch("/api/canva/generate", {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ prompt, aspectRatio: mood.aspectRatio, assetName: "SAS_" + shot.shotId })
-      });
-      const started = await response.json() as { jobId?: string; error?: string };
-      if (!response.ok || !started.jobId) throw new Error(started.error || "Canva tidak dapat memulai pembuatan gambar.");
+      if (!jobId) {
+        const response = await fetch("/api/canva/generate", {
+          method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ prompt, aspectRatio: mood.aspectRatio, assetName: "SAS_" + shot.shotId })
+        });
+        const started = await response.json() as { jobId?: string; error?: string };
+        if (!response.ok || !started.jobId) throw new Error(started.error || "Canva tidak dapat memulai pembuatan gambar.");
+        jobId = started.jobId;
+        setProject(current => current ? { ...current, scenes: current.scenes.map(item => item.sceneId === sceneId ? { ...item, shots: item.shots?.map(entry => entry.shotId === shot.shotId ? { ...entry, imageJobId: jobId, imageStatus: "generating" } : entry) } : item) } : current);
+      }
       let completed: { status?: string; imageUrl?: string | null; assetId?: string | null; error?: string | null; errorCode?: string | null } | null = null;
-      for (let attempt = 0; attempt < 90; attempt++) {
+      for (let attempt = 0; attempt < 120; attempt++) {
         await new Promise(resolve => window.setTimeout(resolve, 2000));
-        const poll = await fetch("/api/canva/generation-status?jobId=" + encodeURIComponent(started.jobId), { cache: "no-store" });
+        const poll = await fetch("/api/canva/generation-status?jobId=" + encodeURIComponent(jobId), { cache: "no-store" });
         const result = await poll.json() as typeof completed & { error?: string };
         if (!poll.ok) throw new Error(result?.error || "Tidak dapat memeriksa hasil Canva.");
         completed = result;
         if (completed?.status === "success" && completed.imageUrl) break;
-        if (completed?.status === "failed") throw new Error(completed.error || completed.errorCode || "Canva gagal membuat gambar.");
+        if (completed?.status === "failed") { jobId = undefined; throw new Error(completed.error || completed.errorCode || "Canva gagal membuat gambar."); }
       }
-      if (!completed?.imageUrl || completed.status !== "success") throw new Error("Pembuatan gambar Canva belum selesai. Coba periksa kembali beberapa saat lagi.");
-      setProject(current => current ? { ...current, scenes: current.scenes.map(item => item.sceneId === sceneId ? { ...item, shots: item.shots?.map(entry => entry.shotId === shot.shotId ? { ...entry, imageJobId: started.jobId, imageUrl: completed!.imageUrl || undefined, canvaAssetId: completed!.assetId || undefined, imageStatus: "ready", imageError: undefined } : entry) } : item) } : current);
+      if (!completed?.imageUrl || completed.status !== "success") {
+        setProject(current => current ? { ...current, scenes: current.scenes.map(item => item.sceneId === sceneId ? { ...item, shots: item.shots?.map(entry => entry.shotId === shot.shotId ? { ...entry, imageJobId: jobId, imageStatus: "generating", imageError: "Canva masih memproses. Tekan Periksa Hasil untuk melanjutkan tanpa membuat job baru." } : entry) } : item) } : current);
+        setImageHandoffStatus("Canva masih memproses gambar. Job disimpan; pemeriksaan berikutnya tidak membuat gambar baru dan tidak mengirim permintaan kredit baru.");
+        return;
+      }
+      setProject(current => current ? { ...current, scenes: current.scenes.map(item => item.sceneId === sceneId ? { ...item, shots: item.shots?.map(entry => entry.shotId === shot.shotId ? { ...entry, imageJobId: jobId, imageUrl: completed!.imageUrl || undefined, canvaAssetId: completed!.assetId || undefined, imageStatus: "ready", imageError: undefined } : entry) } : item) } : current);
       setImageHandoffStatus("Gambar " + shot.shotId + " selesai dibuat dan disimpan ke Canva.");
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : "Gagal membuat gambar Canva.";
-      setProject(current => current ? { ...current, scenes: current.scenes.map(item => item.sceneId === sceneId ? { ...item, shots: item.shots?.map(entry => entry.shotId === shot.shotId ? { ...entry, imageStatus: "error", imageError: message } : entry) } : item) } : current);
+      setProject(current => current ? { ...current, scenes: current.scenes.map(item => item.sceneId === sceneId ? { ...item, shots: item.shots?.map(entry => entry.shotId === shot.shotId ? { ...entry, imageJobId: jobId, imageStatus: jobId ? "generating" : "error", imageError: message } : entry) } : item) } : current);
       setImageHandoffStatus(message);
     } finally {
       setGeneratingShotIds([]);
@@ -1108,7 +1117,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
                   <div className="director-scene-fields"><div><small>KOMPOSISI</small><p>{shot.composition}</p></div><div><small>PENCAHAYAAN</small><p>{shot.lighting}</p></div></div>
                   {shot.imageUrl && <div className="director-image-result"><img src={shot.imageUrl} alt={"Hasil gambar " + shot.shotId} /><div className="director-image-meta"><strong>Gambar siap · Canva</strong><span>{shot.canvaAssetId ? "Tersimpan di akun Canva" : "Tautan sementara Canva"}</span></div><button className="button-primary" onClick={() => sendImageToCapCut(shot)}>↗ Kirim Gambar ke CapCut</button></div>}
                   {shot.imageError && <div className="director-error">{shot.imageError}</div>}
-                  {canvaStatus.canGenerate && <button className="button-primary director-image-generate" onClick={() => generateShotImage(scene.sceneId, shot)} disabled={isGeneratingImage}>{shot.imageStatus === "generating" ? "Membuat gambar di Canva..." : shot.imageStatus === "ready" ? "Buat Ulang Gambar · gunakan kredit Canva" : "Buat Gambar di Canva · gunakan kredit Canva"}</button>}
+                  {canvaStatus.canGenerate && <button className="button-primary director-image-generate" onClick={() => generateShotImage(scene.sceneId, shot)} disabled={isGeneratingImage}>{shot.imageStatus === "generating" && shot.imageJobId ? "Periksa Hasil Canva · tanpa kredit baru" : shot.imageStatus === "generating" ? "Membuat gambar di Canva..." : shot.imageStatus === "ready" ? "Buat Ulang Gambar · gunakan kredit Canva" : "Buat Gambar di Canva · gunakan kredit Canva"}</button>}
                   <details className="voice-json-details"><summary>Image Prompt · English</summary><pre>{shot.imagePrompt}</pre><button className="back-home" onClick={() => copyPrompt(shot.imagePrompt, "Image prompt Shot " + shot.shotId)}>Salin Image Prompt</button></details>
                   <details className="voice-json-details"><summary>Video Prompt · English</summary><pre>{shot.videoPrompt}</pre><button className="back-home" onClick={() => copyPrompt(shot.videoPrompt, "Video prompt Shot " + shot.shotId)}>Salin Video Prompt</button></details>
                   <details className="voice-json-details"><summary>Negative Prompt</summary><pre>{shot.negativePrompt}</pre><button className="back-home" onClick={() => copyPrompt(shot.negativePrompt, "Negative prompt Shot " + shot.shotId)}>Salin Negative Prompt</button></details>
