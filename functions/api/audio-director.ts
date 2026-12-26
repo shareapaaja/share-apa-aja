@@ -53,7 +53,7 @@ const CATEGORY_RATE_PROFILE:Record<string,RateProfile>={
  "perjalanan":{base:.95,hook:1.00,body:.95,payoff:.92}
 };
 function normalizeCategory(value:string):string{
- const v=value.toLowerCase().replace(/\\s+/g," ").trim();
+ const v=value.toLowerCase().replace(/\s+/g," ").trim();
  if(v.includes("konten buatan ai")||v==="ai")return "konten buatan ai";
  if(v.includes("fesyen")||v.includes("kecantikan")||v==="fashion")return "fesyen & kecantikan";
  if(v.includes("gaya hidup")||v==="lifestyle")return "gaya hidup";
@@ -75,7 +75,7 @@ function calculateSpeakingRate(category:string,role:string,sourceText:string):nu
  const r=role.toLowerCase();
  if(r==="hook")return clampRate(profile.hook);
  if(r==="payoff")return clampRate(profile.payoff);
- const dense=/\\d|%|persen|tahun|statistik|adenosin|reseptor|metabolisme|hormon|neuron|enzim|molekul|protein|kafein|medis|ilmiah/i.test(sourceText);
+ const dense=/\d|%|persen|tahun|statistik|adenosin|reseptor|metabolisme|hormon|neuron|enzim|molekul|protein|kafein|medis|ilmiah/i.test(sourceText);
  return clampRate(profile.body-(r==="explanation"&&dense ? 0.02 : 0));
 }
 function fallbackDirection(category:string,style:string,role:string,emotion:string):string {
