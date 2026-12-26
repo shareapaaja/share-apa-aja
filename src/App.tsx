@@ -446,7 +446,7 @@ function StoryEngine({ idea, initialRecord, onBack, onHome, onLibrary, onVoice }
 
 
 
-type VoiceScene = { sceneId: number; sentenceCount: number; role: string; displayText: string; ttsText: string; voiceName: string; emotion: string; deliveryStyle: string; voice_direction: string; narrativeRole?: string; speakingRate: number; pitch: string; pauseAfterSec: number; needsReview?: boolean; reviewNotes?: string[]; sentenceDirections?: Array<{ sourceText: string; text: string; voice_direction?: string; deliveryStyle?: string; emotion?: string; speakingRate?: number; pitch?: string }>; audioDataUrl?: string; audioDurationSec?: number; sceneDurationSec?: number; status?: string; errorMessage?: string };
+type VoiceScene = { sceneId: number; sentenceCount: number; role: string; displayText: string; ttsText: string; voiceName: string; voiceId: string; mainVoiceId: string; mainVoiceName: string; altVoiceId: string; altVoiceName: string; voiceSelection?: "main" | "alternate"; emotion: string; deliveryStyle: string; voice_direction: string; narrativeRole?: string; speakingRate: number; pitch: string; pauseAfterSec: number; needsReview?: boolean; reviewNotes?: string[]; sentenceDirections?: Array<{ sourceText: string; text: string; voice_direction?: string; deliveryStyle?: string; emotion?: string; speakingRate?: number; pitch?: string }>; audioDataUrl?: string; audioDurationSec?: number; sceneDurationSec?: number; status?: string; errorMessage?: string };
 function formatDuration(seconds: number): string {
   const safe = Math.max(0, Math.round(seconds));
   const minutes = Math.floor(safe / 60);
@@ -470,6 +470,16 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
   const closingBuffer = scenes.length > 0 ? 1.0 : 0;
   const estimatedVideoDuration = totalAudio + transitionBuffer + closingBuffer;
   const isBusy = isGeneratingAll || isDirecting || renderingSceneIds.length > 0;
+
+  function changeVoice(sceneId: number, voiceId: string) {
+    setApproved(false);
+    setScenes(current => current.map(item => {
+      if (item.sceneId !== sceneId) return item;
+      const isMain = voiceId === item.mainVoiceId;
+      const voiceName = isMain ? item.mainVoiceName : item.altVoiceName;
+      return { ...item, voiceId, voiceName, voiceSelection: isMain ? "main" : "alternate", audioDataUrl: undefined, audioDurationSec: undefined, sceneDurationSec: undefined, status: "pending", errorMessage: undefined };
+    }));
+  }
 
   async function directScenes() {
     if (isDirecting || isGeneratingAll || !script.trim()) return;
@@ -514,7 +524,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ scenes: [{
-              sceneId: scene.sceneId, displayText: scene.displayText, role: scene.role, ttsText: scene.ttsText,
+              sceneId: scene.sceneId, displayText: scene.displayText, role: scene.role, ttsText: scene.ttsText, voiceId: scene.voiceId, voiceName: scene.voiceName,
               pauseAfterSec: scene.pauseAfterSec, emotion: scene.emotion,
               deliveryStyle: scene.deliveryStyle, voice_direction: scene.voice_direction, narrativeRole: scene.narrativeRole,
               speakingRate: scene.speakingRate, pitch: scene.pitch, sentenceDirections: scene.sentenceDirections
@@ -609,8 +619,8 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
         <section className="voice-scene-list">{scenes.map(scene => <article className="voice-scene-card" key={scene.sceneId}>
           <header><strong>SCENE {String(scene.sceneId).padStart(2,"0")}</strong><span>{scene.sentenceCount} kalimat</span><span className="voice-emotion">{scene.emotion}</span></header>
           <p className="voice-scene-text">{scene.displayText}</p>
-          <div className="voice-picker"><span>TOKOH SUARA</span><strong>Voice ID dikonfigurasi melalui Cloudflare Preview</strong></div>
-          <div className="voice-delivery"><span>PERAN: {scene.role || scene.narrativeRole || "scene"}</span><span>ARAHAN: {scene.voice_direction}</span><span>GAYA: {scene.deliveryStyle}</span><span>RATE: {scene.speakingRate.toFixed(2)}×</span><span>PITCH: Tidak dikontrol langsung oleh Multilingual v2</span><span>VOICE: ElevenLabs Preview Voice</span><span>JEDA: {scene.pauseAfterSec.toFixed(2)}s</span></div>
+          <label className="voice-picker"><span>TOKOH SUARA · {scene.voiceSelection === "alternate" ? "ALTERNATIF OTOMATIS" : "UTAMA OTOMATIS"}</span><select value={scene.voiceId} onChange={event => changeVoice(scene.sceneId, event.target.value)} disabled={isBusy || approved}><option value={scene.mainVoiceId}>{scene.mainVoiceName} · Utama</option><option value={scene.altVoiceId}>{scene.altVoiceName} · Alternatif</option></select></label>
+          <div className="voice-delivery"><span>PERAN: {scene.role || scene.narrativeRole || "scene"}</span><span>ARAHAN: {scene.voice_direction}</span><span>GAYA: {scene.deliveryStyle}</span><span>RATE: {scene.speakingRate.toFixed(2)}×</span><span>PITCH: Tidak dikontrol langsung oleh Multilingual v2</span><span>VOICE: {scene.voiceName}</span><span>JEDA: {scene.pauseAfterSec.toFixed(2)}s</span></div>
           <details className="voice-json-details"><summary>Lihat JSON lengkap untuk ElevenLabs TTS</summary><pre>{JSON.stringify({ ...scene, audioDataUrl: undefined }, null, 2)}</pre></details>
           {scene.needsReview && <div className="voice-error">Perlu pemeriksaan fonetik: {(scene.reviewNotes || []).join(" · ")}</div>}
           {scene.audioDataUrl ? <><audio controls preload="none" src={scene.audioDataUrl} /><small>Durasi aktual {scene.audioDurationSec?.toFixed(2)} detik</small><button className="back-home voice-revision-button" onClick={() => generateOneScene(scene.sceneId)} disabled={isBusy || approved}>↻ Revisi VO Scene {String(scene.sceneId).padStart(2,"0")}</button></> : <small className="voice-pending">{scene.status === "generating" ? "Sedang membuat audio..." : scene.status === "error" ? "Generate VO scene ini gagal." : "Menunggu Generate Semua VO..."}</small>}{scene.status === "error" && <><div className="voice-scene-error-detail"><strong>Pesan kegagalan:</strong><span>{scene.errorMessage || "Penyebab belum tersedia dari server."}</span></div><button className="back-home voice-retry-button" onClick={() => generateOneScene(scene.sceneId)} disabled={isBusy || approved}>↻ Ulangi Generate VO Scene {String(scene.sceneId).padStart(2,"0")}</button></>}
