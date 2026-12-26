@@ -60,3 +60,23 @@ export function downloadJsonFile(value: unknown, fileName: string): void {
   });
   downloadBlob(blob, fileName);
 }
+
+export async function shareImageFile(url: string, fileName: string, title: string): Promise<HandoffResult> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error("File gambar sementara tidak dapat dibaca.");
+  const blob = await response.blob();
+  const file = new File([blob], fileName, { type: blob.type || "image/png" });
+  if (typeof navigator.share === "function") {
+    try {
+      const shareData: ShareData = { title, text: "Gambar dari Share Apa Aja Studio. Pilih CapCut jika tersedia di menu berbagi.", files: [file] };
+      if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+        await navigator.share(shareData);
+        return { method: "android-share", message: "Menu berbagi Android terbuka. Pilih CapCut jika tersedia." };
+      }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return { method: "cancelled", message: "Berbagi gambar dibatalkan." };
+    }
+  }
+  downloadBlob(blob, fileName);
+  return { method: "download", message: "Browser mengunduh gambar. Impor file tersebut ke CapCut." };
+}
