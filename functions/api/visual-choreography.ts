@@ -167,21 +167,37 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const durations = shotDurations(target.audioDurationSec, count);
   const nextScene = audioScenes[index + 1];
   const transitionToNext = transitionForNext(nextScene, index === audioScenes.length - 1);
+  const sentenceBeats = target.displayText.match(/[^.!?]+[.!?]+|[^.!?]+$/g)?.map((part: string) => part.trim()).filter(Boolean) || [target.displayText.trim()];
+  const shotNarrativeBeats = durations.map((_, shotIndex) => ({
+    shotId: String(target.sceneId) + String.fromCharCode(65 + shotIndex),
+    narrationBeat: sentenceBeats[Math.min(sentenceBeats.length - 1, Math.floor(shotIndex * sentenceBeats.length / count))],
+    beatIndex: Math.min(sentenceBeats.length - 1, Math.floor(shotIndex * sentenceBeats.length / count)) + 1
+  }));
+  const hasThreatCue = /bocor|kebocoran|janggal|serangan|gagal|ancaman|retas|diretas|dicuri|bahaya|terancam|krisis|ledak|meledak|breach|leak|attack|failed|threat|hacked|stolen|exposed/i.test(target.displayText);
   const systemPrompt = `Kamu adalah Art Director & Cinematographer untuk Share Apa Aja Studio, format video vertikal 9:16. Buat blueprint visual HANYA untuk scene yang diminta, tetapi pahami keseluruhan cerita dari daftar scene sebagai konteks kesinambungan.
 KATEGORI: ${category}
 NARRATIVE STYLE: ${narrativeStyle}
 JUDUL: ${ideaTitle}
 VISUAL MOODBOARD PROYEK (WAJIB DIPATUHI): ${JSON.stringify(visualMoodBoard)}
 ATURAN PACING WAJIB: durasi scene ${target.audioDurationSec} detik berarti tepat ${count} shot. Durasi shot yang harus dipakai berurutan adalah ${JSON.stringify(durations)} detik. Jangan menghitung ulang, mengubah, atau menambah shot.
+PEMETAAN NARASI KE SHOT: gunakan pembagian berikut sebagai dasar cerita setiap shot: ${JSON.stringify(shotNarrativeBeats)}. Jika ada dua kalimat dan dua shot, shot pertama harus memvisualkan kalimat pertama dan shot kedua harus memvisualkan kalimat kedua. Jangan mengulang satu ide visual yang sama untuk mengisi dua shot. Jika jumlah kalimat dan shot berbeda, pecah perkembangan sebab-akibat secara logis tanpa mengubah makna.
+ATURAN ANTI-KLISÉ VISUAL (WAJIB, TIDAK BOLEH DILANGGAR):
+1. DILARANG menjadikan server rack kosong, deretan lampu indikator mesin, waveform audio, monitor berisi kode generik, atau aliran partikel/data abstrak sebagai fokus utama untuk topik teknologi/siber. Jangan gunakan visual stok teknologi yang bisa dipakai untuk cerita apa pun.
+2. HUMAN-CENTRIC STORYTELLING: setiap shot wajib memiliki satu fokus konkret yang mudah dikenali mata penonton: manusia/hewan dengan gestur atau ekspresi yang relevan, ATAU benda sehari-hari yang secara langsung terkait isi kalimat (misalnya paspor, boarding pass, koper, ponsel, dompet, dokumen, kartu identitas, meja konter). Untuk insiden siber yang berdampak pada manusia, tampilkan manusia atau benda yang terkena dampak; layar/server hanya elemen pendukung, bukan tokoh utama.
+3. VISUAL CONTEXT FIRST: gambarkan tempat, pihak, dan objek spesifik yang disebut atau jelas tersirat dalam narasi. Jangan berhenti pada label abstrak seperti "technology", "data system", atau "digital network". Contoh: bila narasi menyebut bea cukai/imigrasi Korea Selatan dan turis, gunakan reenactment sinematik konter imigrasi bandara Korea Selatan, petugas, antrean turis, paspor dan koper. Bila menyebut data turis bocor, visualkan dokumen perjalanan atau identitas turis yang terekspos/terancam melalui metafora visual yang konkret dan mudah dipahami.
+4. COLOR TENSION: jika narasi mengandung sinyal bahaya/negatif (bocor, janggal, serangan, gagal, ancaman, diretas, dicuri, krisis, dan padanannya), wajib gunakan kontras dramatis: bayangan gelap, sorotan merah/amber, ekspresi/gestur tegang, dan titik fokus visual yang terasa genting. Jangan memakai dominasi biru lembut/steril yang memberi kesan sistem berjalan normal. MoodBoard adalah dasar konsistensi, tetapi aturan tension ini mengalahkan palet yang terlalu tenang pada shot berbahaya.
+5. HOOK YANG TERBACA: dalam satu detik pertama, penonton harus dapat mengenali subjek dan masalah dari bentuk, gestur, lokasi, atau objek utama—tanpa perlu membaca teks di layar.
 KOREOGRAFI KAMERA: cameraMovement hanya boleh salah satu: slow_zoom_in, slow_zoom_out, pan_left, pan_right, tilt_up, static_dramatic. Jangan gunakan gerakan kamera yang sama pada dua shot berurutan dalam scene ini.
 TRANSISI: pilih transisi yang cocok untuk emosi scene berikutnya. Pilihan: hard_cut, cross_dissolve, whip_pan_left, zoom_through. Scene terakhir harus fade_to_black. Backend akan memvalidasi transisi dan durasinya.
-IMAGE PROMPT: tulis dalam bahasa Inggris, konkret, detail, sinematik, menggambarkan subjek fisik, ekspresi, lokasi, komposisi, angle, cahaya dan mood. Setiap imagePrompt WAJIB memuat frasa "vertical 9:16, no text, no watermark". Pertahankan warna dan lighting MoodBoard. Hindari metafora abstrak dan jangan menciptakan tulisan terbaca di layar.
-VIDEO PROMPT: tulis dalam bahasa Inggris; jelaskan aksi fisik yang terlihat, pergerakan kamera sesuai cameraMovement, gerak lingkungan, dan kontinuitas. Tidak boleh mengubah fakta atau identitas subjek.
-NEGATIVE PROMPT: tulis dalam bahasa Inggris; hindari text, watermark, logo, anatomi cacat, objek duplikat, wajah berubah, flicker, morphing, dan artefak.
-FAKTA & KONTINUITAS: jangan menambah klaim visual yang tidak didukung naskah. Untuk visual sains/kesehatan, gunakan visualisasi ilustratif yang masuk akal, bukan gambaran seolah-olah rekaman klinis nyata. Pertahankan karakter, pakaian, objek, lokasi, waktu, dan palet antarshot.
+IMAGE PROMPT: tulis dalam bahasa Inggris, konkret, detail, sinematik, menggambarkan subjek fisik utama, tindakan/gestur, ekspresi, lokasi yang spesifik, komposisi, angle, cahaya dan mood. Setiap imagePrompt WAJIB memuat frasa "vertical 9:16, no text, no watermark". Hindari metafora abstrak, tulisan terbaca, logo instansi, dan klaim bahwa gambar adalah dokumentasi asli. Jika memakai lokasi nyata atau institusi, buat sebagai cinematic illustrative reenactment, bukan klaim foto kejadian asli.
+VIDEO PROMPT: tulis dalam bahasa Inggris; jelaskan aksi fisik yang terlihat, pergerakan kamera sesuai cameraMovement, gerak lingkungan, dan kontinuitas. Tampilkan hubungan sebab-akibat/emosi yang sama dengan imagePrompt. Tidak boleh mengubah fakta atau identitas subjek.
+NEGATIVE PROMPT: tulis dalam bahasa Inggris; selain text, watermark, logo, anatomi cacat, objek duplikat, wajah berubah, flicker, morphing, dan artefak, masukkan juga klise yang tidak relevan seperti empty server racks, generic audio waveform, abstract data streams jika tidak disebut secara spesifik oleh narasi.
+FAKTA & KONTINUITAS: jangan menambah klaim visual yang tidak didukung naskah. Jangan membuat lambang, logo, seragam resmi, tata letak atau detail fasilitas yang diklaim akurat jika tidak ada sumbernya. Untuk sains/kesehatan gunakan visualisasi ilustratif yang masuk akal, bukan seolah rekaman klinis nyata. Pertahankan karakter, pakaian, objek, lokasi, waktu, dan palet antarshot.
 KELUARKAN HANYA JSON valid dengan bentuk {"shots":[{"composition":"...","lighting":"...","cameraMovement":"...","imagePrompt":"...","videoPrompt":"...","negativePrompt":"..."}]}. Jangan sertakan shotId atau durationSec; backend akan menambahkannya. Jumlah elemen shots harus tepat ${count}. Jangan menulis prosa di luar JSON.`;
   const userPrompt = {
     requestedScene: { sceneId: target.sceneId, displayText: target.displayText, totalSceneDurationSec: round2(target.audioDurationSec), emotion: target.emotion, role: target.role },
+    shotNarrativeBeats,
+    visualThreatLevel: hasThreatCue ? "high: dramatic dark shadows with red/amber warning accents required" : "narrative-appropriate, not automatically cyber-blue",
     wholeStoryContext: audioScenes.map(scene => ({ sceneId: scene.sceneId, displayText: scene.displayText, totalSceneDurationSec: round2(scene.audioDurationSec), emotion: scene.emotion, role: scene.role })),
     nextSceneContext: nextScene ? { sceneId: nextScene.sceneId, displayText: nextScene.displayText, emotion: nextScene.emotion } : null,
     requiredShotDurations: durations
