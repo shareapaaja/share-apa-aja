@@ -1,3 +1,6 @@
+// Temporary Free-tier compatibility map using ElevenLabs Default (premade) voices.
+// These defaults are only available to accounts created before March 2026 and are scheduled
+// to expire on 2026-12-31. Replace this map after verifying the account's Free API eligibility.
 export interface CategoryVoicePreset {
   voiceId: string;
   voiceName: string;
@@ -6,18 +9,18 @@ export interface CategoryVoicePreset {
 }
 
 export const CATEGORY_VOICE_PRESETS: Record<string, CategoryVoicePreset> = {
-  "Alam": { voiceId: "lyigJS4DAMlVLRK3RMtF", voiceName: "Ikhsan · Deep & Narrative Friendly", altVoiceId: "NxvsKLJhNyKMipzpwdik", altVoiceName: "Sofyan · Neutral, Calm Storyteller" },
-  "Fesyen & Kecantikan": { voiceId: "WOu9w95UCPOC5uFz9hCE", voiceName: "Lia · Sweet, Friendly and Expressive", altVoiceId: "IT0ii7s3YIrz49P3hbkF", altVoiceName: "Maysha · Indonesian Storyteller" },
-  "Gaya Hidup": { voiceId: "Om57ag5yxmqd8BMDQ4A0", voiceName: "Faw · Casual Indonesian Storyteller", altVoiceId: "i7MffmMHvKSkDidp3iXj", altVoiceName: "Masfi · Relaxed Expressive Storyteller" },
-  "Hewan Peliharaan": { voiceId: "BxH8oMlxtmhtFrSd6Ni9", voiceName: "Tom · Casual and Energetic", altVoiceId: "po3EWqr6IHNRYEGVsyEd", altVoiceName: "Djie · Happy & Friendly Storyteller" },
-  "Humor": { voiceId: "La9OM6XUwkImmiDoC5Fk", voiceName: "Kang Dede · Casual Bahasa Storyteller", altVoiceId: "Yd6s4XQggRRfViJo1St1", altVoiceName: "Uweb · Energetic & Expressive" },
-  "Kesehatan & Kebugaran": { voiceId: "4Fbha95RE4o9qMqI0ZYA", voiceName: "Arya · Professional Narrator", altVoiceId: "cfq3CrS425qXcFpdd4nq", altVoiceName: "mapharahapp · Warm & Friendly" },
-  "Konten Buatan AI": { voiceId: "m7NzQFdnASMlK36dQy11", voiceName: "Fahri · Clear Indonesian Storyteller", altVoiceId: "DxHSoSfqjcPfPbzWJ8Va", altVoiceName: "Vik · Expressive Indonesian Narrator" },
-  "Makanan & Minuman": { voiceId: "3cseTG8NPjP78Lh86mVs", voiceName: "Puspita · Indonesian Female Narrator", altVoiceId: "vNEgkFQwCXKBqEmf9GPq", altVoiceName: "Razaq · Warm Indonesian Storyteller" },
-  "Olahraga": { voiceId: "DxHSoSfqjcPfPbzWJ8Va", voiceName: "Vik · Expressive Indonesian Narrator", altVoiceId: "Yd6s4XQggRRfViJo1St1", altVoiceName: "Uweb · Energetic & Expressive" },
-  "Perjalanan": { voiceId: "fJFTgEXSLHRYdvdhTs3z", voiceName: "Badil · Warm Cinematic Storyteller", altVoiceId: "YhG8p25E84IIe69ViSuj", altVoiceName: "Reksa · Calm, Soothing, Warm" },
-  "Seni Kreatif": { voiceId: "Vlt4jqnoS3W7eyQdofEJ", voiceName: "KALILA · Clear Indonesian Female", altVoiceId: "GYiv9PZ0FU2famYauo1J", altVoiceName: "Rian · Soft Storyteller" },
-  "Tarian": { voiceId: "Jz5a3kMVu2gGdE9NtUg4", voiceName: "ALFI · Cheerful & Enthusiastic", altVoiceId: "zHi6yHEvpTDr2wpMhxSb", altVoiceName: "Dayyana · Motion Content & Social Media" }
+  "Alam": { voiceId: "CwhRBWXzGAHq8TQ4Fs17", voiceName: "Roger · Warm Narrator", altVoiceId: "JBFqnCBsd6RMkjVDRZzb", altVoiceName: "George · Crisp Baritone" },
+  "Fesyen & Kecantikan": { voiceId: "FGY2WhTYpPnrIDTdsKH5", voiceName: "Laura · Clear Narrator", altVoiceId: "Xb7hH8MSUJpSbSDYk0k2", altVoiceName: "Alice · Polished Narrator" },
+  "Gaya Hidup": { voiceId: "XrExE9yKIg1WjnnlVkGX", voiceName: "Matilda · Friendly Voice", altVoiceId: "bIHbv24MWmeRgasZH58o", altVoiceName: "Will · Relaxed Voice" },
+  "Hewan Peliharaan": { voiceId: "IKne3meq5aSn9XLyUdCD", voiceName: "Charlie · Expressive Voice", altVoiceId: "SAz9YHcvj6GT2YYXdXww", altVoiceName: "River · Bright Voice" },
+  "Humor": { voiceId: "N2lVS1w4EtoT3dr4eOWO", voiceName: "Callum · Husky Character", altVoiceId: "SOYHLrjzK2X1ezoPC6cr", altVoiceName: "Harry · Character Voice" },
+  "Kesehatan & Kebugaran": { voiceId: "onwK4e9ZLuTAKqWW03F9", voiceName: "Daniel · Authoritative Narrator", altVoiceId: "cgSgspJ2msm6clMCkdW9", altVoiceName: "Jessica · Clear Narrator" },
+  "Konten Buatan AI": { voiceId: "JBFqnCBsd6RMkjVDRZzb", voiceName: "George · Crisp Baritone", altVoiceId: "nPczCjzI2devNBz1zQrb", altVoiceName: "Brian · Deep Voice" },
+  "Makanan & Minuman": { voiceId: "pFZP5JQG7iQjIQuC4Bku", voiceName: "Lily · Warm Narrator", altVoiceId: "XrExE9yKIg1WjnnlVkGX", altVoiceName: "Matilda · Friendly Voice" },
+  "Olahraga": { voiceId: "TX3LPaxmHKxFdv7VOQHJ", voiceName: "Liam · Energetic Voice", altVoiceId: "bIHbv24MWmeRgasZH58o", altVoiceName: "Will · Relaxed Voice" },
+  "Perjalanan": { voiceId: "CwhRBWXzGAHq8TQ4Fs17", voiceName: "Roger · Warm Narrator", altVoiceId: "SAz9YHcvj6GT2YYXdXww", altVoiceName: "River · Bright Voice" },
+  "Seni Kreatif": { voiceId: "pFZP5JQG7iQjIQuC4Bku", voiceName: "Lily · Warm Narrator", altVoiceId: "Xb7hH8MSUJpSbSDYk0k2", altVoiceName: "Alice · Polished Narrator" },
+  "Tarian": { voiceId: "cgSgspJ2msm6clMCkdW9", voiceName: "Jessica · Clear Narrator", altVoiceId: "N2lVS1w4EtoT3dr4eOWO", altVoiceName: "Callum · Husky Character" }
 };
 
 const aliases: Record<string, string> = {
@@ -29,7 +32,7 @@ const aliases: Record<string, string> = {
 };
 
 export function getCategoryVoicePreset(category: string, narrativeStyle = "Natural", ideaTitle = ""): CategoryVoicePreset & { mainVoiceId: string; mainVoiceName: string; selectedBy: "main" | "alternate" } {
-  const value = category.toLowerCase().replace(/\s+/g, " ").trim();
+  const value = category.toLowerCase().replace(/\\s+/g, " ").trim();
   const key = aliases[value] || Object.keys(CATEGORY_VOICE_PRESETS).find(name => name.toLowerCase() === value);
   const preset = (key && CATEGORY_VOICE_PRESETS[key]) || CATEGORY_VOICE_PRESETS["Gaya Hidup"];
   const seed = (key || category) + "|" + narrativeStyle.toLowerCase() + "|" + ideaTitle.toLowerCase();
