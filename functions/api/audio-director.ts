@@ -37,6 +37,40 @@ function parseModelObject(raw:string): any {
  for(let i=start;i<raw.length;i++){const ch=raw[i];if(inString){if(escaped)escaped=false;else if(ch==="\\")escaped=true;else if(ch==='"')inString=false;continue;}if(ch==='"'){inString=true;continue;}if(ch==="{")depth++;if(ch==="}"&&--depth===0)return JSON.parse(raw.slice(start,i+1));}
  throw new Error("JSON model tidak lengkap.");
 }
+const CATEGORY_BASE_RATE:Record<string,number>={
+ "konten buatan ai":1.05,"humor":1.06,"olahraga":1.05,"fesyen & kecantikan":1.02,
+ "gaya hidup":1.00,"makanan & minuman":1.00,"hewan peliharaan":1.00,"kesehatan & kebugaran":0.98,
+ "tarian":0.98,"seni kreatif":0.96,"alam":0.95,"perjalanan":0.95
+};
+function normalizeCategory(value:string):string{
+ const v=value.toLowerCase().replace(/\\s+/g," ").trim();
+ if(v.includes("konten buatan ai")||v==="ai")return "konten buatan ai";
+ if(v.includes("fesyen")||v.includes("kecantikan")||v==="fashion")return "fesyen & kecantikan";
+ if(v.includes("gaya hidup")||v==="lifestyle")return "gaya hidup";
+ if(v.includes("hewan")||v.includes("peliharaan")||v==="pets")return "hewan peliharaan";
+ if(v.includes("kesehatan")||v.includes("kebugaran")||v==="health")return "kesehatan & kebugaran";
+ if(v.includes("makanan")||v.includes("minuman")||v==="food")return "makanan & minuman";
+ if(v.includes("olahraga")||v==="sports")return "olahraga";
+ if(v.includes("tarian")||v==="dance")return "tarian";
+ if(v.includes("seni")||v==="art")return "seni kreatif";
+ if(v.includes("perjalanan")||v==="travel")return "perjalanan";
+ if(v.includes("alam")||v==="nature")return "alam";
+ if(v.includes("humor")||v==="comedy")return "humor";
+ return v;
+}
+function clampRate(rate:number):number{return Math.max(.92,Math.min(1.10,Number(rate.toFixed(2))));}
+function categoryRate(category:string):number{return CATEGORY_BASE_RATE[normalizeCategory(category)]??1.00;}
+function calculateSpeakingRate(category:string,role:string,sourceText:string):number{
+ const base=categoryRate(category);
+ const r=role.toLowerCase();
+ if(r==="hook")return clampRate(base+.04);
+ if(r==="payoff")return clampRate(base-.04);
+ if(r==="explanation"){
+  const dense=/\\d|%|persen|tahun|statistik|adenosin|reseptor|metabolisme|hormon|neuron|enzim|molekul|protein|kafein|medis|ilmiah/i.test(sourceText);
+  return clampRate(base-(dense?.02:0));
+ }
+ return clampRate(base);
+}
 function fallbackDirection(category:string,style:string,role:string,emotion:string):string {
  const c=category.toLowerCase(); let base="Use a natural, engaging Indonesian voice.";
  if(/alam|perjalanan/.test(c))base="Use an awe-filled, cinematic, calm documentary voice with gentle curiosity.";
@@ -75,6 +109,22 @@ KAMUS FONETIK OTOMATIS KHUSUS ttsText:
 ARAHAN SUARA:
 - Buat arahan bahasa Inggris yang spesifik untuk setiap kalimat: emosi, tempo, pitch/intonasi, penekanan, jeda alami.
 - Gunakan speech metadata style untuk arahan performa; jeda sesaat boleh ditandai di ttsText dengan tanda baca atau tag <short pause>/<long pause> bila benar-benar diperlukan.
+- RATE OTOMATIS BERDASARKAN KATEGORI (speakingRate):
+  Konten Buatan AI 1.05 (hook 1.08, isi 1.04, payoff 1.00);
+  Humor 1.06 (1.08, 1.05, 0.98);
+  Olahraga 1.05 (1.08, 1.04, 1.02);
+  Fesyen & Kecantikan 1.02 (1.05, 1.00, 0.98);
+  Gaya Hidup 1.00 (1.04, 1.00, 0.96);
+  Makanan & Minuman 1.00 (1.03, 1.00, 0.95);
+  Hewan Peliharaan 1.00 (1.04, 1.00, 0.96);
+  Kesehatan & Kebugaran 0.98 (1.03, 0.96, 0.94);
+  Tarian 0.98 (1.02, 0.98, 0.95);
+  Seni Kreatif 0.96 (1.00, 0.95, 0.92);
+  Alam 0.95 (1.00, 0.95, 0.92);
+  Perjalanan 0.95 (1.00, 0.95, 0.92).
+  Urutan angka variasi adalah Hook -> Isi -> Penutup. Secara umum hook = rate dasar +0.04; payoff = rate dasar -0.04; explanation = rate dasar. Jika explanation memuat angka statistik atau istilah medis/ilmiah, turunkan lagi 0.02. Problem/shift menggunakan rate dasar. Ini adalah target awal, bukan instruksi mengabaikan batas aman.
+  Rentang FINAL WAJIB 0.92–1.10x; clamp setiap nilai. Jika nilai tabel contoh berada di luar rentang, utamakan rentang final.
+  Backend menghitung speakingRate deterministik dari kategori, role, dan isi kalimat. Jangan gunakan nilai rate dari model sebagai otoritas; isilah JSON dengan hasil perhitungan backend.
 - speakingRate angka 0.85–1.15; pitch natural/low/slightly-high sebagai petunjuk tekstual.
 - pauseAfterSec angka 0.2–1.2 untuk jeda antar-scene (bukan jeda internal).
 - Pilih voiceName "Charon" sebagai default.
@@ -94,7 +144,7 @@ Setiap scene maksimal dua kalimat. Satu sentenceDirections untuk setiap kalimat 
   const directions=source.sentences.map((sourceText,j)=>{
    const item=proposed[j]||{};
    const validSource=item.sourceText===sourceText;
-   return {sourceText,text:validSource&&typeof item.text==="string"&&item.text.trim()?item.text:sourceText,voice_direction:clean(item.voice_direction,700)||fallbackDirection(category,narrativeStyle,source.role,"curious"),deliveryStyle:clean(item.deliveryStyle,240)||"natural, clear Indonesian narration",emotion:clean(item.emotion,40)||"curious",speakingRate:Math.max(.85,Math.min(1.15,Number(item.speakingRate)||1)),pitch:clean(item.pitch,30)||"natural"};
+   return {sourceText,text:validSource&&typeof item.text==="string"&&item.text.trim()?item.text:sourceText,voice_direction:clean(item.voice_direction,700)||fallbackDirection(category,narrativeStyle,source.role,"curious"),deliveryStyle:clean(item.deliveryStyle,240)||"natural, clear Indonesian narration",emotion:clean(item.emotion,40)||"curious",speakingRate:calculateSpeakingRate(category,source.role,sourceText),pitch:clean(item.pitch,30)||"natural"};
   });
   const directionsValid=proposed.length===source.sentences.length&&proposed.every((x:any,j:number)=>x?.sourceText===source.sentences[j]&&typeof x.text==="string"&&x.text.trim());
   const ttsText=directionsValid&&typeof tag.ttsText==="string"&&directions.map((x:any)=>x.text).join("")===tag.ttsText?tag.ttsText:directions.map((x:any)=>x.text).join("");
@@ -109,7 +159,7 @@ Setiap scene maksimal dua kalimat. Satu sentenceDirections untuk setiap kalimat 
      : /[\\/&]/.test(ttsText)
       ? ["Masih ada simbol garis miring atau ampersand pada ttsText."]
       : [];
-  return {sceneId:source.sceneId,role:source.role,sentenceCount:source.sentences.length,displayText:source.displayText,ttsText,voiceName:clean(tag.voiceName,50)||"Charon",voice_direction:clean(tag.voice_direction,700)||fallbackDirection(category,narrativeStyle,source.role,emotion),deliveryStyle:clean(tag.deliveryStyle,240)||"natural, expressive Indonesian narration",emotion,speakingRate:Math.max(.85,Math.min(1.15,Number(tag.speakingRate)||1)),pitch:clean(tag.pitch,30)||"natural",pauseAfterSec:Math.max(.2,Math.min(1.2,Number(tag.pauseAfterSec)||.45)),sentenceDirections:directions,needsReview,reviewNotes};
+  return {sceneId:source.sceneId,role:source.role,sentenceCount:source.sentences.length,displayText:source.displayText,ttsText,voiceName:clean(tag.voiceName,50)||"Charon",voice_direction:clean(tag.voice_direction,700)||fallbackDirection(category,narrativeStyle,source.role,emotion),deliveryStyle:clean(tag.deliveryStyle,240)||"natural, expressive Indonesian narration",emotion,speakingRate:calculateSpeakingRate(category,source.role,source.displayText),pitch:clean(tag.pitch,30)||"natural",pauseAfterSec:Math.max(.2,Math.min(1.2,Number(tag.pauseAfterSec)||.45)),sentenceDirections:directions,needsReview,reviewNotes};
  });
  if(scenes.some((s:any)=>s.sentenceDirections.length>2))return json({error:"Validasi gagal: maksimal dua kalimat per scene."},500);
  if(scenes.map((s:any)=>s.displayText).join("")!==script)return json({error:"Pemeriksaan integritas gagal: displayText tidak identik dengan naskah sumber."},500);
