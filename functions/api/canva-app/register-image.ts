@@ -18,6 +18,15 @@ export const onRequestPost: PagesFunction<RegisterEnv> = async ({ request, env }
     if (!shotId || !Number.isInteger(sceneId) || sceneId < 1 || !/^[A-Za-z0-9_-]{6,200}$/.test(jobId) || !assetId || !/^https:\/\//i.test(imageUrl)) {
       return json({ error: "Metadata gambar Fase 4 tidak lengkap atau tidak valid." }, 400);
     }
+    const identityResponse = await fetch("https://api.canva.com/rest/v1/users/me", {
+      headers: { Authorization: `Bearer ${session.accessToken}`, Accept: "application/json" },
+    });
+    const identityPayload = await identityResponse.json() as { team_user?: { user_id?: string; team_id?: string }; message?: string };
+    const ownerUserId = identityPayload.team_user?.user_id;
+    const ownerBrandId = identityPayload.team_user?.team_id;
+    if (!identityResponse.ok || !ownerUserId || !ownerBrandId) {
+      return json({ error: identityPayload.message || "Identitas akun Canva tidak dapat diverifikasi untuk sinkronisasi gambar." }, 502);
+    }
     const now = new Date();
     const record = {
       id: `${sceneId}-${shotId}-${jobId}`,
@@ -26,10 +35,12 @@ export const onRequestPost: PagesFunction<RegisterEnv> = async ({ request, env }
       jobId,
       assetId,
       imageUrl,
+      ownerUserId,
+      ownerBrandId,
       createdAt: now.toISOString(),
       expiresAt: new Date(now.getTime() + 23 * 60 * 60 * 1000).toISOString(),
     };
-    await env.CANVA_APP_IMAGES.put(`rendered-image:${sceneId}:${shotId}`, JSON.stringify(record), { expirationTtl: 24 * 60 * 60 });
+    await env.CANVA_APP_IMAGES.put(`rendered-image:${ownerBrandId}:${ownerUserId}:${sceneId}:${shotId}`, JSON.stringify(record), { expirationTtl: 24 * 60 * 60 });
     const headers = new Headers();
     if (setCookie) headers.set("Set-Cookie", setCookie);
     return json({ registered: true, image: record }, 200, headers);
