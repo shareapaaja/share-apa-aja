@@ -43,7 +43,7 @@ function normalizeCategory(category: string): string {
   if (/humor|comedy/.test(value)) return "humor";
   return "umum";
 }
-function buildMoodBoard(category: string, narrativeStyle: string): MoodBoard {
+function buildMoodBoard(category: string, narrativeStyle: string, script: string): MoodBoard {
   const group = normalizeCategory(category);
   let colorPalette = "Balanced natural colors, deep neutral shadows, restrained warm highlights";
   let lightingStyle = "Cinematic soft key light, controlled contrast, natural motivated lighting";
@@ -74,11 +74,37 @@ function buildMoodBoard(category: string, narrativeStyle: string): MoodBoard {
     categoryDirection = "Playful but believable physical situations, expressive subjects, clear visual storytelling";
   }
   const style = narrativeStyle.toLowerCase();
+  const story = script.toLowerCase();
+  const threatPattern = /bocor|kebocoran|janggal|serangan|gagal|ancaman|retas|diretas|dicuri|bahaya|terancam|krisis|ledak|meledak|penipuan|korupsi|kejahatan|kecelakaan|kematian|darurat|breach|leak|attack|failed|threat|hacked|stolen|exposed|fraud|crime|accident|death|emergency/;
+  const positivePattern = /berhasil|pulih|sembuh|menang|harapan|terobosan|kemajuan|kesempatan|inspirasi|bahagia|sukses|membangun|menyelamatkan|breakthrough|recovery|healing|victory|hope|progress|opportunity|inspiring|happy|success|rescue/;
+  const mysteryPattern = /misteri|misterius|rahasia|teka-teki|jejak|tersembunyi|janggal|aneh|investigasi|mencari tahu|membongkar|mystery|mysterious|secret|hidden|clue|investigat|uncover/;
+  const hasThreat = threatPattern.test(story);
+  const hasPositive = positivePattern.test(story);
+  const hasMystery = mysteryPattern.test(story) || /detective|mystery/.test(style);
+  let emotionalDirection = "Balanced narrative: retain the category identity and use natural, story-motivated contrast.";
+  if (hasThreat && hasPositive) emotionalDirection = "Tension-to-hope arc: establish a dark, high-contrast threat palette with restrained red/amber warning accents, then allow warmer hopeful highlights only where the script turns toward resolution.";
+  else if (hasThreat) emotionalDirection = "Threat/investigation: graphite and deep category-compatible shadows with restrained crimson red and amber warning accents; dramatic motivated side-light, controlled highlights, never sterile calm blue.";
+  else if (hasMystery) emotionalDirection = "Mystery/investigation: deep indigo or graphite shadows, selective amber clue highlights, controlled pools of light, gradual visual revelation.";
+  else if (hasPositive) emotionalDirection = "Positive/progress: warmer natural highlights, optimistic golden or fresh category-compatible accents, open light and clear subject separation; avoid ominous warning colors.";
+  if (hasThreat && !hasPositive) {
+    colorPalette = "Graphite and deep category-compatible base tones, restrained crimson red and amber warning accents, natural subject tones; preserve the category's recognizable material/color identity without calm sterile blue dominance";
+    lightingStyle = "Dramatic investigative chiaroscuro, deep motivated shadows, controlled red/amber warning highlights on story-relevant subjects, high contrast with readable natural skin and object detail";
+  } else if (hasThreat && hasPositive) {
+    colorPalette = "Deep graphite and category base tones with restrained crimson/amber threat accents, gradually transitioning to warm hopeful highlights in resolution scenes";
+    lightingStyle = "Cinematic contrast that begins with dramatic shadow and selective red/amber warning light, then opens into warmer motivated key light as the story resolves";
+  } else if (hasMystery) {
+    colorPalette = "Deep indigo and graphite shadows, restrained amber clue highlights, category-specific natural colors preserved";
+    lightingStyle = "Controlled investigative lighting, selective pools of light, gradual reveal, soft but deliberate shadow contrast";
+  } else if (hasPositive) {
+    colorPalette = "Warm optimistic highlights with category-specific natural base colors, fresh restrained accents and realistic skin/object tones";
+    lightingStyle = "Open, inviting motivated light, warm natural highlights, clean subject separation and gentle cinematic contrast";
+  }
   let narrativeStyleDirection = "Use a clear, emotionally appropriate visual tone without exaggerating facts.";
   if (/detective|mystery/.test(style)) narrativeStyleDirection = "Investigative mystery: reveal concrete clues progressively, use controlled shadows and visual curiosity without hiding safety-critical facts.";
   else if (/object pov/.test(style)) narrativeStyleDirection = "Object POV: show the subject's perspective through concrete camera placement; any anthropomorphic treatment must be visually intentional and not misrepresent facts.";
   else if (/contrarian/.test(style)) narrativeStyleDirection = "Contrarian: use a clear visual contrast between expectation and evidence, without inventing a false claim.";
   else if (/raw slice/.test(style)) narrativeStyleDirection = "Raw slice-of-life: candid everyday framing, natural imperfections, observational realism, no melodramatic spectacle.";
+  narrativeStyleDirection += " Project-wide emotional color direction: " + emotionalDirection;
   return {
     aspectRatio: "9:16",
     colorPalette,
@@ -140,7 +166,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (!script.trim() || script.length > 22000 || audioScenes.map(scene => scene.displayText).join("") !== script) {
     return json({ error: "Pemeriksaan integritas gagal: seluruh naskah scene harus sama persis dan berurutan dengan naskah final Fase 2." }, 422);
   }
-  const visualMoodBoard = buildMoodBoard(category, narrativeStyle);
+  const visualMoodBoard = buildMoodBoard(category, narrativeStyle, script);
   if (operation === "prepare") {
     return json({
       projectId,
