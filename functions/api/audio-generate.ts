@@ -32,7 +32,7 @@ function durationFromMp3(buffer:ArrayBuffer):number{
  if(!frames||!firstSampleRate)throw new Error("Durasi MP3 tidak dapat dibaca dari frame audio.");
  return Number((totalSamples/firstSampleRate).toFixed(3));
 }
-function decodeBase64(value:string):ArrayBuffer{const binary=atob(value);const bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);return bytes.buffer;}
+function encodeBase64(buffer:ArrayBuffer):string{const bytes=new Uint8Array(buffer);let binary="";const chunkSize=0x8000;for(let i=0;i<bytes.length;i+=chunkSize)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+chunkSize,bytes.length)));return btoa(binary);}
 function extractError(payload:string):string{try{const data=JSON.parse(payload);return cleanText(data?.detail?.message||data?.detail||data?.message||data?.error,payload.length?500:120)||payload.slice(0,500);}catch{return payload.slice(0,500);}}
 export const onRequestPost:PagesFunction<Env>=async({request,env})=>{
  const origin=request.headers.get("Origin");if(origin&&new URL(origin).host!==new URL(request.url).host)return json({error:"Origin tidak diizinkan."},403);
@@ -48,14 +48,14 @@ export const onRequestPost:PagesFunction<Env>=async({request,env})=>{
   const rate=Math.max(.85,Math.min(1.15,Number(scene.speakingRate)||1));
   const response=await fetch("https://api.elevenlabs.io/v1/text-to-speech/"+encodeURIComponent(env.ELEVENLABS_VOICE_ID)+"?output_format=mp3_44100_128",{
    method:"POST",headers:{"content-type":"application/json","xi-api-key":env.ELEVENLABS_API_KEY},
-   body:JSON.stringify({text,model_id:"eleven_multilingual_v2",voice_settings:{stability:.45,similarity_boost:.75,style:.25,use_speaker_boost:true,speed:rate},apply_text_normalization:"auto"})
+   body:JSON.stringify({text,model_id:"eleven_multilingual_v2",voice_settings:{stability:.5,similarity_boost:.75,style:0,use_speaker_boost:true,speed:rate},apply_text_normalization:"auto"})
   });
   if(!response.ok){const detail=extractError(await response.text());throw new Error("ElevenLabs TTS gagal pada Scene "+scene.sceneId+" (HTTP "+response.status+"): "+detail);}
   const audioBuffer=await response.arrayBuffer();if(!audioBuffer.byteLength)throw new Error("ElevenLabs mengembalikan audio kosong untuk Scene "+scene.sceneId+".");
   const audioDurationSec=durationFromMp3(audioBuffer);
   const pauseAfterSec=Math.max(.2,Math.min(1.2,Number(scene.pauseAfterSec)||.45));
   const sceneDurationSec=Number((audioDurationSec+pauseAfterSec).toFixed(3));
-  const base64= btoa(String.fromCharCode(...new Uint8Array(audioBuffer)));
+  const base64=encodeBase64(audioBuffer);
   return json({scenes:[{sceneId:scene.sceneId,audioDataUrl:"data:audio/mpeg;base64,"+base64,audioMimeType:"audio/mpeg",audioDurationSec,pauseAfterSec,sceneDurationSec}],totalAudioDurationSec:audioDurationSec,totalTimelineDurationSec:sceneDurationSec,model:"eleven_multilingual_v2",api:"ElevenLabs Text-to-Speech API",audioFormat:"audio/mpeg",generationMode:"one-scene-per-request"});
  }catch(error){return json({error:error instanceof Error?error.message:"ElevenLabs TTS gagal menghasilkan audio."},502);}
 };
