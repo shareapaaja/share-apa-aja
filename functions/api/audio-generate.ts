@@ -27,7 +27,7 @@ function sentenceStyle(scene:UIScenePayload,item:SentenceDirection):string{
  const rate=Math.max(.85,Math.min(1.15,Number(item.speakingRate??scene.speakingRate)||1));
  const pace=rate>=1.05?"speaking slightly faster with energetic momentum":rate<=.95?"speaking slowly and deliberately":"speaking at a natural conversational pace";
  const pitch=(item.pitch||scene.pitch||"natural").toLowerCase();
- const pitchCue=pitch==="low"?"with a low, grounded vocal register":pitch==="slightly-high"?"with a slightly higher, brighter pitch":"with a natural balanced pitch";
+ const pitchCue=pitch==="low"?"Speak in a grounded, deeper, and resonant chest voice, conveying authority, calm, or seriousness.":pitch==="slightly-high"?"Speak with a brighter, lifted, and energetic inflection, conveying curiosity, enthusiasm, or lightness.":"Speak in a balanced, conversational, and authentic everyday vocal register.";
  return [cleanText(item.voice_direction,700),cleanText(item.deliveryStyle,240),item.emotion?"Emotion: "+cleanText(item.emotion,40):"",pace,pitchCue,"Speak natural Indonesian. Read only the supplied TTS transcript verbatim. Respect punctuation and inline pause tags."].filter(Boolean).join(". ").slice(0,1400);
 }
 function buildParts(scene:UIScenePayload):Array<Record<string,unknown>>{
