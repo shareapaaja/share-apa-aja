@@ -645,51 +645,274 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
   </div>;
 }
 
-type DirectorScene = { sceneNumber: number; phase: number; durationSeconds: number; voText: string; intent: string; visualStrategy: string; focus: string; pacing: "Cepat" | "Sedang" | "Melambat" | "Jeda Tahan" };
-function DirectorEngine({ script, duration, idea, audioTimeline, onBack, onHome }: { script: string; duration: number; idea: Idea; audioTimeline?: VoiceScene[]; onBack: () => void; onHome: () => void }) {
-  const [scenes, setScenes] = useState<DirectorScene[]>([]);
-  const [isGenerating, setIsGenerating] = useState(false);
+type VisualShot = {
+  shotId: string;
+  durationSec: number;
+  cameraMovement: string;
+  composition: string;
+  lighting: string;
+  imagePrompt: string;
+  videoPrompt: string;
+  negativePrompt: string;
+};
+type VisualMoodBoard = {
+  aspectRatio: "9:16";
+  colorPalette: string;
+  lightingStyle: string;
+  visualConsistencyRule: string;
+  categoryDirection: string;
+  narrativeStyleDirection: string;
+};
+type VisualScene = {
+  sceneId: number;
+  displayText: string;
+  totalSceneDurationSec: number;
+  emotion: string;
+  role: string;
+  status: "pending" | "generating" | "ready" | "error";
+  transitionToNext?: { type: string; durationSec: number };
+  shots?: VisualShot[];
+  errorMessage?: string;
+};
+type VisualProject = {
+  projectId: string;
+  category: string;
+  narrativeStyle: string;
+  ideaTitle: string;
+  visualMoodBoard: VisualMoodBoard;
+  scenes: VisualScene[];
+};
+function DirectorEngine({ script, duration, idea, audioTimeline, category, narrativeStyle, onBack, onHome }: {
+  script: string;
+  duration: number;
+  idea: Idea;
+  audioTimeline?: VoiceScene[];
+  category: string;
+  narrativeStyle: string;
+  onBack: () => void;
+  onHome: () => void;
+}) {
+  const [project, setProject] = useState<VisualProject | null>(null);
+  const [isPreparing, setIsPreparing] = useState(false);
+  const [generatingSceneIds, setGeneratingSceneIds] = useState<number[]>([]);
   const [error, setError] = useState("");
+  const [copyStatus, setCopyStatus] = useState("");
   const [integrity, setIntegrity] = useState(false);
-  async function generate() {
-    if (isGenerating || !script.trim()) return;
-    setIsGenerating(true); setError(""); setIntegrity(false); setScenes([]);
-    try {
-      const response = await fetch("/api/director-generate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ script, durationSeconds: duration, ideaTitle: idea.title, audioTimeline: audioTimeline?.map(scene => ({ sceneId: scene.sceneId, voText: scene.displayText, durationSeconds: scene.sceneDurationSec || scene.audioDurationSec || 0, emotion: scene.emotion })) }) });
-      const payload = await response.json() as { scenes?: DirectorScene[]; error?: string; integrityVerified?: boolean };
-      if (!response.ok || !Array.isArray(payload.scenes)) throw new Error(payload.error || "Director Engine belum berhasil menyusun scene breakdown.");
-      setScenes(payload.scenes); setIntegrity(Boolean(payload.integrityVerified));
-    } catch (reason) { setError(reason instanceof Error ? reason.message : "Tidak dapat menghubungi AI Director Engine."); }
-    finally { setIsGenerating(false); }
-  }
-  const total = scenes.reduce((sum, scene) => sum + Math.round(scene.durationSeconds * 10), 0) / 10;
-  const sceneCountMin = Math.min(18, duration);
-  const sceneCountMax = Math.min(24, duration);
-  return <div className="workspace-page director-engine-page">
-    <header className="workspace-topbar"><div className="wrap workspace-topbar-inner"><Brand onClick={onHome} /><div className="workspace-top-actions"><span className="preview-pill"><i /> PREVIEW MODE</span><button className="back-home" onClick={onBack}>← Kembali ke Naskah</button><button className="back-home" onClick={onHome}>Beranda</button></div></div></header>
-    <main className="wrap director-main">
-      <div className="breadcrumb"><button onClick={onHome}>Beranda</button><span>/</span><button onClick={onBack}>02 · Narration Engine</button><span>/</span><strong>04 · AI Director Engine</strong></div>
-      <section className="director-intro"><div><span className="eyebrow">PHASE 04 · AI DIRECTOR ENGINE</span><h1>Atur perhatian.<br /><em>Bangun ketegangan.</em></h1><p>Terjemahkan naskah VO menjadi arahan psikologis dan alur perhatian penonton. Director menentukan apa yang harus dirasakan dan diperhatikan — bukan detail gambar atau teknik kamera.</p></div><div className="director-mark">04<span>DIRECTOR</span></div></section>
-      <section className="director-source-panel"><div className="director-panel-heading"><div><span className="eyebrow">INPUT DARI FASE 03 · AUDIO TIMELINE</span><h2>{idea.title}</h2><p>Naskah sumber dikunci. Director hanya boleh membagi teks persis menjadi potongan VO.</p></div><span className="director-duration">{duration} DETIK</span></div><div className="director-source-meta"><span>Durasi sumber: {duration} detik</span><span>{script.trim().split(/\s+/).filter(Boolean).length} kata</span><span>Zero-Edit Rule aktif</span></div><details className="director-script-preview"><summary>Lihat naskah sumber yang dikunci</summary><p>{script}</p></details></section>
-      <section className="director-framework-grid">
-        <article><span>01</span><h3>Hitchcock</h3><p>Pengaturan informasi, suspense, kontras visual, dan bukti visual yang relevan.</p></article>
-        <article><span>02</span><h3>Spielberg</h3><p>Eye-trace vertikal 9:16, human scale, empati, dan kontrol tempo emosional.</p></article>
-        <article><span>03</span><h3>Batas tugas</h3><p>Tanpa istilah teknis kamera atau detail komposisi. Itu milik fase berikutnya.</p></article>
-      </section>
-      <section className="director-generate-panel"><div><span className="eyebrow">SCENE BREAKDOWN · {duration} SECONDS</span><h2>{sceneCountMin}–{sceneCountMax} adegan yang punya tujuan</h2><p>Setiap scene mempertahankan potongan VO asli, tujuan psikologis, strategi perhatian, fokus utama, dan pacing.</p></div><button className="button-primary" onClick={generate} disabled={isGenerating || !script.trim()}>{isGenerating ? "Director sedang menganalisis..." : scenes.length ? "Buat ulang scene breakdown ↻" : "Generate Scene Breakdown ✦"}</button></section>
+  const isGenerating = generatingSceneIds.length > 0;
 
+  function makeProjectId() {
+    const date = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+    return "sas_" + date + "_" + Math.random().toString(36).slice(2, 8);
+  }
+
+  function audioScenesPayload() {
+    return (audioTimeline || []).map(scene => ({
+      sceneId: scene.sceneId,
+      displayText: scene.displayText,
+      audioDurationSec: Number(scene.audioDurationSec || 0),
+      emotion: scene.emotion,
+      role: scene.role
+    }));
+  }
+
+  async function prepareVisualProject() {
+    if (isPreparing || isGenerating || !script.trim()) return;
+    setIsPreparing(true);
+    setError("");
+    setCopyStatus("");
+    setIntegrity(false);
+    try {
+      const audioScenes = audioScenesPayload();
+      if (!audioScenes.length || audioScenes.some(scene => !Number.isFinite(scene.audioDurationSec) || scene.audioDurationSec <= 0)) {
+        throw new Error("Durasi audio aktual dari Fase 3 belum lengkap. Kembali ke Fase 3 dan pastikan semua scene memiliki audio.");
+      }
+      const response = await fetch("/api/visual-choreography", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          operation: "prepare",
+          projectId: makeProjectId(),
+          script,
+          category,
+          narrativeStyle,
+          ideaTitle: idea.title,
+          audioScenes
+        })
+      });
+      const payload = await response.json() as VisualProject & { error?: string; integrityVerified?: boolean };
+      if (!response.ok || !Array.isArray(payload.scenes) || !payload.visualMoodBoard) {
+        throw new Error(payload.error || "Persiapan proyek visual gagal.");
+      }
+      setProject(payload);
+      setIntegrity(Boolean(payload.integrityVerified));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Tidak dapat menyiapkan Fase 4.");
+    } finally {
+      setIsPreparing(false);
+    }
+  }
+
+  async function generateScene(sceneId: number) {
+    if (!project || isPreparing || isGenerating) return;
+    const scene = project.scenes.find(item => item.sceneId === sceneId);
+    if (!scene || scene.status === "generating") return;
+    setError("");
+    setCopyStatus("");
+    setGeneratingSceneIds([sceneId]);
+    setProject(current => current ? {
+      ...current,
+      scenes: current.scenes.map(item => item.sceneId === sceneId
+        ? { ...item, status: "generating", errorMessage: undefined, shots: undefined, transitionToNext: undefined }
+        : item)
+    } : current);
+    try {
+      const response = await fetch("/api/visual-choreography", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          operation: "generate-scene",
+          projectId: project.projectId,
+          script,
+          category: project.category,
+          narrativeStyle: project.narrativeStyle,
+          ideaTitle: project.ideaTitle,
+          visualMoodBoard: project.visualMoodBoard,
+          audioScenes: project.scenes.map(item => ({
+            sceneId: item.sceneId,
+            displayText: item.displayText,
+            audioDurationSec: item.totalSceneDurationSec,
+            emotion: item.emotion,
+            role: item.role
+          })),
+          sceneId
+        })
+      });
+      const payload = await response.json() as {
+        projectId?: string;
+        visualMoodBoard?: VisualMoodBoard;
+        scenes?: Array<{
+          sceneId: number;
+          displayText: string;
+          totalSceneDurationSec: number;
+          transitionToNext: { type: string; durationSec: number };
+          shots: VisualShot[];
+        }>;
+        integrityVerified?: boolean;
+        error?: string;
+      };
+      if (!response.ok || !payload.scenes?.length || !payload.integrityVerified) {
+        throw new Error(payload.error || "Gemma belum menghasilkan blueprint scene yang valid.");
+      }
+      const generated = payload.scenes[0];
+      setProject(current => current ? {
+        ...current,
+        scenes: current.scenes.map(item => item.sceneId === sceneId
+          ? { ...item, status: "ready", shots: generated.shots, transitionToNext: generated.transitionToNext, errorMessage: undefined }
+          : item)
+      } : current);
+    } catch (reason) {
+      const message = reason instanceof Error ? reason.message : "Generate blueprint visual gagal.";
+      setProject(current => current ? {
+        ...current,
+        scenes: current.scenes.map(item => item.sceneId === sceneId
+          ? { ...item, status: "error", errorMessage: message }
+          : item)
+      } : current);
+      setError(message);
+    } finally {
+      setGeneratingSceneIds([]);
+    }
+  }
+
+  async function copySceneJson(scene: VisualScene) {
+    if (!project || !scene.shots?.length) return;
+    const value = {
+      projectId: project.projectId,
+      visualMoodBoard: project.visualMoodBoard,
+      scenes: [{
+        sceneId: scene.sceneId,
+        totalVisualDurationSec: scene.totalSceneDurationSec,
+        transitionToNext: scene.transitionToNext,
+        shots: scene.shots
+      }]
+    };
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(value, null, 2));
+      setCopyStatus("JSON Scene " + String(scene.sceneId).padStart(2, "0") + " berhasil disalin.");
+    } catch {
+      setCopyStatus("Clipboard tidak tersedia pada browser ini. Salin JSON dari panel keluaran secara manual.");
+    }
+  }
+
+  async function copyPrompt(value: string, label: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopyStatus(label + " berhasil disalin.");
+    } catch {
+      setCopyStatus("Clipboard tidak tersedia pada browser ini. Salin teks prompt secara manual.");
+    }
+  }
+
+  const readyCount = project?.scenes.filter(scene => scene.status === "ready").length || 0;
+  const totalAudio = project?.scenes.reduce((sum, scene) => sum + scene.totalSceneDurationSec, 0) || 0;
+  return <div className="workspace-page director-engine-page">
+    <header className="workspace-topbar"><div className="wrap workspace-topbar-inner"><Brand onClick={onHome} /><div className="workspace-top-actions"><span className="preview-pill"><i /> PREVIEW MODE</span><button className="back-home" onClick={onBack}>← Kembali ke Fase 3</button><button className="back-home" onClick={onHome}>Beranda</button></div></div></header>
+    <main className="wrap director-main">
+      <div className="breadcrumb"><button onClick={onHome}>Beranda</button><span>/</span><button onClick={onBack}>03 · Pencetak Suara</button><span>/</span><strong>04 · Penghasil Visual</strong></div>
+      <section className="director-intro"><div><span className="eyebrow">FASE 04 · VISUAL CHOREOGRAPHY</span><h1>Terjemahkan suara.<br /><em>Bangun dunia visual.</em></h1><p>Gemma 4 26B membaca keseluruhan cerita, lalu membuat blueprint satu scene setiap kali. Durasi audio Fase 3 menjadi timeline yang tidak boleh diubah.</p></div><div className="director-mark">04<span>VISUAL</span></div></section>
+      <section className="director-source-panel">
+        <div className="director-panel-heading"><div><span className="eyebrow">INPUT TERKUNCI DARI FASE 1–3</span><h2>{idea.title}</h2><p>Kategori: {category} · Narrative Style: {narrativeStyle}</p></div><span className="director-duration">9:16</span></div>
+        <div className="director-source-meta"><span>{audioTimeline?.length || 0} scene audio</span><span>{totalAudio.toFixed(2)} detik audio aktual</span><span>Durasi terkunci · Zero-Edit Rule</span></div>
+        <details className="director-script-preview"><summary>Lihat naskah sumber yang dikunci</summary><p>{script}</p></details>
+      </section>
+      <section className="director-generate-panel">
+        <div><span className="eyebrow">STEP 4A · PROJECT & MOODBOARD</span><h2>{project ? "MoodBoard proyek siap" : "Siapkan proyek visual"}</h2><p>Persiapan memeriksa integritas naskah dan durasi MP3 aktual, lalu membuat identitas visual konsisten untuk seluruh scene.</p></div>
+        <button className="button-primary" onClick={prepareVisualProject} disabled={isPreparing || isGenerating || !audioTimeline?.length}>{isPreparing ? "Memeriksa input..." : project ? "Siapkan ulang proyek ↻" : "Generate Visual Project ✦"}</button>
+      </section>
       {error && <div className="director-error" role="alert">{error}</div>}
-      {scenes.length > 0 && <><section className="director-result-heading"><div><span className="eyebrow">HASIL ANALISIS SUTRADARA</span><h2>{scenes.length} scene · {total} detik</h2><p>{integrity ? "✓ Pemeriksaan Zero-Edit Rule lulus: seluruh potongan VO sama persis dan berurutan dengan naskah sumber." : "Pemeriksaan integritas teks belum terkonfirmasi."}</p></div><span className="director-integrity">{integrity ? "TEXT LOCK VERIFIED" : "CHECK REQUIRED"}</span></section><section className="director-scene-list">{scenes.map((scene) => <article className="director-scene-card" key={scene.sceneNumber}><div className="director-scene-top"><strong>SCENE {String(scene.sceneNumber).padStart(2,"0")}</strong><span>Babak {scene.phase}</span><span>{Number.isInteger(scene.durationSeconds) ? scene.durationSeconds : scene.durationSeconds.toFixed(1)} detik</span></div><div className="director-vo"><small>POTONGAN NARASI VO · TEKS ASLI</small><p>“{scene.voText}”</p></div><div className="director-scene-fields"><div><small>TUJUAN ADEGAN · DIRECTOR'S INTENT</small><p>{scene.intent}</p></div><div><small>STRATEGI VISUAL · HITCHCOCK / SPIELBERG</small><p>{scene.visualStrategy}</p></div><div><small>FOKUS & EYE-TRACE</small><p>{scene.focus}</p></div><div><small>PACING</small><p><b>{scene.pacing}</b></p></div></div></article>)}</section><section className="director-handoff-note"><strong>Siap untuk Fase 05 — Storyboard / Visual Engine</strong><p>Output ini menetapkan tujuan psikologis, strategi perhatian, fokus, dan tempo. Detail gambar, komposisi, shot, serta teknik kamera tetap menjadi tanggung jawab engine berikutnya.</p></section></>}
+      {project && <>
+        <section className="director-result-heading"><div><span className="eyebrow">VISUAL MOODBOARD · {project.projectId}</span><h2>Identitas visual proyek</h2><p>{integrity ? "✓ Integritas naskah dan timeline audio terverifikasi." : "Pemeriksaan integritas belum terkonfirmasi."}</p></div><span className="director-integrity">{readyCount}/{project.scenes.length} SCENE READY</span></section>
+        <section className="director-framework-grid">
+          <article><span>01 · FORMAT</span><h3>{project.visualMoodBoard.aspectRatio}</h3><p>{project.visualMoodBoard.visualConsistencyRule}</p></article>
+          <article><span>02 · COLOR</span><h3>Color palette</h3><p>{project.visualMoodBoard.colorPalette}</p></article>
+          <article><span>03 · LIGHT</span><h3>Lighting style</h3><p>{project.visualMoodBoard.lightingStyle}</p></article>
+        </section>
+        <section className="director-handoff-note"><strong>Arah kategori & gaya narasi</strong><p>{project.visualMoodBoard.categoryDirection}. {project.visualMoodBoard.narrativeStyleDirection}</p></section>
+        <section className="director-scene-list">
+          {project.scenes.map(scene => <article className="director-scene-card" key={scene.sceneId}>
+            <div className="director-scene-top"><strong>SCENE {String(scene.sceneId).padStart(2, "0")}</strong><span>{scene.role || "scene"}</span><span>{scene.totalSceneDurationSec.toFixed(2)} detik audio</span></div>
+            <div className="director-vo"><small>NASKAH VO · TEKS TERKUNCI</small><p>“{scene.displayText}”</p></div>
+            <div className="director-scene-fields"><div><small>RITME VISUAL</small><p>{scene.totalSceneDurationSec <= 5.5 ? "1 visual shot" : scene.totalSceneDurationSec <= 10 ? "2 visual shots" : "3 visual shots"}</p></div><div><small>EMOSI</small><p>{scene.emotion || "natural"}</p></div><div><small>STATUS</small><p><b>{scene.status === "ready" ? "Blueprint tersedia" : scene.status === "generating" ? "Gemma sedang bekerja..." : scene.status === "error" ? "Perlu dicoba ulang" : "Menunggu generate scene"}</b></p></div></div>
+            {scene.errorMessage && <div className="director-error">{scene.errorMessage}</div>}
+            {scene.status !== "ready" && <button className="button-primary" onClick={() => generateScene(scene.sceneId)} disabled={isPreparing || isGenerating}>{scene.status === "generating" ? "Generating..." : scene.status === "error" ? "Coba ulang Scene " + scene.sceneId : "Generate Blueprint Scene " + scene.sceneId}</button>}
+            {scene.status === "ready" && scene.shots && <>
+              <div className="director-scene-fields"><div><small>TRANSISI KE SCENE BERIKUTNYA</small><p>{scene.transitionToNext?.type} · {scene.transitionToNext?.durationSec.toFixed(2)} detik</p></div><div><small>TOTAL DURASI VISUAL</small><p>{scene.shots.reduce((sum, shot) => sum + shot.durationSec, 0).toFixed(2)} detik</p></div></div>
+              <div className="director-scene-list">
+                {scene.shots.map(shot => <article className="director-scene-card" key={shot.shotId}>
+                  <div className="director-scene-top"><strong>SHOT {shot.shotId}</strong><span>{shot.durationSec.toFixed(2)} detik</span><span>{shot.cameraMovement}</span></div>
+                  <div className="director-scene-fields"><div><small>KOMPOSISI</small><p>{shot.composition}</p></div><div><small>PENCAHAYAAN</small><p>{shot.lighting}</p></div></div>
+                  <details className="voice-json-details"><summary>Image Prompt · English</summary><pre>{shot.imagePrompt}</pre><button className="back-home" onClick={() => copyPrompt(shot.imagePrompt, "Image prompt Shot " + shot.shotId)}>Salin Image Prompt</button></details>
+                  <details className="voice-json-details"><summary>Video Prompt · English</summary><pre>{shot.videoPrompt}</pre><button className="back-home" onClick={() => copyPrompt(shot.videoPrompt, "Video prompt Shot " + shot.shotId)}>Salin Video Prompt</button></details>
+                  <details className="voice-json-details"><summary>Negative Prompt</summary><pre>{shot.negativePrompt}</pre><button className="back-home" onClick={() => copyPrompt(shot.negativePrompt, "Negative prompt Shot " + shot.shotId)}>Salin Negative Prompt</button></details>
+                </article>)}
+              </div>
+              <details className="voice-json-details"><summary>Lihat JSON lengkap Scene {scene.sceneId}</summary><pre>{JSON.stringify({ projectId: project.projectId, visualMoodBoard: project.visualMoodBoard, scenes: [{ sceneId: scene.sceneId, totalVisualDurationSec: scene.totalSceneDurationSec, transitionToNext: scene.transitionToNext, shots: scene.shots }] }, null, 2)}</pre></details>
+              <button className="button-primary" onClick={() => copySceneJson(scene)}>Salin JSON Scene {scene.sceneId}</button>
+            </>}
+          </article>)}
+        </section>
+        {copyStatus && <div className="director-handoff-note" role="status">{copyStatus}</div>}
+        <section className="director-handoff-note"><strong>Fase 4 · Blueprint visual per scene</strong><p>Blueprint dan prompt gambar/video siap disalin. Koneksi langsung ke penyedia generator gambar/video belum diaktifkan; belum ada layanan berbayar atau kredit eksternal yang digunakan.</p></section>
+      </>}
     </main>
   </div>;
 }
-
 export default function App() {
   const [page, setPage] = useState<Page>("home");
   const [voiceSource, setVoiceSource] = useState<{ script: string; duration: number; idea: Idea; category: string; narrativeStyle: string; audioTimeline: VoiceScene[] } | null>(null);
   const [savedIdea, setSavedIdea] = useState<Idea | null>(null);
   const [selectedScript, setSelectedScript] = useState<ScriptRecord | null>(null);
-  const [directorSource, setDirectorSource] = useState<{ script: string; duration: number; idea: Idea } | null>(null);
+  const [directorSource, setDirectorSource] = useState<{ script: string; duration: number; idea: Idea; audioTimeline: VoiceScene[]; category: string; narrativeStyle: string } | null>(null);
   function startDiscovery() { setPage("ideas"); window.scrollTo({ top: 0, behavior: "smooth" }); }
   function openLibrary() { setPage("library"); window.scrollTo({ top: 0, behavior: "smooth" }); }
   function chooseIdea(idea: Idea) { setSavedIdea(idea); setSelectedScript(null); }
@@ -698,8 +921,8 @@ export default function App() {
   function goHome() { setPage("home"); window.scrollTo({ top: 0, behavior: "smooth" }); }
   if (page === "home") return <HomePage onStart={startDiscovery} onLibrary={openLibrary} />;
   if (page === "library") return <ScriptLibrary onHome={goHome} onOpen={openSavedScript} />;
-  if (page === "voice" && voiceSource) return <VoiceEngine script={voiceSource.script} duration={voiceSource.duration} idea={voiceSource.idea} category={voiceSource.category} narrativeStyle={voiceSource.narrativeStyle} onBack={() => setPage("story")} onHome={goHome} onDirector={(script, duration, audioTimeline) => { setDirectorSource({ script, duration, idea: voiceSource.idea }); setVoiceSource(current => current ? { ...current, audioTimeline } : current); setPage("director"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />;
-  if (page === "director" && directorSource) return <DirectorEngine script={directorSource.script} duration={directorSource.duration} idea={directorSource.idea} audioTimeline={voiceSource?.audioTimeline} onBack={() => setPage("story")} onHome={goHome} />;
+  if (page === "voice" && voiceSource) return <VoiceEngine script={voiceSource.script} duration={voiceSource.duration} idea={voiceSource.idea} category={voiceSource.category} narrativeStyle={voiceSource.narrativeStyle} onBack={() => setPage("story")} onHome={goHome} onDirector={(script, duration, audioTimeline) => { setDirectorSource({ script, duration, idea: voiceSource.idea, audioTimeline, category: voiceSource.category, narrativeStyle: voiceSource.narrativeStyle }); setVoiceSource(current => current ? { ...current, audioTimeline } : current); setPage("director"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />;
+  if (page === "director" && directorSource) return <DirectorEngine script={directorSource.script} duration={directorSource.duration} idea={directorSource.idea} audioTimeline={directorSource.audioTimeline} category={directorSource.category} narrativeStyle={directorSource.narrativeStyle} onBack={() => setPage("voice")} onHome={goHome} />;
   if (page === "story" && savedIdea) return <StoryEngine key={selectedScript?.id || savedIdea.id} idea={savedIdea} initialRecord={selectedScript} onBack={() => { setPage("ideas"); window.scrollTo({ top: 0, behavior: "smooth" }); }} onHome={goHome} onLibrary={openLibrary} onVoice={(script, duration, category, narrativeStyle) => { setVoiceSource({ script, duration, idea: savedIdea, category, narrativeStyle, audioTimeline: [] }); setPage("voice"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />;
   return <IdeaDiscovery onHome={goHome} onSaveIdea={chooseIdea} onContinue={continueToStory} onLibrary={openLibrary} savedIdea={savedIdea} />;
 }
