@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { deleteScript, listScripts, saveScript, type ScriptRecord, type ScriptVersion } from "./lib/script-storage";
-import { downloadJsonFile, shareAudioFile } from "./lib/capcut-handoff";
+import { downloadJsonFile, shareAudioFile, shareImageFile } from "./lib/capcut-handoff";
 
 type Page = "home" | "ideas" | "story" | "library" | "voice" | "director";
 type Category = { slug: string; name: string; icon: string; description: string; coverage: string };
@@ -669,7 +669,13 @@ type VisualShot = {
   imagePrompt: string;
   videoPrompt: string;
   negativePrompt: string;
+  imageJobId?: string;
+  imageUrl?: string;
+  canvaAssetId?: string;
+  imageStatus?: "ready" | "generating" | "error";
+  imageError?: string;
 };
+type CanvaConnectionStatus = { configured: boolean; connected: boolean; canGenerate: boolean; message: string };
 type VisualMoodBoard = {
   aspectRatio: "9:16";
   colorPalette: string;
@@ -712,7 +718,91 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
   const [error, setError] = useState("");
   const [copyStatus, setCopyStatus] = useState("");
   const [integrity, setIntegrity] = useState(false);
+  const [canvaStatus, setCanvaStatus] = useState<CanvaConnectionStatus>({ configured: false, connected: false, canGenerate: false, message: "Memeriksa koneksi Canva..." });
+  const [generatingShotIds, setGeneratingShotIds] = useState<string[]>([]);
+  const [imageHandoffStatus, setImageHandoffStatus] = useState("");
   const isGenerating = generatingSceneIds.length > 0;
+  const isGeneratingImage = generatingShotIds.length > 0;
+
+  async function refreshCanvaStatus() {
+    try {
+      const response = await fetch("/api/canva/status", { cache: "no-store" });
+      const payload = await response.json() as CanvaConnectionStatus;
+      setCanvaStatus(payload);
+    } catch {
+      setCanvaStatus({ configured: false, connected: false, canGenerate: false, message: "Status Canva tidak dapat diperiksa." });
+    }
+  }
+
+  useEffect(() => { void refreshCanvaStatus(); }, []);
+
+  async function disconnectCanva() {
+    await fetch("/api/canva/disconnect", { method: "POST" });
+    await refreshCanvaStatus();
+  }
+
+  async function generateShotImage(sceneId: number, shot: VisualShot) {
+    if (!project || !canvaStatus.connected || !canvaStatus.canGenerate || isGeneratingImage) return;
+    const scene = project.scenes.find(item => item.sceneId === sceneId);
+    if (!scene) return;
+    setGeneratingShotIds([shot.shotId]);
+    setImageHandoffStatus("");
+    setProject(current => current ? { ...current, scenes: current.scenes.map(item => item.sceneId === sceneId ? { ...item, shots: item.shots?.map(entry => entry.shotId === shot.shotId ? { ...entry, imageStatus: "generating", imageError: undefined } : entry) } : item) } : current);
+    try {
+      const mood = project.visualMoodBoard;
+      const prompt = [
+        "Create one cinematic still image for a short-form educational and motivational video. This is one shot, not a collage, storyboard, contact sheet, or multi-panel layout.",
+        "PROJECT VISUAL IDENTITY: " + mood.visualConsistencyRule,
+        "COLOR PALETTE: " + mood.colorPalette,
+        "LIGHTING STYLE: " + mood.lightingStyle,
+        "CATEGORY DIRECTION: " + mood.categoryDirection,
+        "NARRATIVE STYLE: " + mood.narrativeStyleDirection,
+        "SCENE CONTEXT: " + scene.displayText,
+        "SHOT COMPOSITION: " + shot.composition,
+        "CAMERA DIRECTION: " + shot.cameraMovement,
+        "LIGHTING: " + shot.lighting,
+        "IMAGE INSTRUCTION: " + shot.imagePrompt,
+        "Avoid: " + shot.negativePrompt,
+        "Maintain the same character identity, wardrobe, environment, color language, and visual continuity established by the project. No captions, subtitles, typography, logos, or watermarks."
+      ].join("\n\n");
+      const response = await fetch("/api/canva/generate", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ prompt, aspectRatio: mood.aspectRatio, assetName: "SAS_" + shot.shotId })
+      });
+      const started = await response.json() as { jobId?: string; error?: string };
+      if (!response.ok || !started.jobId) throw new Error(started.error || "Canva tidak dapat memulai pembuatan gambar.");
+      let completed: { status?: string; imageUrl?: string | null; assetId?: string | null; error?: string | null; errorCode?: string | null } | null = null;
+      for (let attempt = 0; attempt < 90; attempt++) {
+        await new Promise(resolve => window.setTimeout(resolve, 2000));
+        const poll = await fetch("/api/canva/generation-status?jobId=" + encodeURIComponent(started.jobId), { cache: "no-store" });
+        const result = await poll.json() as typeof completed & { error?: string };
+        if (!poll.ok) throw new Error(result?.error || "Tidak dapat memeriksa hasil Canva.");
+        completed = result;
+        if (completed?.status === "success" && completed.imageUrl) break;
+        if (completed?.status === "failed") throw new Error(completed.error || completed.errorCode || "Canva gagal membuat gambar.");
+      }
+      if (!completed?.imageUrl || completed.status !== "success") throw new Error("Pembuatan gambar Canva belum selesai. Coba periksa kembali beberapa saat lagi.");
+      setProject(current => current ? { ...current, scenes: current.scenes.map(item => item.sceneId === sceneId ? { ...item, shots: item.shots?.map(entry => entry.shotId === shot.shotId ? { ...entry, imageJobId: started.jobId, imageUrl: completed!.imageUrl || undefined, canvaAssetId: completed!.assetId || undefined, imageStatus: "ready", imageError: undefined } : entry) } : item) } : current);
+      setImageHandoffStatus("Gambar " + shot.shotId + " selesai dibuat dan disimpan ke Canva.");
+    } catch (reason) {
+      const message = reason instanceof Error ? reason.message : "Gagal membuat gambar Canva.";
+      setProject(current => current ? { ...current, scenes: current.scenes.map(item => item.sceneId === sceneId ? { ...item, shots: item.shots?.map(entry => entry.shotId === shot.shotId ? { ...entry, imageStatus: "error", imageError: message } : entry) } : item) } : current);
+      setImageHandoffStatus(message);
+    } finally {
+      setGeneratingShotIds([]);
+      void refreshCanvaStatus();
+    }
+  }
+
+  async function sendImageToCapCut(shot: VisualShot) {
+    if (!shot.imageJobId) return;
+    try {
+      const result = await shareImageFile("/api/canva/image?jobId=" + encodeURIComponent(shot.imageJobId), "VISUAL_" + shot.shotId + ".png", "Visual " + shot.shotId);
+      setImageHandoffStatus(result.message);
+    } catch (reason) {
+      setImageHandoffStatus(reason instanceof Error ? reason.message : "Gambar tidak dapat dibagikan ke CapCut.");
+    }
+  }
 
   function makeProjectId() {
     const date = new Date().toISOString().slice(0, 10).replace(/-/g, "");
@@ -908,8 +998,10 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
           negativePrompt: shot.negativePrompt,
           media: {
             fileName: `VISUAL_${shot.shotId}.png`,
-            status: "not_rendered_in_current_phase",
-            asset_required: true
+            status: shot.imageStatus === "ready" ? "rendered_and_saved_to_canva" : "asset_required",
+            asset_required: shot.imageStatus !== "ready",
+            canvaAssetId: shot.canvaAssetId || null,
+            canvaJobId: shot.imageJobId || null
           }
         };
       });
@@ -979,7 +1071,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
   const readyCount = project?.scenes.filter(scene => scene.status === "ready").length || 0;
   const totalAudio = project?.scenes.reduce((sum, scene) => sum + scene.totalSceneDurationSec, 0) || 0;
   return <div className="workspace-page director-engine-page">
-    <header className="workspace-topbar"><div className="wrap workspace-topbar-inner"><Brand onClick={onHome} /><div className="workspace-top-actions"><span className="preview-pill"><i /> PREVIEW MODE</span><button className="back-home" onClick={onBack}>← Kembali ke Fase 3</button><button className="back-home" onClick={onHome}>Beranda</button></div></div></header>
+    <header className="workspace-topbar"><div className="wrap workspace-topbar-inner"><Brand onClick={onHome} /><div className="workspace-top-actions"><span className={"canva-connection " + (canvaStatus.connected && canvaStatus.canGenerate ? "is-connected" : "is-disconnected")} title={canvaStatus.message}><i /> CANVA {canvaStatus.connected ? (canvaStatus.canGenerate ? "TERHUBUNG" : "IZIN TERBATAS") : "BELUM TERHUBUNG"}</span>{canvaStatus.connected ? <button className="back-home" onClick={disconnectCanva}>Putuskan Canva</button> : <a className="back-home" href="/api/canva/connect" aria-disabled={!canvaStatus.configured} onClick={event => { if (!canvaStatus.configured) event.preventDefault(); }}>{canvaStatus.configured ? "Hubungkan Canva" : "Canva belum dikonfigurasi"}</a>}<span className="preview-pill"><i /> PREVIEW MODE</span><button className="back-home" onClick={onBack}>← Kembali ke Fase 3</button><button className="back-home" onClick={onHome}>Beranda</button></div></div></header>
     <main className="wrap director-main">
       <div className="breadcrumb"><button onClick={onHome}>Beranda</button><span>/</span><button onClick={onBack}>03 · Pencetak Suara</button><span>/</span><strong>04 · Penghasil Visual</strong></div>
       <section className="director-intro"><div><span className="eyebrow">FASE 04 · VISUAL CHOREOGRAPHY</span><h1>Terjemahkan suara.<br /><em>Bangun dunia visual.</em></h1><p>Gemma 4 26B membaca keseluruhan cerita, lalu membuat blueprint satu scene setiap kali. Durasi audio Fase 3 menjadi timeline yang tidak boleh diubah.</p></div><div className="director-mark">04<span>VISUAL</span></div></section>
@@ -1014,6 +1106,9 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
                 {scene.shots.map(shot => <article className="director-scene-card" key={shot.shotId}>
                   <div className="director-scene-top"><strong>SHOT {shot.shotId}</strong><span>{shot.durationSec.toFixed(2)} detik</span><span>{shot.cameraMovement}</span></div>
                   <div className="director-scene-fields"><div><small>KOMPOSISI</small><p>{shot.composition}</p></div><div><small>PENCAHAYAAN</small><p>{shot.lighting}</p></div></div>
+                  {shot.imageUrl && <div className="director-image-result"><img src={shot.imageUrl} alt={"Hasil gambar " + shot.shotId} /><div className="director-image-meta"><strong>Gambar siap · Canva</strong><span>{shot.canvaAssetId ? "Tersimpan di akun Canva" : "Tautan sementara Canva"}</span></div><button className="button-primary" onClick={() => sendImageToCapCut(shot)}>↗ Kirim Gambar ke CapCut</button></div>}
+                  {shot.imageError && <div className="director-error">{shot.imageError}</div>}
+                  {canvaStatus.canGenerate && <button className="button-primary director-image-generate" onClick={() => generateShotImage(scene.sceneId, shot)} disabled={isGeneratingImage}>{shot.imageStatus === "generating" ? "Membuat gambar di Canva..." : shot.imageStatus === "ready" ? "Buat Ulang Gambar · gunakan kredit Canva" : "Buat Gambar di Canva · gunakan kredit Canva"}</button>}
                   <details className="voice-json-details"><summary>Image Prompt · English</summary><pre>{shot.imagePrompt}</pre><button className="back-home" onClick={() => copyPrompt(shot.imagePrompt, "Image prompt Shot " + shot.shotId)}>Salin Image Prompt</button></details>
                   <details className="voice-json-details"><summary>Video Prompt · English</summary><pre>{shot.videoPrompt}</pre><button className="back-home" onClick={() => copyPrompt(shot.videoPrompt, "Video prompt Shot " + shot.shotId)}>Salin Video Prompt</button></details>
                   <details className="voice-json-details"><summary>Negative Prompt</summary><pre>{shot.negativePrompt}</pre><button className="back-home" onClick={() => copyPrompt(shot.negativePrompt, "Negative prompt Shot " + shot.shotId)}>Salin Negative Prompt</button></details>
@@ -1024,8 +1119,8 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
             </>}
           </article>)}
         </section>
-        {copyStatus && <div className="director-handoff-note" role="status">{copyStatus}</div>}
-        <section className="director-handoff-note"><strong>Fase 4 · Blueprint visual per scene</strong><p>Blueprint dan prompt gambar/video siap disalin. Koneksi langsung ke penyedia generator gambar/video belum diaktifkan; belum ada layanan berbayar atau kredit eksternal yang digunakan.</p></section>
+        {(copyStatus || imageHandoffStatus) && <div className="director-handoff-note" role="status">{[copyStatus, imageHandoffStatus].filter(Boolean).join(" · ")}</div>}
+        <section className="director-handoff-note"><strong>Fase 4 · Canva Image Generation</strong><p>{canvaStatus.message} Pembuatan gambar hanya berjalan setelah tombol per-shot ditekan dan menggunakan jatah AI Canva akun yang terhubung. Setiap gambar yang berhasil disimpan akan tercatat sebagai aset Canva dan dapat dibagikan ke CapCut.</p><a href="https://www.canva.com/developers/apps/" target="_blank" rel="noreferrer">Buka Canva Developer Portal ↗</a></section>
       </>}
     </main>
   </div>;
