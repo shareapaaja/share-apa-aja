@@ -7,7 +7,7 @@ export const onRequestPost: PagesFunction<RegisterEnv> = async ({ request, env }
   if (origin && new URL(origin).host !== new URL(request.url).host) return json({ error: "Origin tidak diizinkan." }, 403);
   if (!env.CANVA_APP_IMAGES) return json({ error: "Penyimpanan gambar Canva App belum dikonfigurasi di Preview." }, 503);
   try {
-    const { session } = await getCanvaSession(request, env);
+    const { session, setCookie } = await getCanvaSession(request, env);
     if (!session) return json({ error: "Hubungkan Canva dari Share Apa Aja Studio sebelum menyinkronkan hasil render." }, 401);
     const body = await request.json() as Record<string, unknown>;
     const shotId = typeof body.shotId === "string" ? body.shotId.trim().slice(0, 80) : "";
@@ -30,7 +30,9 @@ export const onRequestPost: PagesFunction<RegisterEnv> = async ({ request, env }
       expiresAt: new Date(now.getTime() + 23 * 60 * 60 * 1000).toISOString(),
     };
     await env.CANVA_APP_IMAGES.put(`rendered-image:${sceneId}:${shotId}`, JSON.stringify(record), { expirationTtl: 24 * 60 * 60 });
-    return json({ registered: true, image: record });
+    const headers = new Headers();
+    if (setCookie) headers.set("Set-Cookie", setCookie);
+    return json({ registered: true, image: record }, 200, headers);
   } catch (error) {
     return json({ error: error instanceof Error ? error.message : "Gambar tidak dapat disinkronkan." }, 502);
   }
