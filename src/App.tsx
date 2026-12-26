@@ -612,6 +612,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
         <section className="voice-batch-actions">
           <button className="button-primary" onClick={generateAllVo} disabled={isBusy || audioReady}>{isGeneratingAll ? "Sedang generate semua VO..." : audioReady ? "Semua VO berhasil dibuat ✓" : scenes.some(scene => scene.audioDataUrl) ? "Lanjutkan Generate VO yang belum selesai" : "Generate Semua VO ♫"}</button>
           {isGeneratingAll && <div className="voice-batch-progress"><div className="voice-batch-progress-copy"><strong>Progres {batchProgress.completed}/{batchProgress.total}</strong><span>{batchProgress.failed} gagal</span></div><progress value={batchProgress.completed} max={Math.max(1, batchProgress.total)} /></div>}
+          {batchWaitSeconds > 0 && <div className="voice-rate-limit-notice" role="status"><strong>{batchWaitReason}</strong><span>Melanjutkan otomatis dalam {batchWaitSeconds} detik…</span></div>}
         </section>
         <section className="voice-scene-list">{scenes.map(scene => <article className="voice-scene-card" key={scene.sceneId}>
           <header><strong>SCENE {String(scene.sceneId).padStart(2,"0")}</strong><span>{scene.sentenceCount} kalimat</span><span className="voice-emotion">{scene.emotion}</span></header>
