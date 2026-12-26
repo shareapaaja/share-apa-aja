@@ -10,6 +10,11 @@ interface UIScenePayload {
 }
 function json(data:unknown,status=200):Response{return new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});}
 function cleanText(v:unknown,n:number):string{return typeof v==="string"?v.trim().slice(0,n):"";}
+function safeDiff(a:string,b:string):string{
+ let i=0;while(i<a.length&&i<b.length&&a.charCodeAt(i)===b.charCodeAt(i))i++;
+ const code=(s:string)=>i<s.length?"U+"+s.charCodeAt(i).toString(16).toUpperCase().padStart(4,"0"):"END";
+ return "diagnostic: expectedLength="+a.length+", actualLength="+b.length+", firstDiffIndex="+i+", expectedCode="+code(a)+", actualCode="+code(b);
+}
 function durationFromWav(buffer:ArrayBuffer):number{
  const view=new DataView(buffer);
  if(buffer.byteLength<44||view.getUint32(0,false)!==0x52494646||view.getUint32(8,false)!==0x57415645)throw new Error("Respons TTS bukan WAV RIFF yang valid.");
@@ -31,8 +36,8 @@ function buildParts(scene:UIScenePayload):Array<Record<string,unknown>>{
  if(directions.length){
   const joinedTts=directions.map(x=>x.text||"").join("");
   const joinedSource=directions.map(x=>x.sourceText||"").join("");
-  if(joinedTts!==ttsText)throw new Error("Teks fonetik per kalimat tidak sama dengan ttsText scene "+scene.sceneId+". Audio dibatalkan.");
-  if(scene.displayText&&joinedSource!==scene.displayText)throw new Error("Teks sumber per kalimat tidak sama dengan displayText scene "+scene.sceneId+". Audio dibatalkan agar naskah asli tetap aman.");
+  if(joinedTts!==ttsText)throw new Error("Teks fonetik per kalimat tidak sama dengan ttsText scene "+scene.sceneId+". Audio dibatalkan. "+safeDiff(ttsText,joinedTts));
+  if(scene.displayText&&joinedSource!==scene.displayText)throw new Error("Teks sumber per kalimat tidak sama dengan displayText scene "+scene.sceneId+". Audio dibatalkan agar naskah asli tetap aman. "+safeDiff(scene.displayText,joinedSource));
   return directions.map(item=>({text:item.text,speechMetadata:{style:sentenceStyle(scene,item)}}));
  }
  return [{text:ttsText,speechMetadata:{style:[cleanText(scene.voice_direction,700),cleanText(scene.deliveryStyle,240),"Emotion: "+cleanText(scene.emotion,40),"Speak natural Indonesian; read only the supplied transcript verbatim."].filter(Boolean).join(". ")}}];
