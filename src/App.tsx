@@ -446,7 +446,7 @@ function StoryEngine({ idea, initialRecord, onBack, onHome, onLibrary, onVoice }
 
 
 
-type VoiceScene = { sceneId: number; sentenceCount: number; role: string; displayText: string; ttsText: string; voiceName: string; voiceId: string; mainVoiceId: string; mainVoiceName: string; altVoiceId: string; altVoiceName: string; voiceSelection?: "main" | "alternate"; emotion: string; deliveryStyle: string; voice_direction: string; narrativeRole?: string; speakingRate: number; pitch: string; pauseAfterSec: number; needsReview?: boolean; reviewNotes?: string[]; sentenceDirections?: Array<{ sourceText: string; text: string; voice_direction?: string; deliveryStyle?: string; emotion?: string; speakingRate?: number; pitch?: string }>; appliedVoiceSettings?: { stability: number; style: number; similarityBoost: number; speed: number; profile: string }; audioDataUrl?: string; audioDurationSec?: number; sceneDurationSec?: number; status?: string; errorMessage?: string };
+type VoiceScene = { sceneId: number; sentenceCount: number; role: string; displayText: string; ttsText: string; voiceName: string; voiceId: string; mainVoiceId: string; mainVoiceName: string; altVoiceId: string; altVoiceName: string; voiceSelection?: "main" | "alternate"; emotion: string; deliveryStyle: string; voice_direction: string; narrativeRole?: string; speakingRate: number; pitch: string; pauseAfterSec: number; needsReview?: boolean; reviewNotes?: string[]; reviewAcknowledged?: boolean; durationMethod?: string; sentenceDirections?: Array<{ sourceText: string; text: string; voice_direction?: string; deliveryStyle?: string; emotion?: string; speakingRate?: number; pitch?: string }>; appliedVoiceSettings?: { stability: number; style: number; similarityBoost: number; speed: number; profile: string }; audioDataUrl?: string; audioDurationSec?: number; sceneDurationSec?: number; status?: string; errorMessage?: string };
 function formatDuration(seconds: number): string {
   const safe = Math.max(0, Math.round(seconds));
   const minutes = Math.floor(safe / 60);
@@ -463,7 +463,8 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
   const [batchProgress, setBatchProgress] = useState({ completed: 0, total: 0, failed: 0 });
   const [batchWaitSeconds, setBatchWaitSeconds] = useState(0);
   const [batchWaitReason, setBatchWaitReason] = useState("");
-  const audioReady = scenes.length > 0 && scenes.every(scene => Boolean(scene.audioDataUrl));
+  const audioReady = scenes.length > 0 && scenes.every(scene => Boolean(scene.audioDataUrl) && scene.status === "ready");
+  const reviewReady = scenes.every(scene => !scene.needsReview || Boolean(scene.reviewAcknowledged));
   const totalAudio = scenes.reduce((sum, scene) => sum + (scene.audioDurationSec || 0), 0);
   const transitionCount = Math.max(0, scenes.length - 1);
   const transitionBuffer = transitionCount * 0.5;
@@ -477,7 +478,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
       if (item.sceneId !== sceneId) return item;
       const isMain = voiceId === item.mainVoiceId;
       const voiceName = isMain ? item.mainVoiceName : item.altVoiceName;
-      return { ...item, voiceId, voiceName, voiceSelection: isMain ? "main" : "alternate", audioDataUrl: undefined, audioDurationSec: undefined, sceneDurationSec: undefined, status: "pending", errorMessage: undefined };
+      return { ...item, voiceId, voiceName, voiceSelection: isMain ? "main" : "alternate", audioDataUrl: undefined, audioDurationSec: undefined, sceneDurationSec: undefined, reviewAcknowledged: false, status: "pending", errorMessage: undefined };
     }));
   }
 
@@ -488,7 +489,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
       const response = await fetch("/api/audio-director", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ script, ideaTitle: idea.title, category, narrativeStyle }) });
       const payload = await response.json() as { scenes?: VoiceScene[]; error?: string; integrityVerified?: boolean };
       if (!response.ok || !Array.isArray(payload.scenes) || !payload.scenes.length || !payload.integrityVerified) throw new Error(payload.error || "AI Audio Director belum menghasilkan pemecahan scene yang valid.");
-      setScenes(payload.scenes.map(scene => ({ ...scene, status: "pending" })));
+      setScenes(payload.scenes.map(scene => ({ ...scene, status: "pending", reviewAcknowledged: false })));
       setBatchProgress({ completed: 0, total: payload.scenes.length, failed: 0 });
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Gagal menganalisis naskah."); }
     finally { setIsDirecting(false); }
@@ -506,8 +507,16 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
   }
 
   function retryDelayFromMessage(message: string): number {
-    const match = message.match(/retry in\\s+([0-9]+(?:\\.[0-9]+)?)s/i);
+    const match = message.match(/retry in\s+([0-9]+(?:\.[0-9]+)?)s/i);
     return match ? Math.ceil(Number(match[1])) + 2 : 60;
+  }
+
+  function syncBrowserDuration(sceneId: number, measuredDuration: number) {
+    if (!Number.isFinite(measuredDuration) || measuredDuration <= 0) return;
+    const exactDuration = Number(measuredDuration.toFixed(3));
+    setScenes(current => current.map(item => item.sceneId === sceneId && item.audioDataUrl && Math.abs((item.audioDurationSec || 0) - exactDuration) > 0.01
+      ? { ...item, audioDurationSec: exactDuration, durationMethod: "browser-audio-metadata" }
+      : item));
   }
 
   async function generateOneScene(sceneId: number): Promise<boolean> {
@@ -515,7 +524,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
     if (!scene) return false;
     setRenderingSceneIds(current => current.includes(sceneId) ? current : [...current, sceneId]);
     setApproved(false);
-    setScenes(current => current.map(item => item.sceneId === sceneId ? { ...item, status: "generating", errorMessage: undefined } : item));
+    setScenes(current => current.map(item => item.sceneId === sceneId ? { ...item, audioDataUrl: undefined, audioDurationSec: undefined, sceneDurationSec: undefined, reviewAcknowledged: false, status: "generating", errorMessage: undefined } : item));
     let lastMessage = "";
     try {
       for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -585,7 +594,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
   }
 
   function approveVo() {
-    if (!audioReady || isBusy) return;
+    if (!audioReady || !reviewReady || isBusy) return;
     setApproved(true);
     setError("");
   }
@@ -594,9 +603,10 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
     if (!approved || !audioReady) return;
     const timeline = scenes.map((scene, index) => ({
       ...scene,
-      sceneDurationSec: Number(((scene.audioDurationSec || 0) + (index === scenes.length - 1 ? 1.0 : 0.5)).toFixed(3))
+      sceneDurationSec: Number(((scene.audioDurationSec || 0) + (index === scenes.length - 1 ? closingBuffer : 0.5)).toFixed(3))
     }));
-    onDirector(script, Math.max(15, Number(estimatedVideoDuration.toFixed(1))), timeline);
+    const timelineDuration = timeline.reduce((sum, scene) => sum + (scene.sceneDurationSec || 0), 0);
+    onDirector(script, Number(timelineDuration.toFixed(3)), timeline);
   }
 
   return <div className="workspace-page voice-engine-page">
@@ -609,7 +619,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
       <section className="voice-action-panel"><div><span className="eyebrow">STEP 3A · SCENE & DELIVERY PLAN</span><h2>{scenes.length ? scenes.length + " scene siap diperiksa" : "Siapkan arahan suara"}</h2><p>Pemotongan hanya pada titik atau tanda tanya. Tidak memotong klausa, tidak menulis ulang naskah.</p></div><button className="button-primary" onClick={directScenes} disabled={isDirecting || isBusy}>{isDirecting ? "Gemma sedang menganalisis..." : scenes.length ? "Analisis ulang scene ↻" : "Buat pembagian scene ✦"}</button></section>
       {error && <div className="voice-error" role="alert" style={{ whiteSpace: "pre-line" }}>{error}</div>}
       {scenes.length > 0 && <>
-        <section className="voice-action-panel voice-tts-panel"><div><span className="eyebrow">STEP 3B · ELEVENLABS TTS</span><h2>Generate seluruh voice-over</h2><p>Satu tombol menjalankan antrean otomatis satu per satu. Scene berikutnya baru dimulai setelah proses scene sebelumnya selesai, lalu sistem memberi jeda aman 25 detik untuk menjaga batas Free Tier. Jika ElevenLabs meminta waktu tunggu lebih lama karena HTTP 429, sistem mengikuti waktu dari server dan mencoba ulang scene yang sama. Scene yang sudah berhasil tidak dibuat ulang; kegagalan non-rate-limit dicatat agar bisa diulang. Model: eleven_multilingual_v2. Peran, arahan, dan gaya dipetakan ke stability/style; rate diterapkan melalui speed; jeda SSML dimasukkan ke file audio. Pitch tidak memiliki kontrol langsung dan mengikuti karakter Voice ID.</p></div></section>
+        <section className="voice-action-panel voice-tts-panel"><div><span className="eyebrow">STEP 3B · ELEVENLABS TTS</span><h2>Generate seluruh voice-over</h2><p>Satu tombol menjalankan antrean otomatis satu per satu dengan jeda aman antarpermintaan. Jika ElevenLabs mengirim HTTP 429 dengan waktu tunggu, sistem membaca petunjuk retry dan mencoba ulang scene yang sama. Scene yang sudah berhasil tidak dibuat ulang. Model: eleven_multilingual_v2. Peran, arahan scene, dan arahan per kalimat dirangkum menjadi satu profil voice settings per scene; rate diterapkan melalui speed; jeda SSML dimasukkan ke file audio. Multilingual v2 tidak memberi kontrol pitch langsung, sehingga karakter pitch mengikuti Voice ID.</p></div></section>
         <section className="voice-summary"><div><strong>{scenes.length}</strong><span>SCENE</span></div><div><strong>{scenes.filter(scene => Boolean(scene.audioDataUrl)).length}/{scenes.length}</strong><span>VO BERHASIL</span></div><div><strong>{totalAudio.toFixed(2)}s</strong><span>TOTAL DURASI VO</span></div></section>
         <section className="voice-batch-actions">
           <button className="button-primary" onClick={generateAllVo} disabled={isBusy || audioReady}>{isGeneratingAll ? "Sedang generate semua VO..." : audioReady ? "Semua VO berhasil dibuat ✓" : scenes.some(scene => scene.audioDataUrl) ? "Lanjutkan Generate VO yang belum selesai" : "Generate Semua VO ♫"}</button>
@@ -622,11 +632,11 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
           <label className="voice-picker"><span>TOKOH SUARA · {scene.voiceSelection === "alternate" ? "ALTERNATIF OTOMATIS" : "UTAMA OTOMATIS"}</span><select value={scene.voiceId} onChange={event => changeVoice(scene.sceneId, event.target.value)} disabled={isBusy || approved}><option value={scene.mainVoiceId}>{scene.mainVoiceName} · Utama</option><option value={scene.altVoiceId}>{scene.altVoiceName} · Alternatif</option></select></label>
           <div className="voice-delivery"><span>PERAN: {scene.role || scene.narrativeRole || "scene"}</span><span>ARAHAN: {scene.voice_direction}</span><span>GAYA: {scene.deliveryStyle}</span><span>RATE: {scene.speakingRate.toFixed(2)}×</span><span>PITCH: mengikuti karakter Voice ID (tanpa kontrol langsung)</span>{scene.appliedVoiceSettings && <span>VOICE SETTINGS: {scene.appliedVoiceSettings.profile} · stability {scene.appliedVoiceSettings.stability.toFixed(2)} · style {scene.appliedVoiceSettings.style.toFixed(2)} · speed {scene.appliedVoiceSettings.speed.toFixed(2)}</span>}<span>VOICE: {scene.voiceName}</span><span>JEDA: {scene.pauseAfterSec.toFixed(2)}s</span></div>
           <details className="voice-json-details"><summary>Lihat JSON lengkap untuk ElevenLabs TTS</summary><pre>{JSON.stringify({ ...scene, audioDataUrl: undefined }, null, 2)}</pre></details>
-          {scene.needsReview && <div className="voice-error">Perlu pemeriksaan fonetik: {(scene.reviewNotes || []).join(" · ")}</div>}
-          {scene.audioDataUrl ? <><audio controls preload="none" src={scene.audioDataUrl} /><small>Durasi aktual {scene.audioDurationSec?.toFixed(2)} detik</small><button className="back-home voice-revision-button" onClick={() => generateOneScene(scene.sceneId)} disabled={isBusy || approved}>↻ Revisi VO Scene {String(scene.sceneId).padStart(2,"0")}</button></> : <small className="voice-pending">{scene.status === "generating" ? "Sedang membuat audio..." : scene.status === "error" ? "Generate VO scene ini gagal." : "Menunggu Generate Semua VO..."}</small>}{scene.status === "error" && <><div className="voice-scene-error-detail"><strong>Pesan kegagalan:</strong><span>{scene.errorMessage || "Penyebab belum tersedia dari server."}</span></div><button className="back-home voice-retry-button" onClick={() => generateOneScene(scene.sceneId)} disabled={isBusy || approved}>↻ Ulangi Generate VO Scene {String(scene.sceneId).padStart(2,"0")}</button></>}
+          {scene.needsReview && <><div className="voice-error">Perlu pemeriksaan fonetik: {(scene.reviewNotes || []).join(" · ") || "Dengarkan hasil audio untuk memastikan pelafalan istilah."}</div><label className="voice-review-ack"><input type="checkbox" checked={Boolean(scene.reviewAcknowledged)} onChange={event => { setApproved(false); setScenes(current => current.map(item => item.sceneId === scene.sceneId ? { ...item, reviewAcknowledged: event.target.checked } : item)); }} disabled={!scene.audioDataUrl || isBusy || approved} /><span>Saya sudah mendengarkan dan memeriksa pelafalan scene ini.</span></label></>}
+          {scene.audioDataUrl ? <><audio controls preload="metadata" src={scene.audioDataUrl} onLoadedMetadata={event => syncBrowserDuration(scene.sceneId, event.currentTarget.duration)} /><small>Durasi aktual {scene.audioDurationSec?.toFixed(2)} detik</small><button className="back-home voice-revision-button" onClick={() => generateOneScene(scene.sceneId)} disabled={isBusy || approved}>↻ Revisi VO Scene {String(scene.sceneId).padStart(2,"0")}</button></> : <small className="voice-pending">{scene.status === "generating" ? "Sedang membuat audio..." : scene.status === "error" ? "Generate VO scene ini gagal." : "Menunggu Generate Semua VO..."}</small>}{scene.status === "error" && <><div className="voice-scene-error-detail"><strong>Pesan kegagalan:</strong><span>{scene.errorMessage || "Penyebab belum tersedia dari server."}</span></div><button className="back-home voice-retry-button" onClick={() => generateOneScene(scene.sceneId)} disabled={isBusy || approved}>↻ Ulangi Generate VO Scene {String(scene.sceneId).padStart(2,"0")}</button></>}
         </article>)}</section>
         {audioReady && <section className="voice-handoff">
-          {!approved ? <><strong>Semua VO berhasil dibuat · Siap didengarkan dan disetujui</strong><p>Dengarkan setiap scene. Jika ada yang kurang cocok, gunakan tombol Revisi VO tepat di bawah audio scene tersebut.</p><button className="button-primary" onClick={approveVo} disabled={isBusy}>Setujui Semua VO ✓</button></> :
+          {!approved ? <><strong>Semua VO berhasil dibuat · Siap didengarkan dan disetujui</strong><p>Dengarkan setiap scene. Jika ada catatan fonetik, periksa audio lalu centang konfirmasi pada scene tersebut. {reviewReady ? "Semua catatan sudah ditinjau." : "Persetujuan terkunci sampai semua catatan fonetik ditinjau."} Jika ada yang kurang cocok, gunakan tombol Revisi VO.</p><button className="button-primary" onClick={approveVo} disabled={isBusy || !reviewReady}>Setujui Semua VO ✓</button></> :
           <><strong>Rangkuman Durasi Video · VO disetujui</strong><div className="voice-duration-breakdown"><div><span>Total durasi VO</span><strong>{formatDuration(totalAudio)}</strong></div><div><span>Jumlah scene</span><strong>{scenes.length}</strong></div><div><span>Buffer perpindahan ({transitionCount} × 0,5 detik)</span><strong>+{transitionBuffer.toFixed(2)} detik</strong></div><div><span>Buffer penutup</span><strong>+1,00 detik</strong></div><div className="voice-duration-total"><span>Estimasi total durasi video</span><strong>{formatDuration(estimatedVideoDuration)} <small>({estimatedVideoDuration.toFixed(2)} detik)</small></strong></div></div><p>Estimasi dihitung dari durasi MP3 aktual, buffer 0,5 detik pada setiap perpindahan scene, dan 1 detik untuk penutup.</p><button className="back-home" onClick={() => setApproved(false)}>Kembali untuk revisi VO</button><button className="button-primary" onClick={continueToDirector}>Lanjut ke Fase 4 · AI Director →</button></>}
         </section>}
       </>}
