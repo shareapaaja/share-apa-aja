@@ -854,3 +854,13 @@ button:focus-visible,a:focus-visible,input:focus-visible{
 .voice-rate-limit-notice strong{font-weight:800}
 .voice-rate-limit-notice span{font-variant-numeric:tabular-nums}
 @media(max-width:650px){.voice-rate-limit-notice{font-size:12px;padding:12px}}
+
+
+/* Android-first CapCut handoff controls */
+.voice-capcut-button{display:flex;width:100%;margin:10px 0 4px;min-height:44px}
+.director-result-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.director-result-actions .button-primary{white-space:nowrap}
+@media(max-width:720px){
+  .director-result-actions{width:100%;align-items:stretch;flex-direction:column}
+  .director-result-actions .button-primary{width:100%;white-space:normal}
+}
