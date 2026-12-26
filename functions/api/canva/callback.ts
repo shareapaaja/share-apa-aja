@@ -1,4 +1,4 @@
-import { canvaOauthCookieName, canvaSessionCookieName, clearCookie, cookieValue, json, seal, unseal, writeCanvaSession, type CanvaEnv } from "../../lib/canva";
+import { canvaOauthCookieName, clearCookie, cookieValue, json, unseal, writeCanvaSession, type CanvaEnv } from "../../lib/canva";
 type OAuthState = { state: string; verifier: string; redirectUri: string; createdAt: number };
 export const onRequestGet: PagesFunction<CanvaEnv> = async ({ request, env }) => {
   if (!env.CANVA_CLIENT_ID || !env.CANVA_CLIENT_SECRET || !env.CANVA_SESSION_SECRET) return json({ error: "Konfigurasi Canva belum lengkap." }, 503);
@@ -16,5 +16,8 @@ export const onRequestGet: PagesFunction<CanvaEnv> = async ({ request, env }) =>
     return new Response(null, { status: 302, headers: { Location: "/?canva=error", "Set-Cookie": clearCookie(canvaOauthCookieName()), "Cache-Control": "no-store" } });
   }
   const sessionCookie = await writeCanvaSession({ accessToken: payload.access_token, refreshToken: payload.refresh_token, expiresAt: Date.now() + Number(payload.expires_in || 14400) * 1000, scope: payload.scope }, env);
-  return new Response(null, { status: 302, headers: { Location: "/?canva=connected", "Set-Cookie": [sessionCookie, clearCookie(canvaOauthCookieName())].join(", "), "Cache-Control": "no-store" } });
+  const headers = new Headers({ Location: "/?canva=connected", "Cache-Control": "no-store" });
+  headers.append("Set-Cookie", sessionCookie);
+  headers.append("Set-Cookie", clearCookie(canvaOauthCookieName()));
+  return new Response(null, { status: 302, headers });
 };
