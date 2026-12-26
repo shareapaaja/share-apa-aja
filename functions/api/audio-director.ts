@@ -1,3 +1,4 @@
+import { getCategoryVoicePreset } from "../../src/categoryVoicePresets";
 interface Env { AI?: { run: (model: string, input: Record<string, unknown>) => Promise<any> } }
 const MODEL = "@cf/google/gemma-4-26b-a4b-it";
 function json(data: unknown, status=200): Response { return new Response(JSON.stringify(data), {status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}}); }
@@ -173,7 +174,7 @@ ARAHAN SUARA:
   Backend menghitung pitch deterministik berdasarkan kategori dan role. Jangan gunakan pitch dari model sebagai otoritas.
 - speakingRate angka 0.85–1.15; pitch natural/low/slightly-high sebagai petunjuk tekstual.
 - pauseAfterSec angka 0.2–1.2 untuk jeda antar-scene (bukan jeda internal).
-- Pilih voiceName "Charon" sebagai default.
+- voiceName harus mengikuti tokoh utama dari CATEGORY_VOICE_PRESETS berdasarkan kategori. Backend akan menetapkan voiceName deterministik; jangan memilih suara lain.
 FORMAT OUTPUT WAJIB:
 {"scenes":[{"sceneId":1,"role":"hook","displayText":"teks sumber persis","ttsText":"teks fonetik untuk dibaca","voiceName":"Charon","voice_direction":"arahan umum scene","deliveryStyle":"gaya","emotion":"curious","speakingRate":1.0,"pitch":"natural","pauseAfterSec":0.45,"sentenceDirections":[{"sourceText":"kalimat sumber persis","text":"kalimat fonetik untuk TTS","voice_direction":"arahan bahasa Inggris khusus kalimat","deliveryStyle":"gaya kalimat","emotion":"curious","speakingRate":1.0,"pitch":"natural"}],"needsReview":false,"reviewNotes":[]}]}
 Setiap scene maksimal dua kalimat. Satu sentenceDirections untuk setiap kalimat sumber. Jangan menulis prosa di luar JSON. Jika pelafalan tidak pasti, pertahankan kata asli dan tandai needsReview=true beserta reviewNotes.`;
@@ -205,7 +206,7 @@ Setiap scene maksimal dua kalimat. Satu sentenceDirections untuk setiap kalimat 
      : /[\\/&]/.test(ttsText)
       ? ["Masih ada simbol garis miring atau ampersand pada ttsText."]
       : [];
-  return {sceneId:source.sceneId,role:source.role,sentenceCount:source.sentences.length,displayText:source.displayText,ttsText,voiceName:clean(tag.voiceName,50)||"Charon",voice_direction:clean(tag.voice_direction,700)||fallbackDirection(category,narrativeStyle,source.role,emotion),deliveryStyle:clean(tag.deliveryStyle,240)||"natural, expressive Indonesian narration",emotion,speakingRate:calculateSpeakingRate(category,source.role,source.displayText),pitch:calculatePitch(category,source.role),pauseAfterSec:Math.max(.2,Math.min(1.2,Number(tag.pauseAfterSec)||.45)),sentenceDirections:directions,needsReview,reviewNotes};
+  return {sceneId:source.sceneId,role:source.role,sentenceCount:source.sentences.length,displayText:source.displayText,ttsText,voiceName:getCategoryVoicePreset(category).voiceName,voice_direction:clean(tag.voice_direction,700)||fallbackDirection(category,narrativeStyle,source.role,emotion),deliveryStyle:clean(tag.deliveryStyle,240)||"natural, expressive Indonesian narration",emotion,speakingRate:calculateSpeakingRate(category,source.role,source.displayText),pitch:calculatePitch(category,source.role),pauseAfterSec:Math.max(.2,Math.min(1.2,Number(tag.pauseAfterSec)||.45)),sentenceDirections:directions,needsReview,reviewNotes};
  });
  if(scenes.some((s:any)=>s.sentenceDirections.length>2))return json({error:"Validasi gagal: maksimal dua kalimat per scene."},500);
  if(scenes.map((s:any)=>s.displayText).join("")!==script)return json({error:"Pemeriksaan integritas gagal: displayText tidak identik dengan naskah sumber."},500);
