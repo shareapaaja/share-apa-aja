@@ -1,3 +1,4 @@
+import { GEMINI_PREBUILT_VOICES } from "../../src/categoryVoicePresets";
 interface Env { GEMINI_API_KEY?: string; }
 interface SentenceDirection {
  sourceText: string; text: string; voice_direction?: string; deliveryStyle?: string; emotion?: string;
@@ -54,12 +55,14 @@ export const onRequestPost:PagesFunction<Env>=async({request,env})=>{
  const scenes:UIScenePayload[]=Array.isArray(body?.scenes)?body.scenes:[];
  if(scenes.length!==1)return json({error:"Step 3B saat ini menerima tepat satu scene per permintaan."},400);
  const scene=scenes[0];
+ const requestedVoice=cleanText(scene.voiceName,50)||"Charon";
+ const voiceName=(GEMINI_PREBUILT_VOICES as readonly string[]).includes(requestedVoice)?requestedVoice:"Charon";
  if(!Number.isInteger(scene.sceneId)||typeof scene.ttsText!=="string"||!scene.ttsText.trim()||scene.ttsText.length>1800)return json({error:"Scene tidak memiliki ttsText valid atau melebihi 1.800 karakter."},400);
  try{
   const parts=buildParts(scene);
   const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent",{
    method:"POST",headers:{"content-type":"application/json","x-goog-api-key":env.GEMINI_API_KEY!},
-   body:JSON.stringify({contents:[{role:"user",parts}],generationConfig:{responseModalities:["AUDIO"],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:cleanText(scene.voiceName,50)||"Charon"}}}}})
+   body:JSON.stringify({contents:[{role:"user",parts}],generationConfig:{responseModalities:["AUDIO"],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName}}}}})
   });
   if(!response.ok){const detail=(await response.text()).slice(0,700);throw new Error("Gemini TTS gagal pada scene "+scene.sceneId+" (HTTP "+response.status+"): "+detail);}
   const payload:any=await response.json(),audio=extractAudio(payload);
