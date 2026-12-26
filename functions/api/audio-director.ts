@@ -6,7 +6,7 @@ function clean(v: unknown, n:number): string { return typeof v==="string" ? v.tr
 function applyPhoneticDictionary(value:string):string {
  // Keep displayText/sourceText untouched; this normalized text is only for ElevenLabs TTS.
  // Match the standalone acronym, including forms such as "AI-nya", without changing words like "air".
- return value.replace(/\\bAI\\b/gi, "Ei-Ai");
+ return value.replace(/\bAI\b/gi, "Ei-Ai");
 }
 function splitSentences(source:string): string[] {
  const out:string[]=[]; let start=0;
