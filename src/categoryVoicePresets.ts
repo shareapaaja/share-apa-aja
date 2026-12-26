@@ -32,7 +32,7 @@ const aliases: Record<string, string> = {
 };
 
 export function getCategoryVoicePreset(category: string, narrativeStyle = "Natural", ideaTitle = ""): CategoryVoicePreset & { mainVoiceId: string; mainVoiceName: string; selectedBy: "main" | "alternate" } {
-  const value = category.toLowerCase().replace(/\\s+/g, " ").trim();
+  const value = category.toLowerCase().replace(/\s+/g, " ").trim();
   const key = aliases[value] || Object.keys(CATEGORY_VOICE_PRESETS).find(name => name.toLowerCase() === value);
   const preset = (key && CATEGORY_VOICE_PRESETS[key]) || CATEGORY_VOICE_PRESETS["Gaya Hidup"];
   const seed = (key || category) + "|" + narrativeStyle.toLowerCase() + "|" + ideaTitle.toLowerCase();
