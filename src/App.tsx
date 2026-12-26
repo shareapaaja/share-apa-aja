@@ -462,6 +462,8 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
   const [approved, setApproved] = useState(false);
   const [error, setError] = useState("");
   const [batchProgress, setBatchProgress] = useState({ completed: 0, total: 0, failed: 0 });
+  const [batchWaitSeconds, setBatchWaitSeconds] = useState(0);
+  const [batchWaitReason, setBatchWaitReason] = useState("");
   const audioReady = scenes.length > 0 && scenes.every(scene => Boolean(scene.audioDataUrl));
   const totalAudio = scenes.reduce((sum, scene) => sum + (scene.audioDurationSec || 0), 0);
   const transitionCount = Math.max(0, scenes.length - 1);
@@ -483,28 +485,60 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
     finally { setIsDirecting(false); }
   }
 
+  async function waitWithCountdown(seconds: number, reason: string): Promise<void> {
+    const total = Math.max(1, Math.min(180, Math.ceil(seconds)));
+    setBatchWaitReason(reason);
+    for (let remaining = total; remaining > 0; remaining -= 1) {
+      setBatchWaitSeconds(remaining);
+      await new Promise(resolve => window.setTimeout(resolve, 1000));
+    }
+    setBatchWaitSeconds(0);
+    setBatchWaitReason("");
+  }
+
+  function retryDelayFromMessage(message: string): number {
+    const match = message.match(/retry in\\s+([0-9]+(?:\\.[0-9]+)?)s/i);
+    return match ? Math.ceil(Number(match[1])) + 2 : 60;
+  }
+
   async function generateOneScene(sceneId: number): Promise<boolean> {
     const scene = scenes.find(item => item.sceneId === sceneId);
     if (!scene) return false;
     setRenderingSceneIds(current => current.includes(sceneId) ? current : [...current, sceneId]);
     setApproved(false);
     setScenes(current => current.map(item => item.sceneId === sceneId ? { ...item, status: "generating", errorMessage: undefined } : item));
+    let lastMessage = "";
     try {
-      const response = await fetch("/api/audio-generate", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ scenes: [{
-          sceneId: scene.sceneId, displayText: scene.displayText, role: scene.role, ttsText: scene.ttsText,
-          voiceName: scene.voiceName, pauseAfterSec: scene.pauseAfterSec, emotion: scene.emotion,
-          deliveryStyle: scene.deliveryStyle, voice_direction: scene.voice_direction, narrativeRole: scene.narrativeRole,
-          speakingRate: scene.speakingRate, pitch: scene.pitch, sentenceDirections: scene.sentenceDirections
-        }] })
-      });
-      const payload = await response.json() as { scenes?: Array<{ sceneId: number; audioDataUrl: string; audioDurationSec: number; sceneDurationSec: number }>; error?: string };
-      if (!response.ok || !Array.isArray(payload.scenes) || !payload.scenes.length) throw new Error(payload.error || `Gemini TTS belum berhasil membuat audio untuk Scene ${sceneId}.`);
-      const rendered = payload.scenes[0];
-      setScenes(current => current.map(item => item.sceneId === sceneId ? { ...item, ...rendered, status: "ready" } : item));
-      return true;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+          const response = await fetch("/api/audio-generate", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ scenes: [{
+              sceneId: scene.sceneId, displayText: scene.displayText, role: scene.role, ttsText: scene.ttsText,
+              voiceName: scene.voiceName, pauseAfterSec: scene.pauseAfterSec, emotion: scene.emotion,
+              deliveryStyle: scene.deliveryStyle, voice_direction: scene.voice_direction, narrativeRole: scene.narrativeRole,
+              speakingRate: scene.speakingRate, pitch: scene.pitch, sentenceDirections: scene.sentenceDirections
+            }] })
+          });
+          const payload = await response.json() as { scenes?: Array<{ sceneId: number; audioDataUrl: string; audioDurationSec: number; sceneDurationSec: number }>; error?: string };
+          if (!response.ok || !Array.isArray(payload.scenes) || !payload.scenes.length) {
+            throw new Error(payload.error || `Gemini TTS belum berhasil membuat audio untuk Scene ${sceneId}.`);
+          }
+          const rendered = payload.scenes[0];
+          setScenes(current => current.map(item => item.sceneId === sceneId ? { ...item, ...rendered, status: "ready", errorMessage: undefined } : item));
+          return true;
+        } catch (reason) {
+          lastMessage = reason instanceof Error ? reason.message : `Gagal membuat audio Scene ${sceneId}.`;
+          if (/HTTP 429|RESOURCE_EXHAUSTED|rate limit|retry in/i.test(lastMessage) && attempt < 2) {
+            const waitSeconds = retryDelayFromMessage(lastMessage);
+            await waitWithCountdown(waitSeconds, `Batas permintaan Gemini tercapai. Scene ${sceneId} akan dicoba ulang otomatis.`);
+            continue;
+          }
+          throw new Error(lastMessage);
+        }
+      }
+      throw new Error(lastMessage || `Gemini TTS gagal membuat Scene ${sceneId} setelah beberapa percobaan.`);
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : `Gagal membuat audio Scene ${sceneId}.`;
       setScenes(current => current.map(item => item.sceneId === sceneId ? { ...item, status: "error", errorMessage: message } : item));
@@ -521,21 +555,22 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
     if (!pendingIds.length) return;
     setIsGeneratingAll(true); setApproved(false); setError("");
     setBatchProgress({ completed: 0, total: pendingIds.length, failed: 0 });
-    let cursor = 0;
     let completed = 0;
     let failed = 0;
-    const worker = async () => {
-      while (cursor < pendingIds.length) {
-        const sceneId = pendingIds[cursor++];
+    try {
+      for (let index = 0; index < pendingIds.length; index += 1) {
+        if (index > 0) {
+          await waitWithCountdown(25, "Jeda aman antarpermintaan Gemini untuk menjaga batas Free Tier.");
+        }
+        const sceneId = pendingIds[index];
         const ok = await generateOneScene(sceneId);
         completed += 1;
         if (!ok) failed += 1;
         setBatchProgress({ completed, total: pendingIds.length, failed });
       }
-    };
-    try {
-      await Promise.all(Array.from({ length: Math.min(2, pendingIds.length) }, () => worker()));
     } finally {
+      setBatchWaitSeconds(0);
+      setBatchWaitReason("");
       setIsGeneratingAll(false);
     }
   }
