@@ -1,4 +1,4 @@
-import { canvaConfigured, clearCookie, getCanvaSession, json, writeCanvaSession, type CanvaEnv } from "../../lib/canva";
+import { canvaConfigured, getCanvaSession, json, type CanvaEnv } from "../../lib/canva";
 import { checkCanvaCapability } from "../../lib/canva";
 export const onRequestGet: PagesFunction<CanvaEnv> = async ({ request, env }) => {
   if (!canvaConfigured(env)) return json({ configured: false, connected: false, canGenerate: false, message: "Aplikasi Canva belum dikonfigurasi di Cloudflare Preview." });
