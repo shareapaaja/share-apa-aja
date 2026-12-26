@@ -31,8 +31,8 @@ function mapVoiceSettings(scene:UIScenePayload):MappedVoiceSettings{
  else if(serious&&expressive){
   const rolePrefersExpressive=/hook|payoff|climax|opening|closing/.test(role);
   profile=rolePrefersExpressive?"expressive":"credible";
-  stability=rolePrefersExpressive?.35:.65;
-  styleValue=rolePrefersExpressive?.45:.15;
+  stability=rolePrefersExpressive ? .35 : .65;
+  styleValue=rolePrefersExpressive ? .45 : .15;
  }
  const speed=Math.max(.7,Math.min(1.2,Number(scene.speakingRate)||1));
  return {stability,style:styleValue,similarityBoost:.75,speed,profile};
@@ -71,7 +71,7 @@ export const onRequestPost:PagesFunction<Env>=async({request,env})=>{
   const speechText=buildSpeechText(scene);
   if(!speechText)throw new Error("Teks TTS kosong.");
   const pauseAfterSec=Math.max(0,Math.min(3,Number.isFinite(Number(scene.pauseAfterSec))?Number(scene.pauseAfterSec):0));
-  const finalSpeechText=pauseAfterSec>0?speechText+" <break time=\\""+pauseAfterSec.toFixed(2)+"s\\" />":speechText;
+  const finalSpeechText=pauseAfterSec>0?speechText+' <break time="'+pauseAfterSec.toFixed(2)+'s" />':speechText;
   const mapped=mapVoiceSettings(scene);
   const response=await fetch("https://api.elevenlabs.io/v1/text-to-speech/"+encodeURIComponent(selectedVoice.voiceId)+"?output_format=mp3_44100_128",{
    method:"POST",headers:{"content-type":"application/json","xi-api-key":env.ELEVENLABS_API_KEY},
