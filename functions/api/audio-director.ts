@@ -76,7 +76,7 @@ function calculateSpeakingRate(category:string,role:string,sourceText:string):nu
  if(r==="hook")return clampRate(profile.hook);
  if(r==="payoff")return clampRate(profile.payoff);
  const dense=/\\d|%|persen|tahun|statistik|adenosin|reseptor|metabolisme|hormon|neuron|enzim|molekul|protein|kafein|medis|ilmiah/i.test(sourceText);
- return clampRate(profile.body-(r==="explanation"&&dense?.02:0));
+ return clampRate(profile.body-(r==="explanation"&&dense ? 0.02 : 0));
 }
 function fallbackDirection(category:string,style:string,role:string,emotion:string):string {
  const c=category.toLowerCase(); let base="Use a natural, engaging Indonesian voice.";
