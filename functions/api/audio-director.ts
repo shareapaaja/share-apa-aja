@@ -6,7 +6,7 @@ function clean(v: unknown, n:number): string { return typeof v==="string" ? v.tr
 function applyPhoneticDictionary(value:string):string {
  // Keep displayText/sourceText untouched; this normalized text is only for ElevenLabs TTS.
  // Match the standalone acronym, including forms such as "AI-nya", without changing words like "air".
- return value.replace(/\bAI\b/gi, "Ei-Ai");
+ return value.replace(/\bAI\b/gi, "Ei-Ai").replace(/\bE[\s-]+I\b/gi, "Ei-Ai");
 }
 function splitSentences(source:string): string[] {
  const out:string[]=[]; let start=0;
@@ -134,13 +134,13 @@ KONTEKS: kategori ${category}; persona narasi Fase 2 ${narrativeStyle}.
 PERSONA KATEGORI: Alam/Perjalanan = takjub, sinematik, tenang; Fesyen/Kecantikan/Gaya Hidup/Makanan = akrab, modern, stylish; Hewan/Humor = ceria, hangat, ekspresif; Kesehatan/Kebugaran/AI/Ekonomi/Berita = kredibel, tajam, meyakinkan; Olahraga/Seni/Tarian = energik, passionate, membumi.
 PERSONA GAYA: Object POV = intim dan karakterful; Detective/Mystery = investigatif dan suspenseful; Contrarian = tegas, ringkas, berbasis fakta; Raw Slice-of-Life = jujur, santai, sedikit jenaka. Gabungkan persona kategori dan gaya.
 KAMUS FONETIK OTOMATIS KHUSUS ttsText:
-1. Singkatan Inggris dieja dengan nama huruf yang mudah dibaca penutur Indonesia: AI menjadi E-I, VO menjadi Vi-O, DNA menjadi Di-En-E. Akronim yang lazim dibaca sebagai kata (mis. NASA) tetap sebagai kata.
+1. Singkatan Inggris dieja dengan nama huruf yang mudah dibaca penutur Indonesia: AI menjadi Ei-Ai, VO menjadi Vi-O, DNA menjadi Di-En-E. Akronim yang lazim dibaca sebagai kata (mis. NASA) tetap sebagai kata.
 2. Kata Inggris yang terselip dalam kalimat Indonesia diubah ke ejaan fonetik Indonesia yang paling mendekati bunyinya (mis. feedback menjadi fidbek, mindset menjadi mainset, update menjadi apdet). Jangan mengubah nama diri, merek, atau istilah teknis yang tidak memiliki pelafalan aman; tandai needsReview.
 3. Angka, tahun, nominal mata uang, desimal, dan persentase ditulis sebagai kata yang diucapkan lengkap. Pertahankan nilai matematis persis; jangan membulatkan atau mengubah satuan.
 4. Gunakan é secara selektif untuk memberi petunjuk vokal e-taling pada istilah medis/serapan bila membantu.
 5. Jangan sisakan simbol garis miring atau ampersand; ubah sesuai makna menjadi kata seperti "atau" dan "dan".
 6. Aturan ini HANYA untuk ttsText. displayText dan sourceText setiap kalimat wajib identik karakter demi karakter dengan naskah input. Jangan menaruh instruksi performa ke dalam teks yang diucapkan.
-7. ttsText boleh memiliki tanda baca prosodik/elipsis yang membantu pembacaan, tetapi tidak boleh mengubah makna atau menambah/menghapus klaim. sentenceDirections.ttsText jika digabung wajib sama persis dengan ttsText scene.
+7. ttsText boleh memiliki tanda baca prosodik/elipsis yang membantu pembacaan, tetapi tidak boleh mengubah makna atau menambah/menghapus klaim. sentenceDirections.text jika digabung wajib sama persis dengan ttsText scene.
 ARAHAN SUARA:
 - Buat arahan bahasa Inggris yang spesifik untuk setiap kalimat: emosi, tempo, pitch/intonasi, penekanan, jeda alami.
 - Gunakan speech metadata style untuk arahan performa; jeda sesaat boleh ditandai di ttsText dengan tanda baca atau tag <short pause>/<long pause> bila benar-benar diperlukan.
@@ -189,7 +189,16 @@ Setiap scene maksimal dua kalimat. Satu sentenceDirections untuk setiap kalimat 
   const candidate=typeof result?.response==="string"?result.response:typeof result?.choices?.[0]?.message?.content==="string"?result.choices[0].message.content:"";
   parsed=parseModelObject(candidate);
  }catch{parsed=null;parseFallback=true;}
+ if(parseFallback)return json({error:"AI Audio Director gagal menghasilkan JSON yang valid. Belum ada scene yang dibuat agar teks fonetik tidak ditebak atau diproses dengan fallback.",deterministicFallback:true},502);
  const modelScenes=Array.isArray(parsed?.scenes)?parsed.scenes:[];
+ if(modelScenes.length!==sourceScenes.length)return json({error:"Jumlah scene dari Gemma tidak cocok dengan pembagian naskah. Silakan analisis ulang; audio belum dibuat.",deterministicFallback:false},502);
+ for(const source of sourceScenes){
+  const candidate=modelScenes.find((x:any)=>Number(x.sceneId)===source.sceneId);
+  const proposed=Array.isArray(candidate?.sentenceDirections)?candidate.sentenceDirections:[];
+  if(proposed.length!==source.sentences.length||proposed.some((x:any,j:number)=>x?.sourceText!==source.sentences[j]||typeof x.text!=="string"||!x.text.trim())){
+   return json({error:"Arahan fonetik per kalimat tidak lengkap atau tidak cocok dengan naskah sumber pada Scene "+source.sceneId+". Silakan analisis ulang; audio belum dibuat.",deterministicFallback:false},502);
+  }
+ }
  const scenes=sourceScenes.map((source,i)=>{
   const tag=modelScenes.find((x:any)=>Number(x.sceneId)===source.sceneId)||{};
   const proposed=Array.isArray(tag.sentenceDirections)?tag.sentenceDirections:[];
@@ -199,24 +208,26 @@ Setiap scene maksimal dua kalimat. Satu sentenceDirections untuk setiap kalimat 
    return {sourceText,text:validSource&&typeof item.text==="string"&&item.text.trim()?item.text:sourceText,voice_direction:clean(item.voice_direction,700)||fallbackDirection(category,narrativeStyle,source.role,"curious"),deliveryStyle:clean(item.deliveryStyle,240)||"natural, clear Indonesian narration",emotion:clean(item.emotion,40)||"curious",speakingRate:calculateSpeakingRate(category,source.role,sourceText),pitch:calculatePitch(category,source.role)};
   });
   const directionsValid=proposed.length===source.sentences.length&&proposed.every((x:any,j:number)=>x?.sourceText===source.sentences[j]&&typeof x.text==="string"&&x.text.trim());
+  const directionJoined=directions.map((x:any)=>x.text||"").join("");
+  const modelTextMatches=typeof tag.ttsText==="string"&&tag.ttsText===directionJoined;
   const normalizedDirections=directions.map((item:any)=>({...item,text:applyPhoneticDictionary(item.text)}));
-  const rawTtsText=directionsValid&&typeof tag.ttsText==="string"&&directions.map((x:any)=>x.text).join("")===tag.ttsText?tag.ttsText:directions.map((x:any)=>x.text).join("");
-  const ttsText=applyPhoneticDictionary(rawTtsText);
-  const needsReview=Boolean(tag.needsReview)||!directionsValid||/[0-9]/.test(ttsText)||/[\\/&]/.test(ttsText);
+  const ttsText=applyPhoneticDictionary(directionJoined);
+  const hasDigits=/[0-9]/.test(ttsText);
+  const hasUnsupportedSymbols=/[\\/&]/.test(ttsText);
+  const needsReview=Boolean(tag.needsReview)||!directionsValid||!modelTextMatches||hasDigits||hasUnsupportedSymbols;
   const emotion=clean(tag.emotion,40)||"curious";
-  const reviewNotes=Array.isArray(tag.reviewNotes)
-   ? tag.reviewNotes.filter((x:any)=>typeof x==="string").slice(0,5)
-   : !directionsValid
-    ? ["Arahan fonetik per kalimat perlu diperiksa; teks sumber tetap dipertahankan."]
-    : /[0-9]/.test(ttsText)
-     ? ["Masih ada angka numerik pada ttsText; periksa ejaan angka."]
-     : /[\\/&]/.test(ttsText)
-      ? ["Masih ada simbol garis miring atau ampersand pada ttsText."]
-      : [];
+  const reviewNotes=Array.isArray(tag.reviewNotes)?tag.reviewNotes.filter((x:any)=>typeof x==="string").slice(0,5):[];
+  if(!modelTextMatches)reviewNotes.push("Teks fonetik scene tidak sama dengan gabungan arahan per kalimat; sistem memakai gabungan per kalimat.");
+  if(hasDigits)reviewNotes.push("Masih ada angka numerik pada ttsText; periksa ejaan angka.");
+  if(hasUnsupportedSymbols)reviewNotes.push("Masih ada simbol garis miring atau ampersand pada ttsText.");
+  if(Boolean(tag.needsReview)&&reviewNotes.length===0)reviewNotes.push("Gemma menandai pelafalan scene ini perlu diperiksa.");
+  reviewNotes.splice(5);
   const voicePreset=getCategoryVoicePreset(category,narrativeStyle,clean(body?.ideaTitle,200));
   return {sceneId:source.sceneId,role:source.role,sentenceCount:source.sentences.length,displayText:source.displayText,ttsText,voiceId:voicePreset.voiceId,voiceName:voicePreset.voiceName,voiceSelection:voicePreset.selectedBy,altVoiceId:voicePreset.altVoiceId,altVoiceName:voicePreset.altVoiceName,voice_direction:clean(tag.voice_direction,700)||fallbackDirection(category,narrativeStyle,source.role,emotion),deliveryStyle:clean(tag.deliveryStyle,240)||"natural, expressive Indonesian narration",emotion,speakingRate:calculateSpeakingRate(category,source.role,source.displayText),pitch:calculatePitch(category,source.role),pauseAfterSec:Math.max(.2,Math.min(1.2,Number(tag.pauseAfterSec)||.45)),sentenceDirections:normalizedDirections,needsReview,reviewNotes};
  });
  if(scenes.some((s:any)=>s.sentenceDirections.length>2))return json({error:"Validasi gagal: maksimal dua kalimat per scene."},500);
+ const oversizedScene=scenes.find((s:any)=>s.ttsText.length>1800);
+ if(oversizedScene)return json({error:"Scene "+oversizedScene.sceneId+" melebihi batas 1.800 karakter ElevenLabs. Naskah perlu diringkas pada Fase 2 sebelum audio dibuat."},422);
  if(scenes.map((s:any)=>s.displayText).join("")!==script)return json({error:"Pemeriksaan integritas gagal: displayText tidak identik dengan naskah sumber."},500);
  if(scenes.some((s:any)=>s.sentenceDirections.map((d:any)=>d.sourceText).join("")!==s.displayText||s.sentenceDirections.map((d:any)=>d.text).join("")!==s.ttsText))return json({error:"Pemeriksaan integritas arahan kalimat gagal."},500);
  return json({scenes,integrityVerified:true,sceneCount:scenes.length,sourceSentenceCount:sentences.length,splitRule:"period-or-question-mark-only",deterministicFallback:parseFallback,model:MODEL});
