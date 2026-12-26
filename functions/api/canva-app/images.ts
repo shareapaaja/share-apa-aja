@@ -1,0 +1,42 @@
+import { canvaAppJson, verifyCanvaAppUser, type CanvaAppEnv } from "../../lib/canva-app-auth";
+
+type RenderedImage = {
+  id: string;
+  sceneId: number;
+  shotId: string;
+  assetId: string;
+  jobId: string;
+  imageUrl: string;
+  createdAt: string;
+  expiresAt: string;
+};
+
+export const onRequestGet: PagesFunction<CanvaAppEnv> = async ({ request, env }) => {
+  const user = await verifyCanvaAppUser(request, env);
+  if (!user) return canvaAppJson({ error: "Hubungkan Canva ke Share Apa Aja Studio terlebih dahulu." }, 401);
+  if (!env.CANVA_APP_IMAGES) return canvaAppJson({
+    images: [],
+    storageReady: false,
+    message: "Koneksi berhasil. Penyimpanan daftar gambar Preview belum dikonfigurasi.",
+  }, 503);
+
+  try {
+    const listed = await env.CANVA_APP_IMAGES.list({ prefix: "rendered-image:", limit: 100 });
+    const records = await Promise.all(listed.keys.map(async (key) => {
+      const value = await env.CANVA_APP_IMAGES!.get<RenderedImage>(key.name, "json");
+      return value;
+    }));
+    const now = Date.now();
+    const images = records
+      .filter((item): item is RenderedImage => Boolean(item && item.id && item.shotId && item.imageUrl && Date.parse(item.expiresAt) > now))
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    return canvaAppJson({
+      images,
+      storageReady: true,
+      hasMore: !listed.list_complete,
+      message: images.length ? `${images.length} gambar Fase 4 tersedia.` : "Belum ada gambar Fase 4 yang tersinkron. Render gambar di Fase 4 setelah koneksi Canva aktif.",
+    });
+  } catch {
+    return canvaAppJson({ error: "Daftar gambar Fase 4 gagal dibaca dari penyimpanan Preview." }, 500);
+  }
+};
