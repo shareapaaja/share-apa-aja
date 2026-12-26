@@ -44,7 +44,7 @@ export function App() {
       cache: "no-store",
     });
     const payload = await response.json() as ApiPayload;
-    if (!response.ok) throw new Error(payload.error || payload.message || "Daftar gambar tidak dapat dimuat.");
+    if (!response.ok && response.status !== 503) throw new Error(payload.error || payload.message || "Daftar gambar tidak dapat dimuat.");
     setImages(Array.isArray(payload.images) ? payload.images : []);
     setMessage(payload.message || "Daftar gambar berhasil diperbarui.");
   }
