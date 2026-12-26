@@ -776,11 +776,12 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         jobId = started.jobId;
         setProject(current => current ? { ...current, scenes: current.scenes.map(item => item.sceneId === sceneId ? { ...item, shots: item.shots?.map(entry => entry.shotId === shot.shotId ? { ...entry, imageJobId: jobId, imageStatus: "generating" } : entry) } : item) } : current);
       }
-      let completed: { status?: string; imageUrl?: string | null; assetId?: string | null; error?: string | null; errorCode?: string | null } | null = null;
+      type CanvaJobResult = { status?: string; imageUrl?: string | null; assetId?: string | null; error?: string | null; errorCode?: string | null };
+      let completed: CanvaJobResult | null = null;
       for (let attempt = 0; attempt < 120; attempt++) {
         await new Promise(resolve => window.setTimeout(resolve, 2000));
         const poll = await fetch("/api/canva/generation-status?jobId=" + encodeURIComponent(jobId), { cache: "no-store" });
-        const result = await poll.json() as typeof completed & { error?: string };
+        const result: CanvaJobResult & { error?: string } = await poll.json();
         if (!poll.ok) throw new Error(result?.error || "Tidak dapat memeriksa hasil Canva.");
         completed = result;
         if (completed?.status === "success" && completed.imageUrl) break;
