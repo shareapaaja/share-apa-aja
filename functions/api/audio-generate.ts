@@ -54,7 +54,7 @@ export const onRequestPost:PagesFunction<Env>=async({request,env})=>{
   const parts=buildParts(scene);
   const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent",{
    method:"POST",headers:{"content-type":"application/json","x-goog-api-key":env.GEMINI_API_KEY!},
-   body:JSON.stringify({contents:[{role:"user",parts}],generationConfig:{responseModalities:["AUDIO"],speechConfig:{voiceConfig:{voice:cleanText(scene.voiceName,50)||"Charon"}}}})
+   body:JSON.stringify({contents:[{role:"user",parts}],generationConfig:{responseModalities:["AUDIO"],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:cleanText(scene.voiceName,50)||"Charon"}}}}})
   });
   if(!response.ok){const detail=(await response.text()).slice(0,700);throw new Error("Gemini TTS gagal pada scene "+scene.sceneId+" (HTTP "+response.status+"): "+detail);}
   const payload:any=await response.json(),audio=extractAudio(payload);
