@@ -1,4 +1,6 @@
-import { canvaAppJson, verifyCanvaAppUser, type CanvaAppEnv } from "../../lib/canva-app-auth";
+import { canvaAppJson, canvaAppOptions, verifyCanvaAppUser, type CanvaAppEnv } from "../../lib/canva-app-auth";
+
+export const onRequestOptions = () => canvaAppOptions();
 
 export const onRequestPost: PagesFunction<CanvaAppEnv> = async ({ request, env }) => {
   const user = await verifyCanvaAppUser(request, env);
