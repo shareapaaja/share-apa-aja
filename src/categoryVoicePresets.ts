@@ -29,7 +29,7 @@ export const GEMINI_PREBUILT_VOICES = [
 ] as const;
 
 export function getCategoryVoicePreset(category: string): CategoryVoicePreset {
-  const value = category.toLowerCase().replace(/\\s+/g, " ").trim();
+  const value = category.toLowerCase().replace(/\s+/g, " ").trim();
   const aliases: Record<string, string> = {
     "nature": "Alam", "fashion": "Fesyen & Kecantikan", "fashion & beauty": "Fesyen & Kecantikan",
     "lifestyle": "Gaya Hidup", "pets": "Hewan Peliharaan", "health": "Kesehatan & Kebugaran",
