@@ -15,27 +15,31 @@ function buildSpeechText(scene:UIScenePayload):string{
  }
  return scene.ttsText.trim();
 }
-type MappedVoiceSettings = { stability:number; style:number; similarityBoost:number; speed:number; profile:"expressive"|"credible"|"balanced" };
+type MappedVoiceSettings = { stability:number; style:number; similarityBoost:number; speed:number; profile:"expressive"|"credible"|"warm"|"balanced" };
 function mapVoiceSettings(scene:UIScenePayload):MappedVoiceSettings{
  const role=(scene.role||scene.narrativeRole||"").toLowerCase();
  const style=(scene.deliveryStyle||"").toLowerCase();
  const direction=(scene.voice_direction||"").toLowerCase();
  const emotion=(scene.emotion||"").toLowerCase();
- const hints=[role,style,direction,emotion].join(" ");
- const serious=/credible|serious|scientific|informative|factual|educational|documentary|authoritative|reassuring|calm|measured|objective|analytical/.test(hints);
- const expressive=/dramatic|urgent|expressive|humou?r|playful|curious|mystery|suspense|excited|enthusiastic|energetic|sarcastic|emphatic|passionate|tense|investigative/.test(hints);
+ const sentenceHints=(Array.isArray(scene.sentenceDirections)?scene.sentenceDirections:[])
+  .map(item=>[item.voice_direction,item.deliveryStyle,item.emotion].filter(Boolean).join(" "))
+  .join(" ").toLowerCase();
+ const hints=[role,style,direction,emotion,sentenceHints].join(" ");
+ const serious=/credible|serious|scientific|informative|factual|educational|documentary|authoritative|reassuring|calm|measured|objective|analytical|grounded/.test(hints);
+ const expressive=/dramatic|urgent|expressive|humou?r|playful|curious|mystery|suspense|excited|enthusiastic|energetic|sarcastic|emphatic|passionate|tense|investigative|whisper/.test(hints);
+ const warm=/warm|empathetic|comforting|reflective|resolution|gentle|soothing|reassuring/.test(hints);
  let profile:MappedVoiceSettings["profile"]="balanced";
- let stability=.5,styleValue=.1;
- if(serious&&!expressive){profile="credible";stability=.65;styleValue=.15;}
- else if(expressive&&!serious){profile="expressive";stability=.35;styleValue=.45;}
+ let stability=.55,styleValue=.25;
+ if(serious&&!expressive){profile="credible";stability=.68;styleValue=.15;}
+ else if(expressive&&!serious){profile="expressive";stability=.35;styleValue=.50;}
  else if(serious&&expressive){
-  const rolePrefersExpressive=/hook|payoff|climax|opening|closing/.test(role);
+  const rolePrefersExpressive=/hook|shift|payoff|climax|opening|closing/.test(role);
   profile=rolePrefersExpressive?"expressive":"credible";
-  stability=rolePrefersExpressive ? .35 : .65;
-  styleValue=rolePrefersExpressive ? .45 : .15;
- }
+  stability=rolePrefersExpressive?.35:.68;
+  styleValue=rolePrefersExpressive?.50:.15;
+ }else if(warm){profile="warm";stability=.50;styleValue=.35;}
  const speed=Math.max(.7,Math.min(1.2,Number(scene.speakingRate)||1));
- return {stability,style:styleValue,similarityBoost:.75,speed,profile};
+ return {stability,style:styleValue,similarityBoost:.78,speed,profile};
 }
 function durationFromMp3(buffer:ArrayBuffer):number{
  const bytes=new Uint8Array(buffer);let offset=0;
@@ -55,6 +59,10 @@ function durationFromMp3(buffer:ArrayBuffer):number{
  if(!frames||!firstSampleRate)throw new Error("Durasi MP3 tidak dapat dibaca dari frame audio.");
  return Number((totalSamples/firstSampleRate).toFixed(3));
 }
+function measureMp3Duration(buffer:ArrayBuffer):{duration:number;method:"mp3-frame-scan"|"bitrate-estimate"}{
+ try{return {duration:durationFromMp3(buffer),method:"mp3-frame-scan"};}
+ catch{return {duration:Number((buffer.byteLength*8/128000).toFixed(3)),method:"bitrate-estimate"};}
+}
 function encodeBase64(buffer:ArrayBuffer):string{const bytes=new Uint8Array(buffer);let binary="";const chunkSize=0x8000;for(let i=0;i<bytes.length;i+=chunkSize)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+chunkSize,bytes.length)));return btoa(binary);}
 function extractError(payload:string):string{try{const data=JSON.parse(payload);return cleanText(data?.detail?.message||data?.detail||data?.message||data?.error,payload.length?500:120)||payload.slice(0,500);}catch{return payload.slice(0,500);}}
 export const onRequestPost:PagesFunction<Env>=async({request,env})=>{
@@ -64,7 +72,8 @@ export const onRequestPost:PagesFunction<Env>=async({request,env})=>{
  const scenes:UIScenePayload[]=Array.isArray(body?.scenes)?body.scenes:[];
  if(scenes.length!==1)return json({error:"Step 3B menerima tepat satu scene per permintaan."},400);
  const scene=scenes[0];
- if(!Number.isInteger(scene.sceneId)||typeof scene.ttsText!=="string"||!scene.ttsText.trim()||scene.ttsText.length>1800)return json({error:"Scene tidak memiliki ttsText valid atau melebihi 1.800 karakter."},400);
+ if(!Number.isInteger(scene.sceneId)||typeof scene.displayText!=="string"||!scene.displayText.trim()||typeof scene.ttsText!=="string"||!scene.ttsText.trim()||scene.ttsText.length>1800)return json({error:"Scene tidak memiliki displayText/ttsText valid atau melebihi 1.800 karakter."},400);
+ if(!Array.isArray(scene.sentenceDirections)||!scene.sentenceDirections.length)return json({error:"Arahan fonetik per kalimat tidak tersedia. Jalankan ulang Step 3A sebelum membuat audio."},400);
  const selectedVoice=typeof scene.voiceId==="string"?getElevenLabsVoiceById(scene.voiceId):undefined;
  if(!selectedVoice)return json({error:"Voice ID tidak dikenal atau tidak termasuk preset ElevenLabs Share Apa Aja."},400);
  try{
@@ -80,10 +89,11 @@ export const onRequestPost:PagesFunction<Env>=async({request,env})=>{
   });
   if(!response.ok){const detail=extractError(await response.text());throw new Error("ElevenLabs TTS gagal pada Scene "+scene.sceneId+" (HTTP "+response.status+"): "+detail);}
   const audioBuffer=await response.arrayBuffer();if(!audioBuffer.byteLength)throw new Error("ElevenLabs mengembalikan audio kosong untuk Scene "+scene.sceneId+".");
-  const audioDurationSec=durationFromMp3(audioBuffer);
+  const durationMeasurement=measureMp3Duration(audioBuffer);
+  const audioDurationSec=durationMeasurement.duration;
   // The SSML break is part of the returned MP3, so measured audio duration already includes it.
   const sceneDurationSec=audioDurationSec;
   const base64=encodeBase64(audioBuffer);
-  return json({scenes:[{sceneId:scene.sceneId,audioDataUrl:"data:audio/mpeg;base64,"+base64,audioMimeType:"audio/mpeg",audioDurationSec,pauseAfterSec,sceneDurationSec,appliedVoiceSettings:{stability:mapped.stability,style:mapped.style,similarityBoost:mapped.similarityBoost,speed:mapped.speed,profile:mapped.profile}}],totalAudioDurationSec:audioDurationSec,totalTimelineDurationSec:sceneDurationSec,model:"eleven_multilingual_v2",voiceId:selectedVoice.voiceId,voiceName:selectedVoice.voiceName,api:"ElevenLabs Text-to-Speech API",audioFormat:"audio/mpeg",generationMode:"one-scene-per-request",performanceDirection:"voice-settings-mapper-and-ssml-break"});
+  return json({scenes:[{sceneId:scene.sceneId,audioDataUrl:"data:audio/mpeg;base64,"+base64,audioMimeType:"audio/mpeg",audioDurationSec,durationMethod:durationMeasurement.method,pauseAfterSec,sceneDurationSec,appliedVoiceSettings:{stability:mapped.stability,style:mapped.style,similarityBoost:mapped.similarityBoost,speed:mapped.speed,profile:mapped.profile}}],totalAudioDurationSec:audioDurationSec,totalTimelineDurationSec:sceneDurationSec,model:"eleven_multilingual_v2",voiceId:selectedVoice.voiceId,voiceName:selectedVoice.voiceName,api:"ElevenLabs Text-to-Speech API",audioFormat:"audio/mpeg",generationMode:"one-scene-per-request",performanceDirection:"voice-settings-mapper-and-ssml-break"});
  }catch(error){return json({error:error instanceof Error?error.message:"ElevenLabs TTS gagal menghasilkan audio."},502);}
 };
