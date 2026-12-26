@@ -20,7 +20,7 @@ function parseModelObject(raw: string): any {
   let depth = 0, inString = false, escaped = false;
   for (let i = start; i < raw.length; i++) {
     const ch = raw[i];
-    if (inString) { if (escaped) escaped = false; else if (ch === "\\\\") escaped = true; else if (ch === '"') inString = false; continue; }
+    if (inString) { if (escaped) escaped = false; else if (ch === "\\") escaped = true; else if (ch === '"') inString = false; continue; }
     if (ch === '"') inString = true;
     else if (ch === "{") depth++;
     else if (ch === "}") { depth--; if (depth === 0) return JSON.parse(raw.slice(start, i + 1)); }
@@ -126,7 +126,6 @@ function validAudioScenes(value: unknown): AudioScene[] {
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const origin = request.headers.get("Origin");
   if (origin && new URL(origin).host !== new URL(request.url).host) return json({ error: "Origin tidak diizinkan." }, 403);
-  if (!env.AI) return json({ error: "Workers AI belum tersedia pada Preview." }, 503);
   let body: any;
   try { body = await request.json(); } catch { return json({ error: "JSON permintaan tidak valid." }, 400); }
   const operation = clean(body?.operation, 40);
@@ -155,6 +154,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     });
   }
   if (operation !== "generate-scene") return json({ error: "Operasi tidak dikenal." }, 400);
+  if (!env.AI) return json({ error: "Workers AI belum tersedia pada Preview." }, 503);
   const sceneId = Number(body?.sceneId);
   const index = audioScenes.findIndex(scene => scene.sceneId === sceneId);
   if (index < 0) return json({ error: "Scene yang diminta tidak ditemukan pada timeline audio." }, 404);
