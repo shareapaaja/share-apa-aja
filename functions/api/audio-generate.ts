@@ -1,6 +1,7 @@
-interface Env { ELEVENLABS_API_KEY?: string; ELEVENLABS_VOICE_ID?: string; }
+import { getElevenLabsVoiceById } from "../../src/categoryVoicePresets";
+interface Env { ELEVENLABS_API_KEY?: string; }
 interface SentenceDirection { sourceText:string; text:string; voice_direction?:string; deliveryStyle?:string; emotion?:string; speakingRate?:number; pitch?:string; }
-interface UIScenePayload { sceneId:number; displayText?:string; text?:string; ttsText:string; role?:string; narrativeRole?:string; emotion?:string; voice_direction?:string; deliveryStyle?:string; speakingRate?:number; pitch?:string; voiceName?:string; pauseAfterSec?:number; sentenceDirections?:SentenceDirection[]; }
+interface UIScenePayload { sceneId:number; displayText?:string; text?:string; ttsText:string; role?:string; narrativeRole?:string; emotion?:string; voice_direction?:string; deliveryStyle?:string; speakingRate?:number; pitch?:string; voiceName?:string; voiceId?:string; pauseAfterSec?:number; sentenceDirections?:SentenceDirection[]; }
 function json(data:unknown,status=200):Response{return new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});}
 function cleanText(v:unknown,n:number):string{return typeof v==="string"?v.trim().slice(0,n):"";}
 function safeDiff(a:string,b:string):string{let i=0;while(i<a.length&&i<b.length&&a.charCodeAt(i)===b.charCodeAt(i))i++;const code=(s:string)=>i<s.length?"U+"+s.charCodeAt(i).toString(16).toUpperCase().padStart(4,"0"):"END";return "diagnostic: expectedLength="+a.length+", actualLength="+b.length+", firstDiffIndex="+i+", expectedCode="+code(a)+", actualCode="+code(b);}
@@ -37,16 +38,17 @@ function extractError(payload:string):string{try{const data=JSON.parse(payload);
 export const onRequestPost:PagesFunction<Env>=async({request,env})=>{
  const origin=request.headers.get("Origin");if(origin&&new URL(origin).host!==new URL(request.url).host)return json({error:"Origin tidak diizinkan."},403);
  if(!env.ELEVENLABS_API_KEY)return json({error:"Secret ELEVENLABS_API_KEY belum dipasang pada Cloudflare Pages Preview."},503);
- if(!env.ELEVENLABS_VOICE_ID)return json({error:"Secret ELEVENLABS_VOICE_ID belum dipasang. Tambahkan Voice ID dari suara ElevenLabs yang dipilih ke Cloudflare Pages Preview."},503);
  let body:any;try{body=await request.json()}catch{return json({error:"JSON permintaan tidak valid."},400);}
  const scenes:UIScenePayload[]=Array.isArray(body?.scenes)?body.scenes:[];
  if(scenes.length!==1)return json({error:"Step 3B menerima tepat satu scene per permintaan."},400);
  const scene=scenes[0];
  if(!Number.isInteger(scene.sceneId)||typeof scene.ttsText!=="string"||!scene.ttsText.trim()||scene.ttsText.length>1800)return json({error:"Scene tidak memiliki ttsText valid atau melebihi 1.800 karakter."},400);
+ const selectedVoice=typeof scene.voiceId==="string"?getElevenLabsVoiceById(scene.voiceId):undefined;
+ if(!selectedVoice)return json({error:"Voice ID tidak dikenal atau tidak termasuk preset ElevenLabs Share Apa Aja."},400);
  try{
   const text=buildSpeechText(scene);
   const rate=Math.max(.85,Math.min(1.15,Number(scene.speakingRate)||1));
-  const response=await fetch("https://api.elevenlabs.io/v1/text-to-speech/"+encodeURIComponent(env.ELEVENLABS_VOICE_ID)+"?output_format=mp3_44100_128",{
+  const response=await fetch("https://api.elevenlabs.io/v1/text-to-speech/"+encodeURIComponent(selectedVoice.voiceId)+"?output_format=mp3_44100_128",{
    method:"POST",headers:{"content-type":"application/json","xi-api-key":env.ELEVENLABS_API_KEY},
    body:JSON.stringify({text,model_id:"eleven_multilingual_v2",voice_settings:{stability:.5,similarity_boost:.75,style:0,use_speaker_boost:true,speed:rate},apply_text_normalization:"auto"})
   });
@@ -56,6 +58,6 @@ export const onRequestPost:PagesFunction<Env>=async({request,env})=>{
   const pauseAfterSec=Math.max(.2,Math.min(1.2,Number(scene.pauseAfterSec)||.45));
   const sceneDurationSec=Number((audioDurationSec+pauseAfterSec).toFixed(3));
   const base64=encodeBase64(audioBuffer);
-  return json({scenes:[{sceneId:scene.sceneId,audioDataUrl:"data:audio/mpeg;base64,"+base64,audioMimeType:"audio/mpeg",audioDurationSec,pauseAfterSec,sceneDurationSec}],totalAudioDurationSec:audioDurationSec,totalTimelineDurationSec:sceneDurationSec,model:"eleven_multilingual_v2",api:"ElevenLabs Text-to-Speech API",audioFormat:"audio/mpeg",generationMode:"one-scene-per-request"});
+  return json({scenes:[{sceneId:scene.sceneId,audioDataUrl:"data:audio/mpeg;base64,"+base64,audioMimeType:"audio/mpeg",audioDurationSec,pauseAfterSec,sceneDurationSec}],totalAudioDurationSec:audioDurationSec,totalTimelineDurationSec:sceneDurationSec,model:"eleven_multilingual_v2",voiceId:selectedVoice.voiceId,voiceName:selectedVoice.voiceName,api:"ElevenLabs Text-to-Speech API",audioFormat:"audio/mpeg",generationMode:"one-scene-per-request"});
  }catch(error){return json({error:error instanceof Error?error.message:"ElevenLabs TTS gagal menghasilkan audio."},502);}
 };
