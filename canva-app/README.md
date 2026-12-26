@@ -34,6 +34,7 @@ The existing Canva REST OAuth connection in Share Apa Aja Studio is still used b
 - The button changes to `Putuskan Koneksi` while the local app connection is active.
 - Phase 4 registers completed image metadata in the Preview KV namespace after successful Canva image generation.
 - The Canva panel lists non-expired rendered images and inserts a selected image into the active design.
+- Backend connection records are scoped by Canva user and team, and expire after 30 days unless the panel reconnects.
 - Canva image-generation URLs are temporary. The Preview image list expires each link after approximately 23 hours; the asset itself remains saved in the user's Canva account.
 - The Canva app connection is stored in Preview KV and scoped to the verified Canva user and team. Disconnecting removes that backend connection record and clears the local panel preference; it does not revoke the user's Canva account or the separate Canva REST OAuth grant.
 
