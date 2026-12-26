@@ -447,7 +447,7 @@ function StoryEngine({ idea, initialRecord, onBack, onHome, onLibrary, onVoice }
 
 
 
-type VoiceScene = { sceneId: number; sentenceCount: number; role: string; displayText: string; ttsText: string; voiceName: string; emotion: string; deliveryStyle: string; voice_direction: string; narrativeRole?: string; speakingRate: number; pitch: string; pauseAfterSec: number; needsReview?: boolean; reviewNotes?: string[]; sentenceDirections?: Array<{ sourceText: string; text: string; voice_direction?: string; deliveryStyle?: string; emotion?: string; speakingRate?: number; pitch?: string }>; audioDataUrl?: string; audioDurationSec?: number; sceneDurationSec?: number; status?: string };
+type VoiceScene = { sceneId: number; sentenceCount: number; role: string; displayText: string; ttsText: string; voiceName: string; emotion: string; deliveryStyle: string; voice_direction: string; narrativeRole?: string; speakingRate: number; pitch: string; pauseAfterSec: number; needsReview?: boolean; reviewNotes?: string[]; sentenceDirections?: Array<{ sourceText: string; text: string; voice_direction?: string; deliveryStyle?: string; emotion?: string; speakingRate?: number; pitch?: string }>; audioDataUrl?: string; audioDurationSec?: number; sceneDurationSec?: number; status?: string; errorMessage?: string };
 function formatDuration(seconds: number): string {
   const safe = Math.max(0, Math.round(seconds));
   const minutes = Math.floor(safe / 60);
@@ -488,7 +488,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
     if (!scene) return false;
     setRenderingSceneIds(current => current.includes(sceneId) ? current : [...current, sceneId]);
     setApproved(false);
-    setScenes(current => current.map(item => item.sceneId === sceneId ? { ...item, status: "generating" } : item));
+    setScenes(current => current.map(item => item.sceneId === sceneId ? { ...item, status: "generating", errorMessage: undefined } : item));
     try {
       const response = await fetch("/api/audio-generate", {
         method: "POST",
@@ -507,7 +507,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
       return true;
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : `Gagal membuat audio Scene ${sceneId}.`;
-      setScenes(current => current.map(item => item.sceneId === sceneId ? { ...item, status: "error" } : item));
+      setScenes(current => current.map(item => item.sceneId === sceneId ? { ...item, status: "error", errorMessage: message } : item));
       setError(current => [current, message].filter(Boolean).join("\\n"));
       return false;
     } finally {
@@ -585,7 +585,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
           <div className="voice-delivery"><span>PERAN: {scene.role || scene.narrativeRole || "scene"}</span><span>ARAHAN: {scene.voice_direction}</span><span>GAYA: {scene.deliveryStyle}</span><span>RATE: {scene.speakingRate.toFixed(2)}×</span><span>PITCH: {scene.pitch}</span><span>VOICE: {scene.voiceName}</span><span>JEDA: {scene.pauseAfterSec.toFixed(2)}s</span></div>
           <details className="voice-json-details"><summary>Lihat JSON lengkap untuk Gemini TTS</summary><pre>{JSON.stringify({ ...scene, audioDataUrl: undefined }, null, 2)}</pre></details>
           {scene.needsReview && <div className="voice-error">Perlu pemeriksaan fonetik: {(scene.reviewNotes || []).join(" · ")}</div>}
-          {scene.audioDataUrl ? <><audio controls preload="none" src={scene.audioDataUrl} /><small>Durasi aktual {scene.audioDurationSec?.toFixed(2)} detik</small><button className="back-home voice-revision-button" onClick={() => generateOneScene(scene.sceneId)} disabled={isBusy || approved}>↻ Revisi VO Scene {String(scene.sceneId).padStart(2,"0")}</button></> : <small className="voice-pending">{scene.status === "generating" ? "Sedang membuat audio..." : scene.status === "error" ? "Gagal dibuat — gunakan Generate Semua VO untuk mencoba lagi." : "Menunggu Generate Semua VO..."}</small>}
+          {scene.audioDataUrl ? <><audio controls preload="none" src={scene.audioDataUrl} /><small>Durasi aktual {scene.audioDurationSec?.toFixed(2)} detik</small><button className="back-home voice-revision-button" onClick={() => generateOneScene(scene.sceneId)} disabled={isBusy || approved}>↻ Revisi VO Scene {String(scene.sceneId).padStart(2,"0")}</button></> : <small className="voice-pending">{scene.status === "generating" ? "Sedang membuat audio..." : scene.status === "error" ? "Generate VO scene ini gagal." : "Menunggu Generate Semua VO..."}</small>}{scene.status === "error" && <><div className="voice-scene-error-detail"><strong>Pesan kegagalan:</strong><span>{scene.errorMessage || "Penyebab belum tersedia dari server."}</span></div><button className="back-home voice-retry-button" onClick={() => generateOneScene(scene.sceneId)} disabled={isBusy || approved}>↻ Ulangi Generate VO Scene {String(scene.sceneId).padStart(2,"0")}</button></>}
         </article>)}</section>
         {audioReady && <section className="voice-handoff">
           {!approved ? <><strong>Semua VO berhasil dibuat · Siap didengarkan dan disetujui</strong><p>Dengarkan setiap scene. Jika ada yang kurang cocok, gunakan tombol Revisi VO tepat di bawah audio scene tersebut.</p><button className="button-primary" onClick={approveVo} disabled={isBusy}>Setujui Semua VO ✓</button></> :
