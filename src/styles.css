@@ -848,3 +848,9 @@ button:focus-visible,a:focus-visible,input:focus-visible{
 .voice-scene-error-detail strong{font-size:10px;text-transform:uppercase;letter-spacing:.04em}
 .voice-retry-button{display:block;width:100%;margin:7px 0 2px;text-align:center}
 @media(max-width:650px){.voice-scene-error-detail{font-size:12px;padding:12px}.voice-retry-button{width:100%;min-height:42px}}
+
+/* Gemini Free Tier pacing status */
+.voice-rate-limit-notice{display:grid;gap:5px;padding:12px 14px;border:1px solid #e7d6a5;border-radius:11px;background:#fff9e9;color:#76591c;font-size:11px;line-height:1.5}
+.voice-rate-limit-notice strong{font-weight:800}
+.voice-rate-limit-notice span{font-variant-numeric:tabular-nums}
+@media(max-width:650px){.voice-rate-limit-notice{font-size:12px;padding:12px}}
