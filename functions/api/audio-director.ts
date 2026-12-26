@@ -68,6 +68,28 @@ function normalizeCategory(value:string):string{
  if(v.includes("humor")||v==="comedy")return "humor";
  return v;
 }
+type PitchProfile={base:"low"|"natural"|"slightly-high";hook:"low"|"natural"|"slightly-high";body:"low"|"natural"|"slightly-high";payoff:"low"|"natural"|"slightly-high"};
+const CATEGORY_PITCH_PROFILE:Record<string,PitchProfile>={
+ "konten buatan ai":{base:"natural",hook:"slightly-high",body:"natural",payoff:"low"},
+ "humor":{base:"slightly-high",hook:"slightly-high",body:"slightly-high",payoff:"natural"},
+ "olahraga":{base:"slightly-high",hook:"slightly-high",body:"natural",payoff:"low"},
+ "fesyen & kecantikan":{base:"slightly-high",hook:"slightly-high",body:"natural",payoff:"natural"},
+ "gaya hidup":{base:"natural",hook:"slightly-high",body:"natural",payoff:"low"},
+ "makanan & minuman":{base:"natural",hook:"slightly-high",body:"natural",payoff:"low"},
+ "hewan peliharaan":{base:"slightly-high",hook:"slightly-high",body:"natural",payoff:"natural"},
+ "kesehatan & kebugaran":{base:"low",hook:"natural",body:"low",payoff:"low"},
+ "tarian":{base:"natural",hook:"slightly-high",body:"natural",payoff:"low"},
+ "seni kreatif":{base:"low",hook:"natural",body:"low",payoff:"low"},
+ "alam":{base:"low",hook:"natural",body:"low",payoff:"low"},
+ "perjalanan":{base:"natural",hook:"slightly-high",body:"natural",payoff:"low"}
+};
+function calculatePitch(category:string,role:string):"low"|"natural"|"slightly-high"{
+ const profile=CATEGORY_PITCH_PROFILE[normalizeCategory(category)]||{base:"natural" as const,hook:"slightly-high" as const,body:"natural" as const,payoff:"low" as const};
+ const r=role.toLowerCase();
+ if(r==="hook")return profile.hook;
+ if(r==="payoff")return profile.payoff;
+ return profile.body;
+}
 function clampRate(rate:number):number{return Math.max(.92,Math.min(1.10,Number(rate.toFixed(2))));}
 function categoryRate(category:string):number{return CATEGORY_RATE_PROFILE[normalizeCategory(category)]?.base??1.00;}
 function calculateSpeakingRate(category:string,role:string,sourceText:string):number{
@@ -134,6 +156,21 @@ ARAHAN SUARA:
   Jika role explanation memuat angka statistik atau istilah medis/ilmiah, kurangi lagi 0.02 dari nilai Isi. Jangan menurunkan problem/shift otomatis.
   Rentang FINAL WAJIB 0.92–1.10x; clamp setiap nilai. Jika nilai tabel contoh berada di luar rentang, utamakan rentang final.
   Backend menghitung speakingRate deterministik dari kategori, role, dan isi kalimat. Jangan gunakan nilai rate dari model sebagai otoritas; isilah JSON dengan hasil perhitungan backend.
+- PITCH OTOMATIS BERDASARKAN KATEGORI (urutan Hook -> Isi -> Penutup):
+  Konten Buatan AI: slightly-high -> natural -> low (dasar natural);
+  Humor: slightly-high -> slightly-high -> natural (dasar slightly-high);
+  Olahraga: slightly-high -> natural -> low (dasar slightly-high);
+  Fesyen & Kecantikan: slightly-high -> natural -> natural (dasar slightly-high);
+  Gaya Hidup: slightly-high -> natural -> low (dasar natural);
+  Makanan & Minuman: slightly-high -> natural -> low (dasar natural);
+  Hewan Peliharaan: slightly-high -> natural -> natural (dasar slightly-high);
+  Kesehatan & Kebugaran: natural -> low -> low (dasar low);
+  Tarian: slightly-high -> natural -> low (dasar natural);
+  Seni Kreatif: natural -> low -> low (dasar low);
+  Alam: natural -> low -> low (dasar low);
+  Perjalanan: slightly-high -> natural -> low (dasar natural).
+  Role hook gunakan pitch Hook; role payoff gunakan pitch Penutup; role explanation gunakan pitch Isi. Problem dan shift gunakan pitch Isi.
+  Backend menghitung pitch deterministik berdasarkan kategori dan role. Jangan gunakan pitch dari model sebagai otoritas.
 - speakingRate angka 0.85–1.15; pitch natural/low/slightly-high sebagai petunjuk tekstual.
 - pauseAfterSec angka 0.2–1.2 untuk jeda antar-scene (bukan jeda internal).
 - Pilih voiceName "Charon" sebagai default.
@@ -153,7 +190,7 @@ Setiap scene maksimal dua kalimat. Satu sentenceDirections untuk setiap kalimat 
   const directions=source.sentences.map((sourceText,j)=>{
    const item=proposed[j]||{};
    const validSource=item.sourceText===sourceText;
-   return {sourceText,text:validSource&&typeof item.text==="string"&&item.text.trim()?item.text:sourceText,voice_direction:clean(item.voice_direction,700)||fallbackDirection(category,narrativeStyle,source.role,"curious"),deliveryStyle:clean(item.deliveryStyle,240)||"natural, clear Indonesian narration",emotion:clean(item.emotion,40)||"curious",speakingRate:calculateSpeakingRate(category,source.role,sourceText),pitch:clean(item.pitch,30)||"natural"};
+   return {sourceText,text:validSource&&typeof item.text==="string"&&item.text.trim()?item.text:sourceText,voice_direction:clean(item.voice_direction,700)||fallbackDirection(category,narrativeStyle,source.role,"curious"),deliveryStyle:clean(item.deliveryStyle,240)||"natural, clear Indonesian narration",emotion:clean(item.emotion,40)||"curious",speakingRate:calculateSpeakingRate(category,source.role,sourceText),pitch:calculatePitch(category,source.role)};
   });
   const directionsValid=proposed.length===source.sentences.length&&proposed.every((x:any,j:number)=>x?.sourceText===source.sentences[j]&&typeof x.text==="string"&&x.text.trim());
   const ttsText=directionsValid&&typeof tag.ttsText==="string"&&directions.map((x:any)=>x.text).join("")===tag.ttsText?tag.ttsText:directions.map((x:any)=>x.text).join("");
@@ -168,7 +205,7 @@ Setiap scene maksimal dua kalimat. Satu sentenceDirections untuk setiap kalimat 
      : /[\\/&]/.test(ttsText)
       ? ["Masih ada simbol garis miring atau ampersand pada ttsText."]
       : [];
-  return {sceneId:source.sceneId,role:source.role,sentenceCount:source.sentences.length,displayText:source.displayText,ttsText,voiceName:clean(tag.voiceName,50)||"Charon",voice_direction:clean(tag.voice_direction,700)||fallbackDirection(category,narrativeStyle,source.role,emotion),deliveryStyle:clean(tag.deliveryStyle,240)||"natural, expressive Indonesian narration",emotion,speakingRate:calculateSpeakingRate(category,source.role,source.displayText),pitch:clean(tag.pitch,30)||"natural",pauseAfterSec:Math.max(.2,Math.min(1.2,Number(tag.pauseAfterSec)||.45)),sentenceDirections:directions,needsReview,reviewNotes};
+  return {sceneId:source.sceneId,role:source.role,sentenceCount:source.sentences.length,displayText:source.displayText,ttsText,voiceName:clean(tag.voiceName,50)||"Charon",voice_direction:clean(tag.voice_direction,700)||fallbackDirection(category,narrativeStyle,source.role,emotion),deliveryStyle:clean(tag.deliveryStyle,240)||"natural, expressive Indonesian narration",emotion,speakingRate:calculateSpeakingRate(category,source.role,source.displayText),pitch:calculatePitch(category,source.role),pauseAfterSec:Math.max(.2,Math.min(1.2,Number(tag.pauseAfterSec)||.45)),sentenceDirections:directions,needsReview,reviewNotes};
  });
  if(scenes.some((s:any)=>s.sentenceDirections.length>2))return json({error:"Validasi gagal: maksimal dua kalimat per scene."},500);
  if(scenes.map((s:any)=>s.displayText).join("")!==script)return json({error:"Pemeriksaan integritas gagal: displayText tidak identik dengan naskah sumber."},500);
