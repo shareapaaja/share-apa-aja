@@ -1,4 +1,4 @@
-import { canvaAppJson, verifyCanvaAppUser, type CanvaAppEnv } from "../../lib/canva-app-auth";
+import { canvaAppJson, canvaAppOptions, verifyCanvaAppUser, type CanvaAppEnv } from "../../lib/canva-app-auth";
 
 type RenderedImage = {
   id: string;
@@ -10,6 +10,8 @@ type RenderedImage = {
   createdAt: string;
   expiresAt: string;
 };
+
+export const onRequestOptions = () => canvaAppOptions();
 
 export const onRequestGet: PagesFunction<CanvaAppEnv> = async ({ request, env }) => {
   const user = await verifyCanvaAppUser(request, env);
