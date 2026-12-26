@@ -14,6 +14,7 @@ type RenderedImage = {
 export const onRequestOptions = () => canvaAppOptions();
 
 export const onRequestGet: PagesFunction<CanvaAppEnv> = async ({ request, env }) => {
+  if (!env.CANVA_APP_ID?.trim()) return canvaAppJson({ error: "CANVA_APP_ID belum dikonfigurasi pada environment Preview." }, 503);
   const user = await verifyCanvaAppUser(request, env);
   if (!user) return canvaAppJson({ error: "Hubungkan Canva ke Share Apa Aja Studio terlebih dahulu." }, 401);
   if (!env.CANVA_APP_IMAGES) return canvaAppJson({
