@@ -1,4 +1,4 @@
-import { getCanvaSession, json, writeCanvaSession, type CanvaEnv } from "../../lib/canva";
+import { getCanvaSession, json, type CanvaEnv } from "../../lib/canva";
 import { checkCanvaCapability } from "../../lib/canva";
 export const onRequestPost: PagesFunction<CanvaEnv> = async ({ request, env }) => {
   const origin = request.headers.get("Origin");
@@ -11,7 +11,7 @@ export const onRequestPost: PagesFunction<CanvaEnv> = async ({ request, env }) =
     const body = await request.json() as { prompt?: string; aspectRatio?: string; assetName?: string };
     const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
     if (!prompt || prompt.length > 10000) return json({ error: "Prompt kosong atau melebihi 10.000 karakter." }, 400);
-    const ratios: Record<string, string> = { "9:16": "portrait_9_16", "16:9": "landscape_16_9", "1:1": "square" };
+    const ratios: Record<string, string> = { "9:16": "portrait", "16:9": "landscape", "1:1": "square" };
     const response = await fetch("https://api.canva.com/rest/v1/image-generations", {
       method: "POST",
       headers: { Authorization: `Bearer ${session.accessToken}`, "Content-Type": "application/json" },
