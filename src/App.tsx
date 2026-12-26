@@ -836,7 +836,23 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         return;
       }
       setProject(current => current ? { ...current, scenes: current.scenes.map(item => item.sceneId === sceneId ? { ...item, shots: item.shots?.map(entry => entry.shotId === shot.shotId ? { ...entry, imageJobId: jobId, imageUrl: completed!.imageUrl || undefined, canvaAssetId: completed!.assetId || undefined, imageStatus: "ready", imageError: undefined } : entry) } : item) } : current);
-      setImageHandoffStatus("Gambar " + shot.shotId + " selesai dibuat dan disimpan ke Canva.");
+      let syncNote = "";
+      if (jobId && completed.assetId && completed.imageUrl) {
+        try {
+          const syncResponse = await fetch("/api/canva-app/register-image", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ sceneId, shotId: shot.shotId, jobId, assetId: completed.assetId, imageUrl: completed.imageUrl })
+          });
+          const syncPayload = await syncResponse.json() as { registered?: boolean; error?: string };
+          syncNote = syncResponse.ok && syncPayload.registered
+            ? " Hasilnya juga tersinkron ke panel Canva."
+            : " Belum tersinkron ke panel Canva: " + (syncPayload.error || "penyimpanan Preview belum siap.");
+        } catch {
+          syncNote = " Gambar sudah tersimpan di Canva, tetapi sinkronisasi ke panel Canva gagal.";
+        }
+      }
+      setImageHandoffStatus("Gambar " + shot.shotId + " selesai dibuat dan disimpan ke Canva." + syncNote);
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : "Gagal membuat gambar Canva.";
       setProject(current => current ? { ...current, scenes: current.scenes.map(item => item.sceneId === sceneId ? { ...item, shots: item.shots?.map(entry => entry.shotId === shot.shotId ? { ...entry, imageJobId: jobId, imageStatus: jobId ? "generating" : "error", imageError: message } : entry) } : item) } : current);
