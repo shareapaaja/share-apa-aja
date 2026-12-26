@@ -71,7 +71,8 @@ export const onRequestPost:PagesFunction<Env>=async({request,env})=>{
   const speechText=buildSpeechText(scene);
   if(!speechText)throw new Error("Teks TTS kosong.");
   const pauseAfterSec=Math.max(0,Math.min(3,Number.isFinite(Number(scene.pauseAfterSec))?Number(scene.pauseAfterSec):0));
-  const finalSpeechText=pauseAfterSec>0?speechText+' <break time="'+pauseAfterSec.toFixed(2)+'s" />':speechText;
+  const ssmlSafeText=speechText.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  const finalSpeechText=pauseAfterSec>0?ssmlSafeText+' <break time="'+pauseAfterSec.toFixed(2)+'s" />':ssmlSafeText;
   const mapped=mapVoiceSettings(scene);
   const response=await fetch("https://api.elevenlabs.io/v1/text-to-speech/"+encodeURIComponent(selectedVoice.voiceId)+"?output_format=mp3_44100_128",{
    method:"POST",headers:{"content-type":"application/json","xi-api-key":env.ELEVENLABS_API_KEY},
