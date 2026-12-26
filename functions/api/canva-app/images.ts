@@ -17,13 +17,11 @@ export const onRequestGet: PagesFunction<CanvaAppEnv> = async ({ request, env })
   if (!env.CANVA_APP_ID?.trim()) return canvaAppJson({ error: "CANVA_APP_ID belum dikonfigurasi pada environment Preview." }, 503);
   const user = await verifyCanvaAppUser(request, env);
   if (!user) return canvaAppJson({ error: "Hubungkan Canva ke Share Apa Aja Studio terlebih dahulu." }, 401);
-  if (!env.CANVA_APP_IMAGES) return canvaAppJson({
-    images: [],
-    storageReady: false,
-    message: "Koneksi berhasil. Penyimpanan daftar gambar Preview belum dikonfigurasi.",
-  }, 503);
+  if (!env.CANVA_APP_IMAGES) return canvaAppJson({ error: "Penyimpanan Preview belum dikonfigurasi." }, 503);
 
   try {
+    const connection = await env.CANVA_APP_IMAGES.get(`connection:${user.brandId}:${user.userId}`);
+    if (!connection) return canvaAppJson({ error: "Koneksi ke Share Apa Aja Studio sudah diputus. Hubungkan kembali untuk melihat gambar." }, 401);
     const prefix = `rendered-image:${user.brandId}:${user.userId}:`;
     const listed = await env.CANVA_APP_IMAGES.list({ prefix, limit: 100 });
     const records = await Promise.all(listed.keys.map(async (key) => {
