@@ -7,7 +7,7 @@ export const onRequestGet: PagesFunction<CanvaEnv> = async ({ request, env }) =>
   // Deployment-specific URLs change on every build and are not registered in Canva.
   const requestUrl = new URL(request.url);
   if (requestUrl.origin !== CANVA_PREVIEW_ORIGIN) {
-    return Response.redirect(new URL("/api/canva/connect", CANVA_PREVIEW_ORIGIN), 302);
+    return Response.redirect(new URL("/api/canva/connect", CANVA_PREVIEW_ORIGIN).toString(), 302);
   }
   if (!canvaConfigured(env)) return json({ error: "Konfigurasi Canva belum lengkap. Tambahkan CANVA_CLIENT_ID, CANVA_CLIENT_SECRET, dan CANVA_SESSION_SECRET di Cloudflare Pages Preview." }, 503);
   const state = randomToken(32), verifier = randomToken(64), challenge = await pkceChallenge(verifier);
