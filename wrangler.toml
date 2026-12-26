@@ -4,3 +4,7 @@ compatibility_date = "2026-12-22"
 
 [env.preview.ai]
 binding = "AI"
+
+[[env.preview.kv_namespaces]]
+binding = "CANVA_APP_IMAGES"
+id = "9f9e3f5787b7401b8d76aa2fbd28a074"
