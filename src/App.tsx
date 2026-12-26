@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { deleteScript, listScripts, saveScript, type ScriptRecord, type ScriptVersion } from "./lib/script-storage";
+import { downloadJsonFile, shareAudioFile } from "./lib/capcut-handoff";
 
 type Page = "home" | "ideas" | "story" | "library" | "voice" | "director";
 type Category = { slug: string; name: string; icon: string; description: string; coverage: string };
@@ -460,6 +461,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
   const [renderingSceneIds, setRenderingSceneIds] = useState<number[]>([]);
   const [approved, setApproved] = useState(false);
   const [error, setError] = useState("");
+  const [handoffStatus, setHandoffStatus] = useState("");
   const [batchProgress, setBatchProgress] = useState({ completed: 0, total: 0, failed: 0 });
   const [batchWaitSeconds, setBatchWaitSeconds] = useState(0);
   const [batchWaitReason, setBatchWaitReason] = useState("");
@@ -471,6 +473,18 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
   const closingBuffer = scenes.length > 0 ? 1.0 : 0;
   const estimatedVideoDuration = totalAudio + transitionBuffer + closingBuffer;
   const isBusy = isGeneratingAll || isDirecting || renderingSceneIds.length > 0;
+
+  async function sendVoiceToCapCut(scene: VoiceScene) {
+    if (!scene.audioDataUrl) return;
+    setHandoffStatus("");
+    try {
+      const fileName = `VO_SCENE_${String(scene.sceneId).padStart(2, "0")}.mp3`;
+      const result = await shareAudioFile(scene.audioDataUrl, fileName, `VO Scene ${scene.sceneId}`);
+      setHandoffStatus(result.message);
+    } catch (reason) {
+      setHandoffStatus(reason instanceof Error ? reason.message : "File VO tidak dapat disiapkan untuk dibagikan.");
+    }
+  }
 
   function changeVoice(sceneId: number, voiceId: string) {
     setApproved(false);
@@ -633,8 +647,9 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
           <div className="voice-delivery"><span>PERAN: {scene.role || scene.narrativeRole || "scene"}</span><span>ARAHAN: {scene.voice_direction}</span><span>GAYA: {scene.deliveryStyle}</span><span>RATE: {scene.speakingRate.toFixed(2)}×</span><span>PITCH: mengikuti karakter Voice ID (tanpa kontrol langsung)</span>{scene.appliedVoiceSettings && <span>VOICE SETTINGS: {scene.appliedVoiceSettings.profile} · stability {scene.appliedVoiceSettings.stability.toFixed(2)} · style {scene.appliedVoiceSettings.style.toFixed(2)} · speed {scene.appliedVoiceSettings.speed.toFixed(2)}</span>}<span>VOICE: {scene.voiceName}</span><span>JEDA: {scene.pauseAfterSec.toFixed(2)}s</span></div>
           <details className="voice-json-details"><summary>Lihat JSON lengkap untuk ElevenLabs TTS</summary><pre>{JSON.stringify({ ...scene, audioDataUrl: undefined }, null, 2)}</pre></details>
           {scene.needsReview && <><div className="voice-error">Perlu pemeriksaan fonetik: {(scene.reviewNotes || []).join(" · ") || "Dengarkan hasil audio untuk memastikan pelafalan istilah."}</div><label className="voice-review-ack"><input type="checkbox" checked={Boolean(scene.reviewAcknowledged)} onChange={event => { setApproved(false); setScenes(current => current.map(item => item.sceneId === scene.sceneId ? { ...item, reviewAcknowledged: event.target.checked } : item)); }} disabled={!scene.audioDataUrl || isBusy || approved} /><span>Saya sudah mendengarkan dan memeriksa pelafalan scene ini.</span></label></>}
-          {scene.audioDataUrl ? <><audio controls preload="metadata" src={scene.audioDataUrl} onLoadedMetadata={event => syncBrowserDuration(scene.sceneId, event.currentTarget.duration)} /><small>Durasi aktual {scene.audioDurationSec?.toFixed(2)} detik</small><button className="back-home voice-revision-button" onClick={() => generateOneScene(scene.sceneId)} disabled={isBusy || approved}>↻ Revisi VO Scene {String(scene.sceneId).padStart(2,"0")}</button></> : <small className="voice-pending">{scene.status === "generating" ? "Sedang membuat audio..." : scene.status === "error" ? "Generate VO scene ini gagal." : "Menunggu Generate Semua VO..."}</small>}{scene.status === "error" && <><div className="voice-scene-error-detail"><strong>Pesan kegagalan:</strong><span>{scene.errorMessage || "Penyebab belum tersedia dari server."}</span></div><button className="back-home voice-retry-button" onClick={() => generateOneScene(scene.sceneId)} disabled={isBusy || approved}>↻ Ulangi Generate VO Scene {String(scene.sceneId).padStart(2,"0")}</button></>}
+          {scene.audioDataUrl ? <><audio controls preload="metadata" src={scene.audioDataUrl} onLoadedMetadata={event => syncBrowserDuration(scene.sceneId, event.currentTarget.duration)} /><small>Durasi aktual {scene.audioDurationSec?.toFixed(2)} detik</small><button className="button-primary voice-capcut-button" onClick={() => sendVoiceToCapCut(scene)} disabled={isBusy}>↗ Kirim VO ke CapCut</button><button className="back-home voice-revision-button" onClick={() => generateOneScene(scene.sceneId)} disabled={isBusy || approved}>↻ Revisi VO Scene {String(scene.sceneId).padStart(2,"0")}</button></> : <small className="voice-pending">{scene.status === "generating" ? "Sedang membuat audio..." : scene.status === "error" ? "Generate VO scene ini gagal." : "Menunggu Generate Semua VO..."}</small>}{scene.status === "error" && <><div className="voice-scene-error-detail"><strong>Pesan kegagalan:</strong><span>{scene.errorMessage || "Penyebab belum tersedia dari server."}</span></div><button className="back-home voice-retry-button" onClick={() => generateOneScene(scene.sceneId)} disabled={isBusy || approved}>↻ Ulangi Generate VO Scene {String(scene.sceneId).padStart(2,"0")}</button></>}
         </article>)}</section>
+        {handoffStatus && <div className="director-handoff-note" role="status">{handoffStatus}</div>}
         {audioReady && <section className="voice-handoff">
           {!approved ? <><strong>Semua VO berhasil dibuat · Siap didengarkan dan disetujui</strong><p>Dengarkan setiap scene. Jika ada catatan fonetik, periksa audio lalu centang konfirmasi pada scene tersebut. {reviewReady ? "Semua catatan sudah ditinjau." : "Persetujuan terkunci sampai semua catatan fonetik ditinjau."} Jika ada yang kurang cocok, gunakan tombol Revisi VO.</p><button className="button-primary" onClick={approveVo} disabled={isBusy || !reviewReady}>Setujui Semua VO ✓</button></> :
           <><strong>Rangkuman Durasi Video · VO disetujui</strong><div className="voice-duration-breakdown"><div><span>Total durasi VO</span><strong>{formatDuration(totalAudio)}</strong></div><div><span>Jumlah scene</span><strong>{scenes.length}</strong></div><div><span>Buffer perpindahan ({transitionCount} × 0,5 detik)</span><strong>+{transitionBuffer.toFixed(2)} detik</strong></div><div><span>Buffer penutup</span><strong>+1,00 detik</strong></div><div className="voice-duration-total"><span>Estimasi total durasi video</span><strong>{formatDuration(estimatedVideoDuration)} <small>({estimatedVideoDuration.toFixed(2)} detik)</small></strong></div></div><p>Estimasi dihitung dari durasi MP3 aktual, buffer 0,5 detik pada setiap perpindahan scene, dan 1 detik untuk penutup.</p><button className="back-home" onClick={() => setApproved(false)}>Kembali untuk revisi VO</button><button className="button-primary" onClick={continueToDirector}>Lanjut ke Fase 4 · AI Director →</button></>}
@@ -850,6 +865,117 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
     }
   }
 
+  function exportMasterTimeline() {
+    if (!project) return;
+    let cursor = 0;
+    const voiceTracks = (audioTimeline || []).map((scene, index, all) => {
+      const durationSec = Number(scene.audioDurationSec || 0);
+      const startSec = Number(cursor.toFixed(3));
+      const endSec = Number((startSec + durationSec).toFixed(3));
+      cursor = endSec + (index < all.length - 1 ? 0.5 : 0);
+      return {
+        sceneId: scene.sceneId,
+        fileName: `VO_SCENE_${String(scene.sceneId).padStart(2, "0")}.mp3`,
+        startSec,
+        endSec,
+        durationSec,
+        text: scene.displayText,
+        emotion: scene.emotion,
+        role: scene.role || scene.narrativeRole || "scene",
+        voiceName: scene.voiceName,
+        voiceId: scene.voiceId,
+        assetStatus: scene.audioDataUrl ? "generated_in_current_session_share_individually" : "asset_required"
+      };
+    });
+    const sceneStart = new Map(voiceTracks.map(item => [item.sceneId, item.startSec]));
+    const visualTracks = project.scenes.flatMap(scene => {
+      let shotOffset = 0;
+      const baseStart = sceneStart.get(scene.sceneId) || 0;
+      return (scene.shots || []).map(shot => {
+        const startSec = Number((baseStart + shotOffset).toFixed(3));
+        shotOffset += shot.durationSec;
+        return {
+          shotId: shot.shotId,
+          sceneId: scene.sceneId,
+          startSec,
+          endSec: Number((startSec + shot.durationSec).toFixed(3)),
+          durationSec: shot.durationSec,
+          cameraMovement: shot.cameraMovement,
+          composition: shot.composition,
+          lighting: shot.lighting,
+          imagePrompt: shot.imagePrompt,
+          videoPrompt: shot.videoPrompt,
+          negativePrompt: shot.negativePrompt,
+          media: {
+            fileName: `VISUAL_${shot.shotId}.png`,
+            status: "not_rendered_in_current_phase",
+            asset_required: true
+          }
+        };
+      });
+    });
+    const timeline = {
+      schema: "share-apa-aja.master-timeline",
+      schemaVersion: "1.0.0",
+      project: {
+        projectId: project.projectId,
+        title: project.ideaTitle,
+        category: project.category,
+        narrativeStyle: project.narrativeStyle,
+        aspectRatio: project.visualMoodBoard.aspectRatio,
+        exportedAt: new Date().toISOString()
+      },
+      compatibility: {
+        target: "CapCut Mobile on Android",
+        importMode: "Android share sheet / manual media import",
+        directJsonImportSupported: false,
+        note: "File JSON ini adalah panduan timeline Share Apa Aja Studio. CapCut Mobile belum terbukti dapat mengimpor JSON ini sebagai draft proyek."
+      },
+      timeline: {
+        timebase: "seconds",
+        estimatedDurationSec: Number((cursor + 1).toFixed(3)),
+        voiceTracks,
+        visualTracks,
+        transitions: project.scenes.filter(scene => scene.transitionToNext).map(scene => ({
+          afterSceneId: scene.sceneId,
+          type: scene.transitionToNext?.type,
+          durationSec: scene.transitionToNext?.durationSec
+        })),
+        bgm: {
+          status: "phase_5_not_implemented",
+          asset_required: true,
+          cues: []
+        },
+        sfx: {
+          status: "phase_5_not_implemented",
+          asset_required: true,
+          cues: []
+        },
+        visualEffects: {
+          status: "phase_5_not_implemented",
+          asset_required: true,
+          instructions: []
+        }
+      },
+      visualMoodBoard: project.visualMoodBoard,
+      assetChecklist: [
+        ...voiceTracks.map(item => ({ type: "voiceover", fileName: item.fileName, status: item.assetStatus })),
+        ...visualTracks.map(item => ({ type: "visual", fileName: item.media.fileName, status: item.media.status })),
+        { type: "bgm", fileName: null, status: "asset_required" },
+        { type: "sfx", fileName: null, status: "asset_required" },
+        { type: "visual_effects", fileName: null, status: "phase_5_not_implemented" }
+      ],
+      handoffInstructions: [
+        "Bagikan setiap file VO MP3 dari kartu scene ke CapCut melalui menu berbagi Android jika CapCut tersedia.",
+        "Render dan impor gambar visual setelah fitur image rendering tersedia.",
+        "Impor BGM dan SFX setelah aset dipilih dan diverifikasi lisensinya.",
+        "Gunakan timestamp dalam JSON ini sebagai panduan penyusunan manual di CapCut Mobile."
+      ]
+    };
+    downloadJsonFile(timeline, `MASTER_TIMELINE_${project.projectId}.json`);
+    setCopyStatus("Master Timeline JSON berhasil disiapkan untuk diunduh. VO tetap dibagikan satu per satu; JSON ini belum menjadi draft CapCut.");
+  }
+
   const readyCount = project?.scenes.filter(scene => scene.status === "ready").length || 0;
   const totalAudio = project?.scenes.reduce((sum, scene) => sum + scene.totalSceneDurationSec, 0) || 0;
   return <div className="workspace-page director-engine-page">
@@ -868,7 +994,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
       </section>
       {error && <div className="director-error" role="alert">{error}</div>}
       {project && <>
-        <section className="director-result-heading"><div><span className="eyebrow">VISUAL MOODBOARD · {project.projectId}</span><h2>Identitas visual proyek</h2><p>{integrity ? "✓ Integritas naskah dan timeline audio terverifikasi." : "Pemeriksaan integritas belum terkonfirmasi."}</p></div><span className="director-integrity">{readyCount}/{project.scenes.length} SCENE READY</span></section>
+        <section className="director-result-heading"><div><span className="eyebrow">VISUAL MOODBOARD · {project.projectId}</span><h2>Identitas visual proyek</h2><p>{integrity ? "✓ Integritas naskah dan timeline audio terverifikasi." : "Pemeriksaan integritas belum terkonfirmasi."}</p></div><div className="director-result-actions"><span className="director-integrity">{readyCount}/{project.scenes.length} SCENE READY</span><button className="button-primary" onClick={exportMasterTimeline} disabled={readyCount !== project.scenes.length}>Export Master Timeline JSON ↓</button></div></section>
         <section className="director-framework-grid">
           <article><span>01 · FORMAT</span><h3>{project.visualMoodBoard.aspectRatio}</h3><p>{project.visualMoodBoard.visualConsistencyRule}</p></article>
           <article><span>02 · COLOR</span><h3>Color palette</h3><p>{project.visualMoodBoard.colorPalette}</p></article>
