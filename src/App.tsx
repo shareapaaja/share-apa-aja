@@ -515,7 +515,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ scenes: [{
               sceneId: scene.sceneId, displayText: scene.displayText, role: scene.role, ttsText: scene.ttsText,
-              voiceName: scene.voiceName, pauseAfterSec: scene.pauseAfterSec, emotion: scene.emotion,
+              pauseAfterSec: scene.pauseAfterSec, emotion: scene.emotion,
               deliveryStyle: scene.deliveryStyle, voice_direction: scene.voice_direction, narrativeRole: scene.narrativeRole,
               speakingRate: scene.speakingRate, pitch: scene.pitch, sentenceDirections: scene.sentenceDirections
             }] })
@@ -537,7 +537,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
           throw new Error(lastMessage);
         }
       }
-      throw new Error(lastMessage || `Gemini TTS gagal membuat Scene ${sceneId} setelah beberapa percobaan.`);
+      throw new Error(lastMessage || `ElevenLabs TTS gagal membuat Scene ${sceneId} setelah beberapa percobaan.`);
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : `Gagal membuat audio Scene ${sceneId}.`;
       setScenes(current => current.map(item => item.sceneId === sceneId ? { ...item, status: "error", errorMessage: message } : item));
@@ -574,13 +574,6 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
     }
   }
 
-  function changeVoice(sceneId: number, voiceName: string) {
-    setApproved(false);
-    setScenes(current => current.map(item => item.sceneId === sceneId
-      ? { ...item, voiceName, audioDataUrl: undefined, audioDurationSec: undefined, sceneDurationSec: undefined, status: "pending" }
-      : item));
-  }
-
   function approveVo() {
     if (!audioReady || isBusy) return;
     setApproved(true);
@@ -602,7 +595,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
       <div className="breadcrumb"><button onClick={onHome}>Beranda</button><span>/</span><button onClick={onBack}>02 · Penulis Narasi</button><span>/</span><strong>03 · Pencetak Suara</strong></div>
       <section className="voice-intro"><div><span className="eyebrow">FASE 3 · AUDIO PRODUCTION</span><h1>Suara memberi tempo.<br /><em>Visual mengikuti.</em></h1><p>Ubah manuskrip menjadi potongan VO yang dinamis. Setiap scene berisi maksimal dua kalimat utuh, arahan emosi, dan audio dengan durasi aktual.</p></div><div className="voice-mark">03<span>AUDIO</span></div></section>
       <section className="voice-source-panel"><div><span className="eyebrow">NASKAH TERKUNCI DARI FASE 2</span><h2>{idea.title}</h2><p>{script.trim().split(/\s+/).filter(Boolean).length} kata · Target awal {duration} detik · Teks asli tidak boleh diubah.</p></div><details><summary>Lihat naskah sumber</summary><p>{script}</p></details></section>
-      <section className="voice-steps"><article><b>3A</b><strong>AI Audio Director</strong><span>Pemecahan 1–2 kalimat dan delivery tag.</span></article><article><b>3B</b><strong>Gemini TTS</strong><span>Render scene satu per satu secara otomatis setelah scene sebelumnya selesai.</span></article><article><b>3C</b><strong>Precision Duration</strong><span>Ukur durasi dari data MP3 aktual.</span></article></section>
+      <section className="voice-steps"><article><b>3A</b><strong>AI Audio Director</strong><span>Pemecahan 1–2 kalimat dan delivery tag.</span></article><article><b>3B</b><strong>ElevenLabs TTS</strong><span>Render scene satu per satu secara otomatis setelah scene sebelumnya selesai.</span></article><article><b>3C</b><strong>Precision Duration</strong><span>Ukur durasi dari data MP3 aktual.</span></article></section>
       <section className="voice-action-panel"><div><span className="eyebrow">STEP 3A · SCENE & DELIVERY PLAN</span><h2>{scenes.length ? scenes.length + " scene siap diperiksa" : "Siapkan arahan suara"}</h2><p>Pemotongan hanya pada titik atau tanda tanya. Tidak memotong klausa, tidak menulis ulang naskah.</p></div><button className="button-primary" onClick={directScenes} disabled={isDirecting || isBusy}>{isDirecting ? "Gemma sedang menganalisis..." : scenes.length ? "Analisis ulang scene ↻" : "Buat pembagian scene ✦"}</button></section>
       {error && <div className="voice-error" role="alert" style={{ whiteSpace: "pre-line" }}>{error}</div>}
       {scenes.length > 0 && <>
@@ -617,14 +610,14 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
           <header><strong>SCENE {String(scene.sceneId).padStart(2,"0")}</strong><span>{scene.sentenceCount} kalimat</span><span className="voice-emotion">{scene.emotion}</span></header>
           <p className="voice-scene-text">{scene.displayText}</p>
           <div className="voice-picker"><span>TOKOH SUARA</span><strong>Voice ID dikonfigurasi melalui Cloudflare Preview</strong></div>
-          <div className="voice-delivery"><span>PERAN: {scene.role || scene.narrativeRole || "scene"}</span><span>ARAHAN: {scene.voice_direction}</span><span>GAYA: {scene.deliveryStyle}</span><span>RATE: {scene.speakingRate.toFixed(2)}×</span><span>PITCH: {scene.pitch}</span><span>VOICE: {scene.voiceName}</span><span>JEDA: {scene.pauseAfterSec.toFixed(2)}s</span></div>
+          <div className="voice-delivery"><span>PERAN: {scene.role || scene.narrativeRole || "scene"}</span><span>ARAHAN: {scene.voice_direction}</span><span>GAYA: {scene.deliveryStyle}</span><span>RATE: {scene.speakingRate.toFixed(2)}×</span><span>PITCH: {scene.pitch}</span><span>VOICE: ElevenLabs Preview Voice</span><span>JEDA: {scene.pauseAfterSec.toFixed(2)}s</span></div>
           <details className="voice-json-details"><summary>Lihat JSON lengkap untuk ElevenLabs TTS</summary><pre>{JSON.stringify({ ...scene, audioDataUrl: undefined }, null, 2)}</pre></details>
           {scene.needsReview && <div className="voice-error">Perlu pemeriksaan fonetik: {(scene.reviewNotes || []).join(" · ")}</div>}
           {scene.audioDataUrl ? <><audio controls preload="none" src={scene.audioDataUrl} /><small>Durasi aktual {scene.audioDurationSec?.toFixed(2)} detik</small><button className="back-home voice-revision-button" onClick={() => generateOneScene(scene.sceneId)} disabled={isBusy || approved}>↻ Revisi VO Scene {String(scene.sceneId).padStart(2,"0")}</button></> : <small className="voice-pending">{scene.status === "generating" ? "Sedang membuat audio..." : scene.status === "error" ? "Generate VO scene ini gagal." : "Menunggu Generate Semua VO..."}</small>}{scene.status === "error" && <><div className="voice-scene-error-detail"><strong>Pesan kegagalan:</strong><span>{scene.errorMessage || "Penyebab belum tersedia dari server."}</span></div><button className="back-home voice-retry-button" onClick={() => generateOneScene(scene.sceneId)} disabled={isBusy || approved}>↻ Ulangi Generate VO Scene {String(scene.sceneId).padStart(2,"0")}</button></>}
         </article>)}</section>
         {audioReady && <section className="voice-handoff">
           {!approved ? <><strong>Semua VO berhasil dibuat · Siap didengarkan dan disetujui</strong><p>Dengarkan setiap scene. Jika ada yang kurang cocok, gunakan tombol Revisi VO tepat di bawah audio scene tersebut.</p><button className="button-primary" onClick={approveVo} disabled={isBusy}>Setujui Semua VO ✓</button></> :
-          <><strong>Rangkuman Durasi Video · VO disetujui</strong><div className="voice-duration-breakdown"><div><span>Total durasi VO</span><strong>{formatDuration(totalAudio)}</strong></div><div><span>Jumlah scene</span><strong>{scenes.length}</strong></div><div><span>Buffer perpindahan ({transitionCount} × 0,5 detik)</span><strong>+{transitionBuffer.toFixed(2)} detik</strong></div><div><span>Buffer penutup</span><strong>+1,00 detik</strong></div><div className="voice-duration-total"><span>Estimasi total durasi video</span><strong>{formatDuration(estimatedVideoDuration)} <small>({estimatedVideoDuration.toFixed(2)} detik)</small></strong></div></div><p>Estimasi dihitung dari durasi WAV aktual, buffer 0,5 detik pada setiap perpindahan scene, dan 1 detik untuk penutup.</p><button className="back-home" onClick={() => setApproved(false)}>Kembali untuk revisi VO</button><button className="button-primary" onClick={continueToDirector}>Lanjut ke Fase 4 · AI Director →</button></>}
+          <><strong>Rangkuman Durasi Video · VO disetujui</strong><div className="voice-duration-breakdown"><div><span>Total durasi VO</span><strong>{formatDuration(totalAudio)}</strong></div><div><span>Jumlah scene</span><strong>{scenes.length}</strong></div><div><span>Buffer perpindahan ({transitionCount} × 0,5 detik)</span><strong>+{transitionBuffer.toFixed(2)} detik</strong></div><div><span>Buffer penutup</span><strong>+1,00 detik</strong></div><div className="voice-duration-total"><span>Estimasi total durasi video</span><strong>{formatDuration(estimatedVideoDuration)} <small>({estimatedVideoDuration.toFixed(2)} detik)</small></strong></div></div><p>Estimasi dihitung dari durasi MP3 aktual, buffer 0,5 detik pada setiap perpindahan scene, dan 1 detik untuk penutup.</p><button className="back-home" onClick={() => setApproved(false)}>Kembali untuk revisi VO</button><button className="button-primary" onClick={continueToDirector}>Lanjut ke Fase 4 · AI Director →</button></>}
         </section>}
       </>}
       <p className="voice-note">TTS membutuhkan secret GEMINI_API_KEY pada Cloudflare Pages Preview. Secret tidak dimasukkan ke kode dan tidak diminta melalui chat. Audio sementara dikirim sebagai data URL untuk preview; penyimpanan permanen ke R2 belum diaktifkan.</p>
