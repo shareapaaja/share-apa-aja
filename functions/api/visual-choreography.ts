@@ -12,7 +12,7 @@ function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
 }
 function clean(value: unknown, max = 500): string { return typeof value === "string" ? value.trim().slice(0, max) : ""; }
-function round2(value: number): number { return Number(value.toFixed(2)); }
+function round2(value: number): number { return Math.round((value + Number.EPSILON) * 100) / 100; }
 function parseModelObject(raw: string): any {
   try { return JSON.parse(raw); } catch {}
   const start = raw.indexOf("{");
