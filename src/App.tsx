@@ -46,6 +46,47 @@ function Brand({ onClick }: { onClick: () => void }) {
   </button>;
 }
 
+function CanvaHomeConnect() {
+  const [status, setStatus] = useState<CanvaConnectionStatus>({ configured: false, connected: false, canGenerate: false, message: "Memeriksa koneksi Canva..." });
+  const [busy, setBusy] = useState(false);
+
+  async function refreshStatus() {
+    try {
+      const response = await fetch("/api/canva/status", { cache: "no-store" });
+      const payload = await response.json() as CanvaConnectionStatus;
+      setStatus(payload);
+    } catch {
+      setStatus({ configured: false, connected: false, canGenerate: false, message: "Status Canva tidak dapat diperiksa." });
+    }
+  }
+
+  useEffect(() => { void refreshStatus(); }, []);
+
+  async function disconnect() {
+    setBusy(true);
+    try {
+      await fetch("/api/canva/disconnect", { method: "POST" });
+      await refreshStatus();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <section className="home-canva-connect wrap" aria-label="Koneksi Canva">
+    <div className="home-canva-copy">
+      <span className="eyebrow">PRODUCTION CONNECTION</span>
+      <strong>Hubungkan Canva sebelum mulai berkarya</strong>
+      <p>{status.message} Koneksi ini akan digunakan saat membuat gambar di Fase 4.</p>
+    </div>
+    <div className="home-canva-actions">
+      <span className={"canva-connection " + (status.connected && status.canGenerate ? "is-connected" : "is-disconnected")}><i />{status.connected ? (status.canGenerate ? "CANVA TERHUBUNG" : "IZIN TERBATAS") : "CANVA BELUM TERHUBUNG"}</span>
+      {status.connected
+        ? <button className="back-home" onClick={disconnect} disabled={busy}>{busy ? "Memutuskan..." : "Putuskan Canva"}</button>
+        : <a className={"button-primary home-canva-button" + (!status.configured ? " is-disabled" : "")} href={status.configured ? "/api/canva/connect" : undefined} aria-disabled={!status.configured} onClick={event => { if (!status.configured) event.preventDefault(); }}>{status.configured ? "Connect to Canva ↗" : "Canva belum dikonfigurasi"}</a>}
+    </div>
+  </section>;
+}
+
 function HomePage({ onStart, onLibrary }: { onStart: () => void; onLibrary: () => void }) {
   return <main className="home-page">
     <header className="home-nav wrap">
@@ -55,6 +96,8 @@ function HomePage({ onStart, onLibrary }: { onStart: () => void; onLibrary: () =
       </nav>
       <div className="home-nav-actions"><button className="back-home" onClick={onLibrary}>Riwayat Naskah</button><button className="nav-cta" onClick={onStart}>Mulai Cari Ide <span>↗</span></button></div>
     </header>
+
+    <CanvaHomeConnect />
 
     <section className="hero wrap" id="beranda">
       <div className="hero-copy">
