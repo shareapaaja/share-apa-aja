@@ -724,3 +724,97 @@ button:focus-visible,a:focus-visible,input:focus-visible{
 .voice-handoff strong{color:#236b43;font:850 15px Manrope}.voice-handoff p{margin:6px 0 12px;color:#547c64}
 .voice-note{margin:14px 0 0;color:#ead8df;font-size:10px;line-height:1.7;text-align:center}
 @media(max-width:720px){.voice-intro{align-items:flex-start}.voice-mark{min-width:76px;min-height:76px;font-size:28px}.voice-source-panel,.voice-action-panel{align-items:stretch;flex-direction:column}.voice-source-panel details{max-width:none}.voice-steps{grid-template-columns:1fr}.voice-summary{grid-template-columns:1fr}.voice-action-panel .button-primary{width:100%}}
+
+
+/* Responsive repair — Phase 3 Voice Engine on Android and narrow viewports */
+@media (max-width: 1024px) {
+  html, body, #root { width: 100%; max-width: 100%; }
+  body { overflow-x: hidden; }
+  .workspace-page { width: 100%; max-width: 100%; overflow-x: clip; }
+  .voice-main {
+    width: min(calc(100% - 28px), 760px);
+    max-width: 760px;
+    min-width: 0;
+    padding-top: 16px;
+    padding-bottom: 36px;
+  }
+  .voice-main > *, .voice-scene-list, .voice-scene-card,
+  .voice-source-panel, .voice-action-panel, .voice-summary,
+  .voice-steps { min-width: 0; max-width: 100%; }
+  .voice-intro { gap: 12px; padding: 22px 0 18px; }
+  .voice-intro > div:first-child { min-width: 0; flex: 1 1 auto; }
+  .voice-intro h1 { font-size: clamp(30px, 6vw, 44px); overflow-wrap: anywhere; }
+  .voice-intro p, .voice-source-panel p, .voice-action-panel p,
+  .voice-scene-text, .voice-note { overflow-wrap: anywhere; }
+  .voice-mark { min-width: 64px; min-height: 64px; font-size: 25px; }
+  .voice-source-panel, .voice-action-panel, .voice-handoff {
+    align-items: stretch;
+    flex-direction: column;
+    padding: 15px;
+    gap: 12px;
+  }
+  .voice-source-panel > div, .voice-action-panel > div { min-width: 0; }
+  .voice-source-panel details { width: 100%; max-width: none; min-width: 0; }
+  .voice-steps { grid-template-columns: 1fr; gap: 8px; }
+  .voice-steps article { min-width: 0; }
+  .voice-summary { grid-template-columns: 1fr; gap: 8px; }
+  .voice-summary div { min-width: 0; }
+  .voice-scene-card { padding: 14px; overflow: hidden; }
+  .voice-scene-card header { align-items: flex-start; }
+  .voice-scene-card header strong { width: 100%; }
+  .voice-scene-card header span { max-width: 100%; overflow-wrap: anywhere; }
+  .voice-picker { display: grid; grid-template-columns: 1fr; gap: 6px; width: 100%; min-width: 0; }
+  .voice-picker select { display: block; width: 100%; max-width: 100%; min-width: 0; }
+  .voice-delivery { display: grid; grid-template-columns: 1fr; gap: 6px; min-width: 0; }
+  .voice-delivery span { min-width: 0; overflow-wrap: anywhere; }
+  .voice-json-details { width: 100%; max-width: 100%; min-width: 0; }
+  .voice-json-details summary { overflow-wrap: anywhere; }
+  .voice-json-details pre {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    max-height: 360px;
+    overflow: auto;
+    white-space: pre;
+    overflow-wrap: normal;
+    -webkit-overflow-scrolling: touch;
+    padding: 12px;
+    border-radius: 9px;
+    background: #f3f6f8;
+    color: #29485d;
+    font-size: 10px;
+    line-height: 1.55;
+  }
+  .voice-scene-card audio { width: 100%; max-width: 100%; min-width: 0; }
+  .voice-scene-card > .button-primary,
+  .voice-action-panel > .button-primary,
+  .voice-handoff > .button-primary { width: 100%; max-width: 100%; }
+  .workspace-topbar-inner { width: calc(100% - 24px); gap: 8px; }
+  .workspace-top-actions { min-width: 0; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+  .workspace-top-actions .back-home { white-space: normal; }
+  .breadcrumb { flex-wrap: wrap; row-gap: 5px; }
+}
+
+@media (max-width: 480px) {
+  .voice-main { width: calc(100% - 22px); }
+  .voice-intro { align-items: flex-start; }
+  .voice-intro h1 { font-size: clamp(28px, 8vw, 36px); letter-spacing: -.035em; }
+  .voice-intro p { font-size: 12px; line-height: 1.65; }
+  .voice-mark { min-width: 56px; min-height: 56px; border-radius: 12px; font-size: 22px; }
+  .voice-mark span { font-size: 7px; }
+  .voice-source-panel h2, .voice-action-panel h2 { font-size: 17px; overflow-wrap: anywhere; }
+  .voice-scene-card { padding: 12px; border-radius: 12px; }
+  .voice-scene-text { font-size: 12px; line-height: 1.7; }
+  .voice-summary strong { font-size: 18px; }
+  .workspace-topbar-inner > .brand .brand-copy strong { font-size: 10px; letter-spacing: .7px; }
+  .workspace-topbar-inner > .brand .brand-copy small { font-size: 6px; }
+  .workspace-topbar-inner > .brand .brand-mark { width: 32px; height: 32px; }
+  .preview-pill { display: none; }
+  .workspace-top-actions .back-home { padding: 7px 8px; font-size: 8px; }
+}
+
+/* Keep long content local to its own panel, never the whole page. */
+.voice-engine-page *, .voice-engine-page *::before, .voice-engine-page *::after { box-sizing: border-box; }
+.voice-engine-page { overflow-x: clip; }
+.voice-engine-page pre, .voice-engine-page code { max-width: 100%; }
