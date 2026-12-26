@@ -3,6 +3,11 @@ interface Env { AI?: { run: (model: string, input: Record<string, unknown>) => P
 const MODEL = "@cf/google/gemma-4-26b-a4b-it";
 function json(data: unknown, status=200): Response { return new Response(JSON.stringify(data), {status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}}); }
 function clean(v: unknown, n:number): string { return typeof v==="string" ? v.trim().slice(0,n) : ""; }
+function applyPhoneticDictionary(value:string):string {
+ // Keep displayText/sourceText untouched; this normalized text is only for ElevenLabs TTS.
+ // Match the standalone acronym, including forms such as "AI-nya", without changing words like "air".
+ return value.replace(/\\bAI\\b/gi, "Ei-Ai");
+}
 function splitSentences(source:string): string[] {
  const out:string[]=[]; let start=0;
  const isDigit=(ch:string|undefined)=>!!ch && ch>="0" && ch<="9";
@@ -194,7 +199,9 @@ Setiap scene maksimal dua kalimat. Satu sentenceDirections untuk setiap kalimat 
    return {sourceText,text:validSource&&typeof item.text==="string"&&item.text.trim()?item.text:sourceText,voice_direction:clean(item.voice_direction,700)||fallbackDirection(category,narrativeStyle,source.role,"curious"),deliveryStyle:clean(item.deliveryStyle,240)||"natural, clear Indonesian narration",emotion:clean(item.emotion,40)||"curious",speakingRate:calculateSpeakingRate(category,source.role,sourceText),pitch:calculatePitch(category,source.role)};
   });
   const directionsValid=proposed.length===source.sentences.length&&proposed.every((x:any,j:number)=>x?.sourceText===source.sentences[j]&&typeof x.text==="string"&&x.text.trim());
-  const ttsText=directionsValid&&typeof tag.ttsText==="string"&&directions.map((x:any)=>x.text).join("")===tag.ttsText?tag.ttsText:directions.map((x:any)=>x.text).join("");
+  const normalizedDirections=directions.map((item:any)=>({...item,text:applyPhoneticDictionary(item.text)}));
+  const rawTtsText=directionsValid&&typeof tag.ttsText==="string"&&directions.map((x:any)=>x.text).join("")===tag.ttsText?tag.ttsText:directions.map((x:any)=>x.text).join("");
+  const ttsText=applyPhoneticDictionary(rawTtsText);
   const needsReview=Boolean(tag.needsReview)||!directionsValid||/[0-9]/.test(ttsText)||/[\\/&]/.test(ttsText);
   const emotion=clean(tag.emotion,40)||"curious";
   const reviewNotes=Array.isArray(tag.reviewNotes)
@@ -207,7 +214,7 @@ Setiap scene maksimal dua kalimat. Satu sentenceDirections untuk setiap kalimat 
       ? ["Masih ada simbol garis miring atau ampersand pada ttsText."]
       : [];
   const voicePreset=getCategoryVoicePreset(category,narrativeStyle,clean(body?.ideaTitle,200));
-  return {sceneId:source.sceneId,role:source.role,sentenceCount:source.sentences.length,displayText:source.displayText,ttsText,voiceId:voicePreset.voiceId,voiceName:voicePreset.voiceName,voiceSelection:voicePreset.selectedBy,altVoiceId:voicePreset.altVoiceId,altVoiceName:voicePreset.altVoiceName,voice_direction:clean(tag.voice_direction,700)||fallbackDirection(category,narrativeStyle,source.role,emotion),deliveryStyle:clean(tag.deliveryStyle,240)||"natural, expressive Indonesian narration",emotion,speakingRate:calculateSpeakingRate(category,source.role,source.displayText),pitch:calculatePitch(category,source.role),pauseAfterSec:Math.max(.2,Math.min(1.2,Number(tag.pauseAfterSec)||.45)),sentenceDirections:directions,needsReview,reviewNotes};
+  return {sceneId:source.sceneId,role:source.role,sentenceCount:source.sentences.length,displayText:source.displayText,ttsText,voiceId:voicePreset.voiceId,voiceName:voicePreset.voiceName,voiceSelection:voicePreset.selectedBy,altVoiceId:voicePreset.altVoiceId,altVoiceName:voicePreset.altVoiceName,voice_direction:clean(tag.voice_direction,700)||fallbackDirection(category,narrativeStyle,source.role,emotion),deliveryStyle:clean(tag.deliveryStyle,240)||"natural, expressive Indonesian narration",emotion,speakingRate:calculateSpeakingRate(category,source.role,source.displayText),pitch:calculatePitch(category,source.role),pauseAfterSec:Math.max(.2,Math.min(1.2,Number(tag.pauseAfterSec)||.45)),sentenceDirections:normalizedDirections,needsReview,reviewNotes};
  });
  if(scenes.some((s:any)=>s.sentenceDirections.length>2))return json({error:"Validasi gagal: maksimal dua kalimat per scene."},500);
  if(scenes.map((s:any)=>s.displayText).join("")!==script)return json({error:"Pemeriksaan integritas gagal: displayText tidak identik dengan naskah sumber."},500);
