@@ -15,6 +15,37 @@ function buildSpeechText(scene:UIScenePayload):string{
  }
  return scene.ttsText.trim();
 }
+function tagsForDirection(direction:{voice_direction?:string;deliveryStyle?:string;emotion?:string;pitch?:string}):string[]{
+ const hints=[direction.emotion,direction.deliveryStyle,direction.voice_direction].filter(Boolean).join(" ").toLowerCase();
+ const tags:string[]=[];
+ const emotion=(direction.emotion||"").toLowerCase();
+ if(/curious|curiosity|penasaran|inquisitive/.test(emotion)||/curious|investigative|mystery|suspense/.test(hints))tags.push("curious");
+ else if(/tense|nervous|anxious|tegang/.test(emotion)||/tense|nervous|urgent/.test(hints))tags.push("nervous");
+ else if(/excited|enthusiastic|energetic|emphatic|passionate|semangat|tegas/.test(emotion+" "+hints))tags.push("excited");
+ else if(/sarcastic|satirical|sarkastik|satir/.test(hints))tags.push("sarcastic");
+ else if(/playful|playfully|jenaka|playful/.test(hints))tags.push("mischievously");
+ if(/whisper|bisik/.test(hints))tags.push("whispers");
+ else if(/shout|berteriak/.test(hints))tags.push("shouts");
+ else if(/soft|gentle|calm|relaxed|tenang|lembut|reassuring/.test(hints))tags.push("softly");
+ const pitch=(direction.pitch||"").toLowerCase();
+ if(pitch==="low")tags.push("low, resonant voice");
+ else if(pitch==="slightly-high")tags.push("bright, slightly higher-pitched voice");
+ return [...new Set(tags)].slice(0,3);
+}
+function buildTaggedSpeechText(scene:UIScenePayload):{text:string;appliedTags:string[];expressive:boolean}{
+ const directions=Array.isArray(scene.sentenceDirections)?scene.sentenceDirections:[];
+ if(!directions.length){
+  const tags=tagsForDirection({voice_direction:scene.voice_direction,deliveryStyle:scene.deliveryStyle,emotion:scene.emotion,pitch:scene.pitch});
+  return {text:(tags.length?"["+tags.join("] [")+"] ":"")+buildSpeechText(scene),appliedTags:tags,expressive:tags.length>0};
+ }
+ const applied:string[]=[];
+ const text=directions.map(direction=>{
+  const tags=tagsForDirection(direction);
+  for(const tag of tags)if(!applied.includes(tag))applied.push(tag);
+  return (tags.length?"["+tags.join("] [")+"] ":"")+(direction.text||"");
+ }).join("").trim();
+ return {text,appliedTags:applied,expressive:applied.length>0};
+}
 function durationFromMp3(buffer:ArrayBuffer):number{
  const bytes=new Uint8Array(buffer);let offset=0;
  if(bytes.length>=10&&String.fromCharCode(...bytes.slice(0,3))==="ID3"){const size=((bytes[6]&127)<<21)|((bytes[7]&127)<<14)|((bytes[8]&127)<<7)|(bytes[9]&127);offset=10+size;}
@@ -46,11 +77,14 @@ export const onRequestPost:PagesFunction<Env>=async({request,env})=>{
  const selectedVoice=typeof scene.voiceId==="string"?getElevenLabsVoiceById(scene.voiceId):undefined;
  if(!selectedVoice)return json({error:"Voice ID tidak dikenal atau tidak termasuk preset ElevenLabs Share Apa Aja."},400);
  try{
-  const text=buildSpeechText(scene);
+  buildSpeechText(scene); // Run strict source/phonetic integrity checks before adding non-spoken audio tags.
+  const tagged=buildTaggedSpeechText(scene);
+  const taggedText=tagged.text;
+  if(!taggedText.trim())throw new Error("Teks bertag untuk TTS kosong.");
   const rate=Math.max(.85,Math.min(1.15,Number(scene.speakingRate)||1));
   const response=await fetch("https://api.elevenlabs.io/v1/text-to-speech/"+encodeURIComponent(selectedVoice.voiceId)+"?output_format=mp3_44100_128",{
    method:"POST",headers:{"content-type":"application/json","xi-api-key":env.ELEVENLABS_API_KEY},
-   body:JSON.stringify({text,model_id:"eleven_multilingual_v2",voice_settings:{stability:.5,similarity_boost:.75,style:0,use_speaker_boost:true,speed:rate},apply_text_normalization:"auto"})
+   body:JSON.stringify({text:taggedText,model_id:"eleven_v3",voice_settings:{stability:tagged.expressive?.38:.5,similarity_boost:.75,style:tagged.expressive?.25:.1,use_speaker_boost:true,speed:rate},apply_text_normalization:"auto"})
   });
   if(!response.ok){const detail=extractError(await response.text());throw new Error("ElevenLabs TTS gagal pada Scene "+scene.sceneId+" (HTTP "+response.status+"): "+detail);}
   const audioBuffer=await response.arrayBuffer();if(!audioBuffer.byteLength)throw new Error("ElevenLabs mengembalikan audio kosong untuk Scene "+scene.sceneId+".");
@@ -58,6 +92,6 @@ export const onRequestPost:PagesFunction<Env>=async({request,env})=>{
   const pauseAfterSec=Math.max(.2,Math.min(1.2,Number(scene.pauseAfterSec)||.45));
   const sceneDurationSec=Number((audioDurationSec+pauseAfterSec).toFixed(3));
   const base64=encodeBase64(audioBuffer);
-  return json({scenes:[{sceneId:scene.sceneId,audioDataUrl:"data:audio/mpeg;base64,"+base64,audioMimeType:"audio/mpeg",audioDurationSec,pauseAfterSec,sceneDurationSec}],totalAudioDurationSec:audioDurationSec,totalTimelineDurationSec:sceneDurationSec,model:"eleven_multilingual_v2",voiceId:selectedVoice.voiceId,voiceName:selectedVoice.voiceName,api:"ElevenLabs Text-to-Speech API",audioFormat:"audio/mpeg",generationMode:"one-scene-per-request"});
+  return json({scenes:[{sceneId:scene.sceneId,audioDataUrl:"data:audio/mpeg;base64,"+base64,audioMimeType:"audio/mpeg",audioDurationSec,pauseAfterSec,sceneDurationSec,appliedAudioTags:tagged.appliedTags}],totalAudioDurationSec:audioDurationSec,totalTimelineDurationSec:sceneDurationSec,model:"eleven_v3",voiceId:selectedVoice.voiceId,voiceName:selectedVoice.voiceName,api:"ElevenLabs Text-to-Speech API",audioFormat:"audio/mpeg",generationMode:"one-scene-per-request",performanceDirection:"sentence-level-audio-tags"});
  }catch(error){return json({error:error instanceof Error?error.message:"ElevenLabs TTS gagal menghasilkan audio."},502);}
 };
