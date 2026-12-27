@@ -518,6 +518,7 @@ export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
   return relevance(item, category).relevant && Number.isFinite(date) && ageHours >= -3 && ageHours <= 168;
  }).length;
  const evergreenCategories = new Set(["alam","gaya-hidup","konten-buatan-ai","seni-kreatif","perjalanan","psikologi","sains","sejarah","budaya","geografi","rekayasa"]);
+ let allow30DayArchive = false;
  const categoryQuery: Record<string,string> = {
   "alam":"alam lingkungan iklim fenomena alam", "fesyen-kecantikan":"fesyen kecantikan fashion beauty",
   "gaya-hidup":"gaya hidup kebiasaan produktivitas", "hewan-peliharaan":"hewan peliharaan kucing anjing",
@@ -552,7 +553,6 @@ export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
   } catch (error) { failedSources.push("Google News RSS fallback" + (error instanceof Error ? ": " + error.message : ": gagal")); }
  }
  const now=Date.now();
- let allow30DayArchive = false;
  const candidates=allItems.map(item=>{
   const match=relevance(item,KEYWORDS[category] ? category : legacyCategory),trust=publisherTrust(item.source),date=Date.parse(item.publishedAt);
   const ageHours=Number.isFinite(date)?(now-date)/3600000:Infinity;
