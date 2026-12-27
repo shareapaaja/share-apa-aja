@@ -230,6 +230,13 @@ export function App() {
       <section style={styles.diagnosticPanel}>
         <h2 style={styles.heading}>Pemeriksaan koneksi</h2>
         <p style={styles.body}>Pemeriksaan aman untuk memisahkan masalah jangkauan endpoint dan kecocokan origin. Tidak mengirim token Canva.</p>
+        <div style={styles.diagnosticResults}>
+          <p style={styles.diagnosticLine}>Origin panel Canva (window.location.origin):</p>
+          <code style={styles.originValue}>{window.location.origin}</code>
+          <p style={styles.diagnosticLine}>Origin halaman induk (document.referrer):</p>
+          <code style={styles.originValue}>{(() => { try { return document.referrer ? new URL(document.referrer).origin : "tidak tersedia"; } catch { return "tidak dapat dibaca"; } })()}</code>
+          <p style={styles.diagnosticHint}>Kirim kedua nilai ini jika pemeriksaan endpoint masih gagal. Nilai tersebut tidak berisi token atau data akun.</p>
+        </div>
         <button type="button" onClick={runDiagnostics} disabled={busy} style={styles.secondaryButton}>
           {busy ? "Memeriksa..." : "Periksa koneksi"}
         </button>
@@ -300,6 +307,7 @@ const styles: Record<string, React.CSSProperties> = {
   diagnosticPanel: { marginTop: 14, padding: 14, border: "1px solid #ece9f1", borderRadius: 14, background: "#fbfaff" },
   diagnosticResults: { marginTop: 12, padding: 10, borderRadius: 10, background: "#ffffff" },
   diagnosticLine: { margin: "5px 0", fontSize: 12, lineHeight: 1.45, overflowWrap: "anywhere" },
+  originValue: { display: "block", margin: "4px 0 9px", padding: 8, borderRadius: 8, background: "#f3f0f8", color: "#3e3154", fontSize: 11, lineHeight: 1.5, overflowWrap: "anywhere" },
   diagnosticHint: { margin: "10px 0 0", paddingTop: 9, borderTop: "1px solid #ece9f1", fontSize: 12, lineHeight: 1.5, color: "#55446f" },
   imagesPanel: { marginTop: 16, padding: 14, border: "1px solid #ece9f1", borderRadius: 14, background: "#ffffff" },
   imagesHeader: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 },
