@@ -5,17 +5,20 @@ import {
   type CanvaAppEnv,
 } from "../../lib/canva-app-auth";
 import {
-  createProductionAssetSignedUrl,
+  createStorageAssetSignedUrl,
   type ProductionAssetEnv,
 } from "../../lib/production-assets";
 
 type AssetsEnv = CanvaAppEnv & ProductionAssetEnv;
 
+type LibraryAssetLocation = { storage_bucket: string; storage_path: string };
 type StoredAssetRow = {
   id: string;
   production_id: string;
+  library_asset_id: string | null;
   scene_id: string | null;
   shot_id: string | null;
+  cue_index: number | null;
   asset_type: string;
   original_filename: string;
   mime_type: string;
@@ -23,7 +26,9 @@ type StoredAssetRow = {
   storage_bucket: string;
   storage_path: string;
   status: string;
+  metadata: Record<string, unknown> | null;
   created_at: string;
+  library_asset?: LibraryAssetLocation | LibraryAssetLocation[] | null;
 };
 
 function supabaseCredentials(env: AssetsEnv): { base: string; key: string } {
@@ -40,10 +45,9 @@ async function readOwnedAssets(
 ): Promise<StoredAssetRow[]> {
   const { base, key } = supabaseCredentials(env);
   const query = new URLSearchParams({
-    select: "id,production_id,scene_id,shot_id,asset_type,original_filename,mime_type,duration_ms,storage_bucket,storage_path,status,created_at",
+    select: "id,production_id,library_asset_id,scene_id,shot_id,cue_index,asset_type,original_filename,mime_type,duration_ms,storage_bucket,storage_path,status,metadata,created_at,library_asset:saa_asset_library(storage_bucket,storage_path)",
     "metadata->>ownerUserId": `eq.${owner.userId}`,
     "metadata->>ownerBrandId": `eq.${owner.brandId}`,
-    storage_bucket: "eq.saa-production-assets",
     status: "eq.stored",
     order: "created_at.desc",
     limit: "1000",
@@ -59,6 +63,17 @@ async function readOwnedAssets(
   }
   const rows = await response.json() as StoredAssetRow[];
   return Array.isArray(rows) ? rows : [];
+}
+
+function resolveAssetLocation(row: StoredAssetRow): { bucket: string; path: string } {
+  const library = Array.isArray(row.library_asset) ? row.library_asset[0] : row.library_asset;
+  if (row.library_asset_id && !library) {
+    throw new Error(`Referensi aset pustaka untuk ${row.original_filename} tidak ditemukan.`);
+  }
+  const bucket = library?.storage_bucket || row.storage_bucket || "saa-production-assets";
+  const path = library?.storage_path || row.storage_path;
+  if (!path) throw new Error(`Storage path untuk ${row.original_filename} kosong.`);
+  return { bucket, path };
 }
 
 export const onRequestOptions: PagesFunction<AssetsEnv> = ({ request, env }) =>
@@ -112,25 +127,33 @@ export const onRequestGet: PagesFunction<AssetsEnv> = async ({ request, env }) =
 
     const expiresInSeconds = 3600;
     const expiresAt = new Date(Date.now() + expiresInSeconds * 1000).toISOString();
-    const assets = await Promise.all(rows.map(async row => ({
-      id: row.id,
-      productionId: row.production_id,
-      sceneId: row.scene_id,
-      shotId: row.shot_id,
-      assetType: row.asset_type,
-      originalFilename: row.original_filename,
-      mimeType: row.mime_type,
-      durationMs: row.duration_ms,
-      status: row.status,
-      signedUrl: await createProductionAssetSignedUrl(env, row.storage_path, expiresInSeconds),
-      expiresAt,
-    })));
+    const assets = await Promise.all(rows.map(async row => {
+      const location = resolveAssetLocation(row);
+      const signedUrl = await createStorageAssetSignedUrl(env, location.bucket, location.path, expiresInSeconds);
+      return {
+        id: row.id,
+        productionId: row.production_id,
+        libraryAssetId: row.library_asset_id,
+        sceneId: row.scene_id,
+        shotId: row.shot_id,
+        cueIndex: row.cue_index ?? 1,
+        assetType: row.asset_type,
+        originalFilename: row.original_filename,
+        mimeType: row.mime_type,
+        durationMs: row.duration_ms,
+        metadata: row.metadata ?? {},
+        status: row.status,
+        signedUrl,
+        expiresAt,
+      };
+    }));
 
     return canvaAppJson({
       productionId,
       expiresAt,
       assets,
       ownershipFilter: "verified_canva_user_and_brand",
+      storageRouting: "production_or_referenced_library_bucket",
     }, 200, request, env);
   } catch (error) {
     console.error(JSON.stringify({
