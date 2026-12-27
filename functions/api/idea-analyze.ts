@@ -522,7 +522,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (risk.highRisk || !primaryUrl) {
     try {
       const query = coreSearchQuery || title;
-      const searchUrl = "https://news.google.com/rss/search?q=" + encodeURIComponent(query) + "&hl=en-US&gl=US&ceid=US:en";
+      const searchUrl = "https://news.google.com/rss/search?q=" + encodeURIComponent(query + " when:7d") + "&hl=id&gl=ID&ceid=ID:id";
       const { response } = await fetchPublicUrl(searchUrl, {
         headers: { Accept: "application/rss+xml, application/xml;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (compatible; ShareApaAjaResearch/1.0)" },
         signal: AbortSignal.timeout(4000)
