@@ -6,7 +6,7 @@ import { autoMatchProductionAssets, type LibraryAssetItem } from "./utils/assetT
 import { Phase5TimelineEditor } from "./components/Phase5TimelineEditor";
 import { Phase4VisualStudio } from "./components/Phase4VisualStudio";
 
-const CANVA_STUDIO_HANDOFF_URL = "https://www.canva.com/d/inf0GYg3GcCEIJE?target_state=eyJzY2hlbWEiOiJ2MSIsImZvY3VzIjp7InR5cGUiOiJkZXNpZ25fZWRpdG9yX2FwcCIsImFwcF9pZCI6IkFBSE9HSFhra1ZjIn19";
+const CANVA_STUDIO_HANDOFF_URL = "https://www.canva.com/design/DAHe8MSxky4/inoYcQMd5AaxZRcqay2a0g/edit?target_state=eyJzY2hlbWEiOiJ2MSIsImZvY3VzIjp7InR5cGUiOiJkZXNpZ25fZWRpdG9yX2FwcCIsImFwcF9pZCI6IkFBSE9HSFhra1ZjIn19";
 
 type Page = "home" | "ideas" | "story" | "library" | "voice" | "director";
 type Category = { slug: string; name: string; icon: string; description: string; coverage: string };
