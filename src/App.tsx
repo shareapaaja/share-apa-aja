@@ -265,7 +265,7 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
     const trendContext = trendResult.status === "fulfilled"
       ? (trendResult.value.ideas || []).filter((item: any) => item.score >= Number(trendResult.value.fallbackThreshold || 60))
           .filter((item: any) => !focus || (item.title + " " + item.hook + " " + item.summary + " " + item.hashtag + " " + item.trendDescription + " " + (item.sampleCaptions || []).join(" ")).toLocaleLowerCase("id-ID").includes(focus))
-          .slice(0, 5).map((item: any) => ({ hashtag: item.hashtag || "", description: item.trendDescription || "", sampleCaptions: item.sampleCaptions || [], categoryLabel: item.categoryLabel || selectedCategory.name }))
+          .slice(0, 3).map((item: any) => ({ hashtag: item.hashtag || "", description: String(item.trendDescription || "").slice(0,350), sampleCaptions: (item.sampleCaptions || []).slice(0,2).map((caption: string) => String(caption).slice(0,120)), categoryLabel: item.categoryLabel || selectedCategory.name }))
       : [];
     const trendParam = trendContext.length ? "&trend=" + encodeURIComponent(JSON.stringify(trendContext)) : "";
     const newsTask = fetch(`/api/idea-news?category=${encodeURIComponent(selectedCategory.slug)}${trendParam}`, { cache: "no-store" })
