@@ -68,7 +68,10 @@ function CanvaOAuthDiagnostic() {
     token_response_not_json: { title: "Balasan token Canva tidak terbaca", detail: "Canva mengirim balasan yang bukan JSON.", next: "Periksa kembali status layanan dan konfigurasi OAuth Canva." },
     token_exchange_rejected: { title: "Canva menolak pertukaran token", detail: "Kode otorisasi tidak berhasil ditukar menjadi token akses.", next: "Periksa Client ID, Client Secret, redirect URI, dan scope di Preview." },
     token_payload_incomplete: { title: "Data token Canva tidak lengkap", detail: "Balasan Canva tidak memuat token yang dibutuhkan.", next: "Periksa konfigurasi aplikasi Canva dan coba hubungkan kembali." },
-    session_cookie_write_failed: { title: "Sesi Canva gagal disimpan", detail: "Otorisasi diterima, tetapi sesi terenkripsi tidak berhasil dibuat.", next: "Periksa CANVA_SESSION_SECRET pada Cloudflare Pages Preview." },
+    session_cookie_too_large: { title: "Data sesi Canva melebihi batas cookie", detail: "Otorisasi berhasil dan enkripsi berjalan, tetapi ukuran sesi terlalu besar untuk disimpan dengan aman di browser.", next: "Kirim kode ini. Backend perlu memindahkan penyimpanan token ke server-side storage; jangan mengubah batas cookie atau membagikan token." },
+    session_encrypt_failed: { title: "Enkripsi sesi Canva gagal", detail: "Backend menerima token Canva, tetapi proses enkripsi AES-GCM gagal sebelum cookie dibuat.", next: "Periksa konfigurasi runtime Preview dan CANVA_SESSION_SECRET tanpa membagikan nilainya." },
+    session_secret_missing: { title: "CANVA_SESSION_SECRET tidak terbaca", detail: "Backend tidak menemukan secret sesi saat membuat cookie.", next: "Pastikan CANVA_SESSION_SECRET tersedia pada Cloudflare Pages Preview untuk environment yang sedang diuji." },
+    session_cookie_write_failed: { title: "Sesi Canva gagal disimpan", detail: "Penyimpanan sesi gagal karena penyebab yang belum terklasifikasi.", next: "Kirim kode diagnostik ini; jangan kirim token atau secret Canva." },
     provider_error: { title: "Canva menolak permintaan OAuth", detail: "Canva mengembalikan error sebelum proses otorisasi selesai.", next: "Periksa Client ID, redirect URI, dan scope aplikasi Canva." },
   };
   const item = messages[reason] || {
