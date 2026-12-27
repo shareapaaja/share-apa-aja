@@ -21,8 +21,9 @@ export type ScriptRecord = {
 };
 
 const DATABASE_NAME = "share-apa-aja-local";
-const DATABASE_VERSION = 1;
+const DATABASE_VERSION = 2;
 const STORE_NAME = "scripts";
+const WORKSPACE_STORE_NAME = "workspace";
 
 function openDatabase(): Promise<IDBDatabase> {
   if (typeof indexedDB === "undefined") {
@@ -35,6 +36,9 @@ function openDatabase(): Promise<IDBDatabase> {
       if (!database.objectStoreNames.contains(STORE_NAME)) {
         const store = database.createObjectStore(STORE_NAME, { keyPath: "id" });
         store.createIndex("updatedAt", "updatedAt", { unique: false });
+      }
+      if (!database.objectStoreNames.contains(WORKSPACE_STORE_NAME)) {
+        database.createObjectStore(WORKSPACE_STORE_NAME, { keyPath: "id" });
       }
     };
     request.onsuccess = () => resolve(request.result);
@@ -74,5 +78,29 @@ export async function deleteScript(id: string): Promise<void> {
     transaction.oncomplete = () => { database.close(); resolve(); };
     transaction.onerror = () => { database.close(); reject(transaction.error || new Error("Gagal menghapus naskah.")); };
     transaction.onabort = () => { database.close(); reject(transaction.error || new Error("Penghapusan naskah dibatalkan.")); };
+  });
+}
+
+
+export async function saveWorkspace<T>(id: string, value: T): Promise<void> {
+  const database = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(WORKSPACE_STORE_NAME, "readwrite");
+    transaction.objectStore(WORKSPACE_STORE_NAME).put({ id, value, updatedAt: new Date().toISOString() });
+    transaction.oncomplete = () => { database.close(); resolve(); };
+    transaction.onerror = () => { database.close(); reject(transaction.error || new Error("Gagal menyimpan pemulihan proyek.")); };
+    transaction.onabort = () => { database.close(); reject(transaction.error || new Error("Penyimpanan pemulihan proyek dibatalkan.")); };
+  });
+}
+
+export async function loadWorkspace<T>(id: string): Promise<T | null> {
+  const database = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(WORKSPACE_STORE_NAME, "readonly");
+    const request = transaction.objectStore(WORKSPACE_STORE_NAME).get(id);
+    request.onsuccess = () => resolve((request.result?.value as T | undefined) ?? null);
+    request.onerror = () => reject(request.error || new Error("Gagal memulihkan proyek."));
+    transaction.oncomplete = () => database.close();
+    transaction.onerror = () => { database.close(); reject(transaction.error || new Error("Gagal membaca pemulihan proyek.")); };
   });
 }
