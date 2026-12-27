@@ -41,8 +41,13 @@ export const onRequestPost: PagesFunction<ProductionAssetEnv> = async ({ request
     const slug = safeSlug(String(form.get("slug") || title));
     const license = String(form.get("license") || "").trim().slice(0, 500);
     const tags = String(form.get("tags") || "").split(",").map(value => value.trim().toLowerCase()).filter(Boolean).slice(0, 20);
-    const durationMs = Math.max(0, Math.round(Number(form.get("durationMs") || 0)));
-    const defaultGain = Math.max(0, Math.min(1, Number(form.get("defaultGain") || (category === "bgm" ? 0.25 : category === "sfx" ? 0.85 : 1))));
+    const durationValue = Number(form.get("durationMs") || 0);
+    const gainValue = Number(form.get("defaultGain") || (category === "bgm" ? 0.25 : category === "sfx" ? 0.85 : 1));
+    if (!Number.isFinite(durationValue) || durationValue < 0 || !Number.isFinite(gainValue) || gainValue < 0 || gainValue > 1) {
+      return productionAssetJson({ error: "Durasi atau gain bawaan tidak valid." }, 400);
+    }
+    const durationMs = Math.round(durationValue);
+    const defaultGain = gainValue;
     if (!(file instanceof File) || !file.size || file.size > MAX_FILE_BYTES) {
       return productionAssetJson({ error: "Pilih file yang valid dengan ukuran maksimal 25 MB." }, 413);
     }
