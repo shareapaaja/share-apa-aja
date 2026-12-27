@@ -95,9 +95,10 @@ ${JSON.stringify(context)}`;
     const raw=typeof response?.response==="string"?response.response:typeof response?.output_text==="string"?response.output_text:"";
     if(!raw)throw new Error("Respons Gemma kosong.");
     const parsed=parseObject(raw);
-    const bgm=normalizeCue(parsed.bgm,BGM,8,timelineEnd,cleanShots);
-    const sfx=normalizeCue(parsed.sfx,SFX,cleanShots.length*2,timelineEnd,cleanShots);
-    const visualEffects=normalizeCue(parsed.visualEffects,VFX,cleanShots.length*2,timelineEnd,cleanShots);
+    const bgm=normalizeCue(parsed.bgm,BGM,2,timelineEnd,cleanShots);
+    const capPerShot=(items:any[],limit:number)=>{const counts=new Map<string,number>();return items.filter(cue=>{if(!cue.shotId)return true;const key=cue.sceneId+":"+cue.shotId;const count=counts.get(key)||0;if(count>=limit)return false;counts.set(key,count+1);return true;});};
+    const sfx=capPerShot(normalizeCue(parsed.sfx,SFX,cleanShots.length*2,timelineEnd,cleanShots),2);
+    const visualEffects=capPerShot(normalizeCue(parsed.visualEffects,VFX,cleanShots.length*2,timelineEnd,cleanShots),2);
     const usedIds=[...bgm,...sfx,...visualEffects].map(c=>c.effectId);
     return json({schema:"share-apa-aja.phase5-sound-visual",schemaVersion:"1.0.0",projectId:String(body.projectId||"").slice(0,100),summary:typeof parsed.summary==="string"?parsed.summary.slice(0,600):"Blueprint SFX/BGM/VFX tervalidasi.",timelineEndSec:timelineEnd,bgm,sfx,visualEffects,reviewNotes:Array.isArray(parsed.reviewNotes)?parsed.reviewNotes.filter((v:any)=>typeof v==="string").slice(0,8).map((v:string)=>v.slice(0,240)):[],catalogPolicy:"canonical-vocabulary-only",catalogNotice:"Nama adalah kosakata efek standar; ketersediaan item di katalog akun Canva harus diperiksa di editor dan tidak dijamin oleh API ini.",validation:{inputScenes:cleanScenes.length,inputShots:cleanShots.length,acceptedCueCount:usedIds.length,rejectedUnknownEffectNames:true}});
   }catch(error){return json({error:error instanceof Error?error.message:"Fase 5 gagal menghasilkan blueprint tervalidasi."},502);}
