@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { deleteScript, listScripts, saveScript, type ScriptRecord, type ScriptVersion } from "./lib/script-storage";
-import { downloadJsonFile, shareAudioFile } from "./lib/capcut-handoff";
+import { downloadJsonFile } from "./lib/capcut-handoff";
 
 type Page = "home" | "ideas" | "story" | "library" | "voice" | "director";
 type Category = { slug: string; name: string; icon: string; description: string; coverage: string };
@@ -97,7 +97,6 @@ function CanvaOAuthDiagnostic() {
 function CanvaHomeConnect() {
   const [status, setStatus] = useState<CanvaConnectionStatus>({ configured: false, connected: false, canGenerate: false, message: "Memeriksa koneksi Canva..." });
   const [busy, setBusy] = useState(false);
-
   async function refreshStatus() {
     try {
       const response = await fetch("/api/canva/status", { cache: "no-store" });
@@ -197,8 +196,7 @@ function HomePage({ onStart, onLibrary }: { onStart: () => void; onLibrary: () =
 function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }: { onHome: () => void; onSaveIdea: (idea: Idea) => void; onContinue: () => void; onLibrary: () => void; savedIdea: Idea | null }) {
   const [categoryQuery, setCategoryQuery] = useState("");
   const [topicQuery, setTopicQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
-  const [ideas, setIdeas] = useState<Idea[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);  const [ideas, setIdeas] = useState<Idea[]>([]);
   const [newsIdeas, setNewsIdeas] = useState<Idea[]>([]);
   const [newsError, setNewsError] = useState("");
   const [newsSourceStatus, setNewsSourceStatus] = useState("");
@@ -297,8 +295,7 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
           publishedAt: item.publishedAt || "", checkedAt: payload.fetchedAt, freshnessLabel: "REFERENSI API" }));
       setNewsIdeas([...articles, ...apiIdeas]);
       if (!articles.length && !apiIdeas.length) setNewsError("Belum ada artikel atau referensi API yang cocok pada kategori ini. Coba refresh.");
-    } else { setNewsError(newsResult.reason instanceof Error ? newsResult.reason.message : "Data berita tidak dapat diakses."); setNewsSourceStatus("Status sumber tidak tersedia karena endpoint berita gagal."); }
-    setHasSearched(true); setIsSearching(false);
+    } else { setNewsError(newsResult.reason instanceof Error ? newsResult.reason.message : "Data berita tidak dapat diakses."); setNewsSourceStatus("Status sumber tidak tersedia karena endpoint berita gagal."); }    setHasSearched(true); setIsSearching(false);
   }
 
   return <div className="workspace-page">
@@ -397,8 +394,7 @@ function randomNarrativeMode(category: string, previous: string): NarrativeModeI
   return available[Math.floor(Math.random() * available.length)];
 }
 
-function buildPreviewDraft(idea: Idea, totalSeconds: number): StoryDraft {
-  const safeDuration = Math.max(15, Math.min(900, Math.round(totalSeconds || 120)));
+function buildPreviewDraft(idea: Idea, totalSeconds: number): StoryDraft {  const safeDuration = Math.max(15, Math.min(900, Math.round(totalSeconds || 120)));
   const weights = previewSectionWeights;
   const totalWeight = weights.reduce((sum, value) => sum + value, 0);
   let elapsed = 0;
@@ -497,8 +493,7 @@ function StoryEngine({ idea, initialRecord, onBack, onHome, onLibrary, onVoice }
     } catch (error) { setAiError(error instanceof Error ? error.message : "Tidak dapat menghubungi AI Penulis Narasi."); }
     finally { setIsGenerating(false); }
   }
-  async function reviseWholeScript() {
-    if (!revisionInstruction.trim() || isGenerating || !fullScript.trim()) return;
+  async function reviseWholeScript() {    if (!revisionInstruction.trim() || isGenerating || !fullScript.trim()) return;
     setIsGenerating(true); setAiError(""); setApproved(false);
     try {
       const response = await fetch("/api/story-generate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode: "revise-script", idea, durationSeconds: draft.totalSeconds, targetAudience, currentDraft: draft, currentScript: fullScript, revisionInstruction }) });
@@ -539,7 +534,7 @@ function StoryEngine({ idea, initialRecord, onBack, onHome, onLibrary, onVoice }
 
 
 
-type VoiceScene = { sceneId: number; sentenceCount: number; role: string; displayText: string; ttsText: string; voiceName: string; voiceId: string; mainVoiceId: string; mainVoiceName: string; altVoiceId: string; altVoiceName: string; voiceSelection?: "main" | "alternate"; emotion: string; deliveryStyle: string; voice_direction: string; narrativeRole?: string; speakingRate: number; pitch: string; pauseAfterSec: number; needsReview?: boolean; reviewNotes?: string[]; reviewAcknowledged?: boolean; durationMethod?: string; sentenceDirections?: Array<{ sourceText: string; text: string; voice_direction?: string; deliveryStyle?: string; emotion?: string; speakingRate?: number; pitch?: string }>; appliedVoiceSettings?: { stability: number; style: number; similarityBoost: number; speed: number; profile: string }; audioDataUrl?: string; audioDurationSec?: number; sceneDurationSec?: number; status?: string; errorMessage?: string };
+type VoiceScene = { sceneId: number; sentenceCount: number; role: string; displayText: string; ttsText: string; voiceName: string; voiceId: string; mainVoiceId: string; mainVoiceName: string; altVoiceId: string; altVoiceName: string; voiceSelection?: "main" | "alternate"; emotion: string; deliveryStyle: string; voice_direction: string; narrativeRole?: string; speakingRate: number; pitch: string; pauseAfterSec: number; needsReview?: boolean; reviewNotes?: string[]; reviewAcknowledged?: boolean; durationMethod?: string; sentenceDirections?: Array<{ sourceText: string; text: string; voice_direction?: string; deliveryStyle?: string; emotion?: string; speakingRate?: number; pitch?: string }>; appliedVoiceSettings?: { stability: number; style: number; similarityBoost: number; speed: number; profile: string }; audioDataUrl?: string; audioDurationSec?: number; sceneDurationSec?: number; storageAssetId?: string; status?: string; errorMessage?: string };
 function formatDuration(seconds: number): string {
   const safe = Math.max(0, Math.round(seconds));
   const minutes = Math.floor(safe / 60);
@@ -557,7 +552,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
   const [batchProgress, setBatchProgress] = useState({ completed: 0, total: 0, failed: 0 });
   const [batchWaitSeconds, setBatchWaitSeconds] = useState(0);
   const [batchWaitReason, setBatchWaitReason] = useState("");
-  const audioReady = scenes.length > 0 && scenes.every(scene => Boolean(scene.audioDataUrl) && scene.status === "ready");
+  const audioReady = scenes.length > 0 && scenes.every(scene => Boolean(scene.audioDataUrl) && Boolean(scene.storageAssetId) && scene.status === "ready");
   const reviewReady = scenes.every(scene => !scene.needsReview || Boolean(scene.reviewAcknowledged));
   const totalAudio = scenes.reduce((sum, scene) => sum + (scene.audioDurationSec || 0), 0);
   const transitionCount = Math.max(0, scenes.length - 1);
@@ -566,16 +561,27 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
   const estimatedVideoDuration = totalAudio + transitionBuffer + closingBuffer;
   const isBusy = isGeneratingAll || isDirecting || renderingSceneIds.length > 0;
 
-  async function sendVoiceToCapCut(scene: VoiceScene) {
-    if (!scene.audioDataUrl) return;
-    setHandoffStatus("");
-    try {
-      const fileName = `VO_SCENE_${String(scene.sceneId).padStart(2, "0")}.mp3`;
-      const result = await shareAudioFile(scene.audioDataUrl, fileName, `VO Scene ${scene.sceneId}`);
-      setHandoffStatus(result.message);
-    } catch (reason) {
-      setHandoffStatus(reason instanceof Error ? reason.message : "File VO tidak dapat disiapkan untuk dibagikan.");
-    }
+  async function persistVoiceScene(scene: VoiceScene): Promise<string> {
+    if (!scene.audioDataUrl) throw new Error("Data audio VO tidak tersedia di browser.");
+    const audioBlob = await (await fetch(scene.audioDataUrl)).blob();
+    const productionId = idea.id.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 100) || "share-apa-aja";
+    const query = new URLSearchParams({
+      productionId,
+      assetType: "vo",
+      sourcePhase: "3",
+      sceneId: String(scene.sceneId),
+      filename: `VO_SCENE_${String(scene.sceneId).padStart(2, "0")}.mp3`,
+      durationMs: String(Math.round((scene.audioDurationSec || 0) * 1000)),
+      sourceProvider: "elevenlabs"
+    });
+    const response = await fetch(`/api/production-assets/upload?${query.toString()}`, {
+      method: "POST",
+      headers: { "Content-Type": audioBlob.type || "audio/mpeg" },
+      body: audioBlob
+    });
+    const payload = await response.json() as { stored?: boolean; assetId?: string; error?: string };
+    if (!response.ok || !payload.stored || !payload.assetId) throw new Error(payload.error || "VO belum berhasil disimpan ke Supabase Storage.");
+    return payload.assetId;
   }
 
   function changeVoice(sceneId: number, voiceId: string) {
@@ -597,8 +603,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
       if (!response.ok || !Array.isArray(payload.scenes) || !payload.scenes.length || !payload.integrityVerified) throw new Error(payload.error || "AI Audio Director belum menghasilkan pemecahan scene yang valid.");
       setScenes(payload.scenes.map(scene => ({ ...scene, status: "pending", reviewAcknowledged: false })));
       setBatchProgress({ completed: 0, total: payload.scenes.length, failed: 0 });
-    } catch (reason) { setError(reason instanceof Error ? reason.message : "Gagal menganalisis naskah."); }
-    finally { setIsDirecting(false); }
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Gagal menganalisis naskah."); }    finally { setIsDirecting(false); }
   }
 
   async function waitWithCountdown(seconds: number, reason: string): Promise<void> {
@@ -630,7 +635,22 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
     if (!scene) return false;
     setRenderingSceneIds(current => current.includes(sceneId) ? current : [...current, sceneId]);
     setApproved(false);
-    setScenes(current => current.map(item => item.sceneId === sceneId ? { ...item, audioDataUrl: undefined, audioDurationSec: undefined, sceneDurationSec: undefined, reviewAcknowledged: false, status: "generating", errorMessage: undefined } : item));
+    if (scene.audioDataUrl && !scene.storageAssetId) {
+      try {
+        const assetId = await persistVoiceScene(scene);
+        setScenes(current => current.map(item => item.sceneId === sceneId ? { ...item, storageAssetId: assetId, status: "ready", errorMessage: undefined } : item));
+        setHandoffStatus(`VO Scene ${sceneId} berhasil disimpan ke Supabase Storage.`);
+        return true;
+      } catch (reason) {
+        const message = reason instanceof Error ? reason.message : "VO gagal disimpan ke Supabase.";
+        setScenes(current => current.map(item => item.sceneId === sceneId ? { ...item, status: "error", errorMessage: message } : item));
+        setError(message);
+        return false;
+      } finally {
+        setRenderingSceneIds(current => current.filter(id => id !== sceneId));
+      }
+    }
+    setScenes(current => current.map(item => item.sceneId === sceneId ? { ...item, audioDataUrl: undefined, audioDurationSec: undefined, sceneDurationSec: undefined, storageAssetId: undefined, reviewAcknowledged: false, status: "generating", errorMessage: undefined } : item));
     let lastMessage = "";
     try {
       for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -650,8 +670,18 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
             throw new Error(payload.error || `ElevenLabs TTS belum berhasil membuat audio untuk Scene ${sceneId}.`);
           }
           const rendered = payload.scenes[0];
-          setScenes(current => current.map(item => item.sceneId === sceneId ? { ...item, ...rendered, status: "ready", errorMessage: undefined } : item));
-          return true;
+          setScenes(current => current.map(item => item.sceneId === sceneId ? { ...item, ...rendered, storageAssetId: undefined, status: "storing", errorMessage: undefined } : item));
+          try {
+            const assetId = await persistVoiceScene(rendered as VoiceScene);
+            setScenes(current => current.map(item => item.sceneId === sceneId ? { ...item, ...rendered, storageAssetId: assetId, status: "ready", errorMessage: undefined } : item));
+            setHandoffStatus(`VO Scene ${sceneId} tersimpan aman di Supabase Storage.`);
+            return true;
+          } catch (storageError) {
+            const message = storageError instanceof Error ? storageError.message : "VO berhasil dibuat tetapi gagal disimpan ke Supabase.";
+            setScenes(current => current.map(item => item.sceneId === sceneId ? { ...item, ...rendered, storageAssetId: undefined, status: "error", errorMessage: message } : item));
+            setError(message);
+            return false;
+          }
         } catch (reason) {
           lastMessage = reason instanceof Error ? reason.message : `Gagal membuat audio Scene ${sceneId}.`;
           if (/HTTP 429|RESOURCE_EXHAUSTED|rate limit|retry in/i.test(lastMessage) && attempt < 2) {
@@ -698,7 +728,6 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
       setIsGeneratingAll(false);
     }
   }
-
   function approveVo() {
     if (!audioReady || !reviewReady || isBusy) return;
     setApproved(true);
@@ -739,7 +768,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
           <div className="voice-delivery"><span>PERAN: {scene.role || scene.narrativeRole || "scene"}</span><span>ARAHAN: {scene.voice_direction}</span><span>GAYA: {scene.deliveryStyle}</span><span>RATE: {scene.speakingRate.toFixed(2)}×</span><span>PITCH: mengikuti karakter Voice ID (tanpa kontrol langsung)</span>{scene.appliedVoiceSettings && <span>VOICE SETTINGS: {scene.appliedVoiceSettings.profile} · stability {scene.appliedVoiceSettings.stability.toFixed(2)} · style {scene.appliedVoiceSettings.style.toFixed(2)} · speed {scene.appliedVoiceSettings.speed.toFixed(2)}</span>}<span>VOICE: {scene.voiceName}</span><span>JEDA: {scene.pauseAfterSec.toFixed(2)}s</span></div>
           <details className="voice-json-details"><summary>Lihat JSON lengkap untuk ElevenLabs TTS</summary><pre>{JSON.stringify({ ...scene, audioDataUrl: undefined }, null, 2)}</pre></details>
           {scene.needsReview && <><div className="voice-error">Perlu pemeriksaan fonetik: {(scene.reviewNotes || []).join(" · ") || "Dengarkan hasil audio untuk memastikan pelafalan istilah."}</div><label className="voice-review-ack"><input type="checkbox" checked={Boolean(scene.reviewAcknowledged)} onChange={event => { setApproved(false); setScenes(current => current.map(item => item.sceneId === scene.sceneId ? { ...item, reviewAcknowledged: event.target.checked } : item)); }} disabled={!scene.audioDataUrl || isBusy || approved} /><span>Saya sudah mendengarkan dan memeriksa pelafalan scene ini.</span></label></>}
-          {scene.audioDataUrl ? <><audio controls preload="metadata" src={scene.audioDataUrl} onLoadedMetadata={event => syncBrowserDuration(scene.sceneId, event.currentTarget.duration)} /><small>Durasi aktual {scene.audioDurationSec?.toFixed(2)} detik</small><button className="button-primary voice-capcut-button" onClick={() => sendVoiceToCapCut(scene)} disabled={isBusy}>↗ Kirim VO ke CapCut</button><button className="back-home voice-revision-button" onClick={() => generateOneScene(scene.sceneId)} disabled={isBusy || approved}>↻ Revisi VO Scene {String(scene.sceneId).padStart(2,"0")}</button></> : <small className="voice-pending">{scene.status === "generating" ? "Sedang membuat audio..." : scene.status === "error" ? "Generate VO scene ini gagal." : "Menunggu Generate Semua VO..."}</small>}{scene.status === "error" && <><div className="voice-scene-error-detail"><strong>Pesan kegagalan:</strong><span>{scene.errorMessage || "Penyebab belum tersedia dari server."}</span></div><button className="back-home voice-retry-button" onClick={() => generateOneScene(scene.sceneId)} disabled={isBusy || approved}>↻ Ulangi Generate VO Scene {String(scene.sceneId).padStart(2,"0")}</button></>}
+          {scene.audioDataUrl ? <><audio controls preload="metadata" src={scene.audioDataUrl} onLoadedMetadata={event => syncBrowserDuration(scene.sceneId, event.currentTarget.duration)} /><small>Durasi aktual {scene.audioDurationSec?.toFixed(2)} detik</small><button className="back-home voice-revision-button" onClick={() => generateOneScene(scene.sceneId)} disabled={isBusy || approved || Boolean(scene.storageAssetId)}>{scene.storageAssetId ? "✓ VO Tersimpan di Supabase" : "Simpan VO ke Supabase"}</button><button className="back-home voice-revision-button" onClick={() => generateOneScene(scene.sceneId)} disabled={isBusy || approved}>↻ Revisi VO Scene {String(scene.sceneId).padStart(2,"0")}</button></> : <small className="voice-pending">{scene.status === "generating" ? "Sedang membuat audio..." : scene.status === "error" ? "Generate VO scene ini gagal." : "Menunggu Generate Semua VO..."}</small>}{scene.status === "error" && <><div className="voice-scene-error-detail"><strong>Pesan kegagalan:</strong><span>{scene.errorMessage || "Penyebab belum tersedia dari server."}</span></div><button className="back-home voice-retry-button" onClick={() => generateOneScene(scene.sceneId)} disabled={isBusy || approved}>↻ Ulangi Generate VO Scene {String(scene.sceneId).padStart(2,"0")}</button></>}
         </article>)}</section>
         {handoffStatus && <div className="director-handoff-note" role="status">{handoffStatus}</div>}
         {audioReady && <section className="voice-handoff">
@@ -764,6 +793,7 @@ type VisualShot = {
   imageJobId?: string;
   imageUrl?: string;
   canvaAssetId?: string;
+  storageAssetId?: string;
   imageStatus?: "ready" | "generating" | "error";
   imageError?: string;
 };
@@ -797,8 +827,7 @@ type VisualProject = {
 };
 function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle, onBack, onHome }: {
   script: string;
-  idea: Idea;
-  audioTimeline?: VoiceScene[];
+  idea: Idea;  audioTimeline?: VoiceScene[];
   category: string;
   narrativeStyle: string;
   onBack: () => void;
@@ -894,17 +923,20 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
           const syncResponse = await fetch("/api/canva-app/register-image", {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ sceneId, shotId: shot.shotId, jobId, assetId: completed.assetId, imageUrl: completed.imageUrl })
+            body: JSON.stringify({ productionId: idea.id.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 100) || "share-apa-aja", sceneId, shotId: shot.shotId, jobId, assetId: completed.assetId, imageUrl: completed.imageUrl })
           });
-          const syncPayload = await syncResponse.json() as { registered?: boolean; error?: string };
-          syncNote = syncResponse.ok && syncPayload.registered
-            ? " Hasilnya juga tersinkron ke panel Canva."
-            : " Belum tersinkron ke panel Canva: " + (syncPayload.error || "penyimpanan Preview belum siap.");
+          const syncPayload = await syncResponse.json() as { registered?: boolean; storedInSupabase?: boolean; assetId?: string; storagePath?: string; error?: string };
+          if (syncResponse.ok && syncPayload.registered && syncPayload.assetId) {
+            setProject(current => current ? { ...current, scenes: current.scenes.map(item => item.sceneId === sceneId ? { ...item, shots: item.shots?.map(entry => entry.shotId === shot.shotId ? { ...entry, storageAssetId: syncPayload.assetId } : entry) } : item) } : current);
+            syncNote = syncPayload.storedInSupabase ? " Salinan gambar tersimpan di Supabase Storage." : " Metadata gambar tersinkron.";
+          } else {
+            syncNote = " Belum tersimpan di Supabase: " + (syncPayload.error || "penyimpanan belum siap.");
+          }
         } catch {
           syncNote = " Gambar sudah tersimpan di Canva, tetapi sinkronisasi ke panel Canva gagal.";
         }
       }
-      setImageHandoffStatus("Gambar " + shot.shotId + " selesai dibuat dan disimpan ke Canva." + syncNote);
+      setImageHandoffStatus("Gambar " + shot.shotId + " selesai dibuat di Canva." + syncNote);
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : "Gagal membuat gambar Canva.";
       setProject(current => current ? { ...current, scenes: current.scenes.map(item => item.sceneId === sceneId ? { ...item, shots: item.shots?.map(entry => entry.shotId === shot.shotId ? { ...entry, imageJobId: jobId, imageStatus: jobId ? "generating" : "error", imageError: message } : entry) } : item) } : current);
@@ -997,8 +1029,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
             displayText: item.displayText,
             audioDurationSec: item.totalSceneDurationSec,
             emotion: item.emotion,
-            role: item.role
-          })),
+            role: item.role          })),
           sceneId
         })
       });
@@ -1097,8 +1128,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         shotOffset += shot.durationSec;
         return {
           shotId: shot.shotId,
-          sceneId: scene.sceneId,
-          startSec,
+          sceneId: scene.sceneId,          startSec,
           endSec: Number((startSec + shot.durationSec).toFixed(3)),
           durationSec: shot.durationSec,
           cameraMovement: shot.cameraMovement,
@@ -1197,8 +1227,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
       </section>
       {error && <div className="director-error" role="alert">{error}</div>}
       {project && <>
-        <section className="director-result-heading"><div><span className="eyebrow">VISUAL MOODBOARD · {project.projectId}</span><h2>Identitas visual proyek</h2><p>{integrity ? "✓ Integritas naskah dan timeline audio terverifikasi." : "Pemeriksaan integritas belum terkonfirmasi."}</p></div><div className="director-result-actions"><span className="director-integrity">{readyCount}/{project.scenes.length} SCENE READY</span><button className="button-primary" onClick={exportMasterTimeline} disabled={readyCount !== project.scenes.length}>Export Master Timeline JSON ↓</button></div></section>
-        <section className="director-framework-grid">
+        <section className="director-result-heading"><div><span className="eyebrow">VISUAL MOODBOARD · {project.projectId}</span><h2>Identitas visual proyek</h2><p>{integrity ? "✓ Integritas naskah dan timeline audio terverifikasi." : "Pemeriksaan integritas belum terkonfirmasi."}</p></div><div className="director-result-actions"><span className="director-integrity">{readyCount}/{project.scenes.length} SCENE READY</span><button className="button-primary" onClick={exportMasterTimeline} disabled={readyCount !== project.scenes.length}>Export Master Timeline JSON ↓</button></div></section>        <section className="director-framework-grid">
           <article><span>01 · FORMAT</span><h3>{project.visualMoodBoard.aspectRatio}</h3><p>{project.visualMoodBoard.visualConsistencyRule}</p></article>
           <article><span>02 · COLOR</span><h3>Color palette</h3><p>{project.visualMoodBoard.colorPalette}</p></article>
           <article><span>03 · LIGHT</span><h3>Lighting style</h3><p>{project.visualMoodBoard.lightingStyle}</p></article>
@@ -1277,4 +1306,3 @@ export default function App() {
   if (page === "story" && savedIdea) return <StoryEngine key={selectedScript?.id || savedIdea.id} idea={savedIdea} initialRecord={selectedScript} onBack={() => { setPage("ideas"); window.scrollTo({ top: 0, behavior: "smooth" }); }} onHome={goHome} onLibrary={openLibrary} onVoice={(script, duration, category, narrativeStyle) => { setVoiceSource({ script, duration, idea: savedIdea, category, narrativeStyle, audioTimeline: [] }); setPage("voice"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />;
   return <IdeaDiscovery onHome={goHome} onSaveIdea={chooseIdea} onContinue={continueToStory} onLibrary={openLibrary} savedIdea={savedIdea} />;
 }
-
