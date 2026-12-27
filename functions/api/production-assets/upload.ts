@@ -126,6 +126,28 @@ export const onRequestPost: PagesFunction<UploadEnv> = async ({ request, env }) 
       metadata: { ...suppliedMetadata, ...ownership }
     }, bytes);
 
+    if (assetType === "image" && env.CANVA_APP_IMAGES && ownership.ownerUserId && ownership.ownerBrandId && sceneId && shotId) {
+      const now = new Date();
+      const record = {
+        id: String(sceneId) + "-" + shotId + "-studio-" + stored.id,
+        sceneId: Number(sceneId),
+        shotId,
+        jobId: "studio-" + stored.id,
+        assetId: stored.id,
+        storageAssetId: stored.id,
+        storagePath: stored.storagePath,
+        ownerUserId: ownership.ownerUserId,
+        ownerBrandId: ownership.ownerBrandId,
+        createdAt: now.toISOString(),
+        expiresAt: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString()
+      };
+      await env.CANVA_APP_IMAGES.put(
+        "rendered-image:" + ownership.ownerBrandId + ":" + ownership.ownerUserId + ":" + sceneId + ":" + shotId,
+        JSON.stringify(record),
+        { expirationTtl: 30 * 24 * 60 * 60 }
+      );
+    }
+
     const signedUrl = assetType === "image" ? await createProductionAssetSignedUrl(env, stored.storagePath, 86400) : undefined;
     const response = productionAssetJson({
       stored: true,
