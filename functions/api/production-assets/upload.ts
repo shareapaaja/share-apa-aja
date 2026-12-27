@@ -129,8 +129,9 @@ export const onRequestPost: PagesFunction<UploadEnv> = async ({ request, env }) 
       stored: true,
       assetId: stored.id,
       storagePath: stored.storagePath,
-      checksumSha256: stored.checksumSha256
-    }, 201);
+      checksumSha256: stored.checksumSha256,
+      idempotentReplay: Boolean(stored.idempotentReplay)
+    }, stored.idempotentReplay ? 200 : 201);
     if (rotatedSessionCookie) response.headers.set("Set-Cookie", rotatedSessionCookie);
     return response;
   } catch (error) {

@@ -103,6 +103,9 @@ export const onRequestGet: PagesFunction<AssetsEnv> = async ({ request, env }) =
 
   try {
     const rows = await readOwnedAssets(env, auth.user, productionId || undefined);
+    if (productionId && rows.length === 0) {
+      return canvaAppJson({ code: "PRODUCTION_ACCESS_DENIED", error: "Produksi tidak ditemukan atau bukan milik akun Canva ini." }, 403, request, env);
+    }
 
     if (!productionId) {
       const grouped = new Map<string, { productionId: string; assetCount: number; latestAssetAt: string }>();

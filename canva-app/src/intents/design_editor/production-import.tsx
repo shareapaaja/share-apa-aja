@@ -50,25 +50,30 @@ const LEDGER_PREFIX = "sas.canva.production-import.v1:";
 
 function ledgerKey(id: string) { return LEDGER_PREFIX + id; }
 function readLedger(id: string, mixAssetId: string, visualFingerprint: string): ImportLedger {
-  try {
-    const value = localStorage.getItem(ledgerKey(id));
-    const parsed = value ? JSON.parse(value) as ImportLedger : null;
-    if (parsed?.productionId === id && parsed.visual && typeof parsed.visual === "object" && !Array.isArray(parsed.visual)) {
-      const sameVisualAssets = parsed.visualFingerprint === visualFingerprint;
-      const sameMix = parsed.mixAssetId === mixAssetId;
-      return {
-        ...parsed,
-        productionId: id,
-        mixAssetId,
-        visualFingerprint,
-        visual: sameVisualAssets ? parsed.visual : {},
-        audioRef: sameMix ? parsed.audioRef : undefined,
-        audioUpload: sameMix ? parsed.audioUpload : "pending",
-        audioAdd: sameMix ? parsed.audioAdd : "pending",
-      };
-    }
-  } catch { /* start with a clean ledger if stored JSON is unreadable */ }
-  return { productionId: id, mixAssetId, visualFingerprint, visual: {}, audioAdd: "pending", updatedAt: new Date().toISOString() };
+  const value = localStorage.getItem(ledgerKey(id));
+  if (!value) return { productionId: id, mixAssetId, visualFingerprint, visual: {}, audioAdd: "pending", updatedAt: new Date().toISOString() };
+  let parsed: ImportLedger;
+  try { parsed = JSON.parse(value) as ImportLedger; }
+  catch {
+    throw new Error("Ledger Canva rusak dan tidak dapat dibaca. Import dihentikan agar aset atau halaman tidak terduplikasi.");
+  }
+  if (!parsed || parsed.productionId !== id || !parsed.visual ||
+      typeof parsed.visual !== "object" || Array.isArray(parsed.visual) ||
+      typeof parsed.updatedAt !== "string") {
+    throw new Error("Struktur ledger Canva tidak valid. Import dihentikan agar progres sebelumnya tidak tertimpa.");
+  }
+  const sameVisualAssets = parsed.visualFingerprint === visualFingerprint;
+  const sameMix = parsed.mixAssetId === mixAssetId;
+  return {
+    ...parsed,
+    productionId: id,
+    mixAssetId,
+    visualFingerprint,
+    visual: sameVisualAssets ? parsed.visual : {},
+    audioRef: sameMix ? parsed.audioRef : undefined,
+    audioUpload: sameMix ? parsed.audioUpload : "pending",
+    audioAdd: sameMix ? parsed.audioAdd : "pending",
+  };
 }
 function writeLedger(value: ImportLedger) {
   value.updatedAt = new Date().toISOString();

@@ -53,7 +53,7 @@ export async function storeProductionAsset(
   env: ProductionAssetEnv,
   input: ProductionAssetInput,
   bytes: Uint8Array
-): Promise<{ id: string; storagePath: string; checksumSha256: string }> {
+): Promise<{ id: string; storagePath: string; checksumSha256: string; idempotentReplay?: boolean }> {
   if (!bytes.byteLength || bytes.byteLength > MAX_ASSET_BYTES) {
     throw new Error("Ukuran aset kosong atau melebihi batas 25 MB per file pada Preview.");
   }
@@ -63,6 +63,59 @@ export async function storeProductionAsset(
   const filename = safeSegment(input.filename.replace(/\.[^.]+$/, ""), "asset") + (input.filename.match(/\.[A-Za-z0-9]{1,8}$/)?.[0].toLowerCase() || "");
   const scene = safeSegment(String(input.sceneId ?? "shared"), "shared");
   const shot = safeSegment(input.shotId || "none", "none");
+  const checksum = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  const checksumSha256 = [...checksum].map(value => value.toString(16).padStart(2, "0")).join("");
+  const idempotencyKey = input.sourceAssetId?.slice(0, 255) ||
+    [input.assetType, input.sourcePhase, scene, shot, checksumSha256].join(":");
+  const existingQuery = new URLSearchParams({
+    select: "id,storage_bucket,storage_path,checksum_sha256,status",
+    production_id: `eq.${input.productionId}`,
+    source_asset_id: `eq.${idempotencyKey}`,
+    limit: "2",
+  });
+  const existingResponse = await fetch(`${base}/rest/v1/saa_production_assets?${existingQuery.toString()}`, {
+    headers: { apikey: key, Accept: "application/json" },
+  });
+  if (!existingResponse.ok) throw new Error(`Pemeriksaan idempotensi aset gagal (HTTP ${existingResponse.status}).`);
+  let existingRows = await existingResponse.json() as Array<{
+    id: string; storage_bucket: string; storage_path: string; checksum_sha256: string | null; status: string;
+  }>;
+  if (existingRows.length === 0) {
+    const legacyQuery = new URLSearchParams({
+      select: "id,storage_bucket,storage_path,checksum_sha256,status",
+      production_id: `eq.${input.productionId}`,
+      asset_type: `eq.${input.assetType}`,
+      source_phase: `eq.${input.sourcePhase}`,
+      scene_id: input.sceneId == null ? "is.null" : `eq.${String(input.sceneId)}`,
+      shot_id: input.shotId ? `eq.${input.shotId}` : "is.null",
+      checksum_sha256: `eq.${checksumSha256}`,
+      source_asset_id: "is.null",
+      limit: "2",
+    });
+    const legacyResponse = await fetch(`${base}/rest/v1/saa_production_assets?${legacyQuery.toString()}`, {
+      headers: { apikey: key, Accept: "application/json" },
+    });
+    if (!legacyResponse.ok) throw new Error(`Pemeriksaan aset lama gagal (HTTP ${legacyResponse.status}).`);
+    existingRows = await legacyResponse.json() as typeof existingRows;
+  }
+  if (existingRows.length > 1) throw new Error("Ditemukan metadata duplikat untuk kunci aset yang sama. Upload dihentikan.");
+  if (existingRows.length === 1) {
+    const existing = existingRows[0];
+    if (existing.status !== "stored" || existing.storage_bucket !== PRODUCTION_ASSET_BUCKET ||
+        existing.checksum_sha256 !== checksumSha256) {
+      throw new Error("Kunci upload sudah digunakan oleh aset dengan status atau hash berbeda. Upload dihentikan (HTTP 409).");
+    }
+    const existingPath = existing.storage_path.split("/").map(encodeURIComponent).join("/");
+    const verifyResponse = await fetch(`${base}/storage/v1/object/${PRODUCTION_ASSET_BUCKET}/${existingPath}`, {
+      headers: { apikey: key, Authorization: `Bearer ${key}` },
+    });
+    if (!verifyResponse.ok) throw new Error(`Metadata ditemukan tetapi file Storage tidak dapat diverifikasi (HTTP ${verifyResponse.status}).`);
+    const existingBytes = new Uint8Array(await verifyResponse.arrayBuffer());
+    const existingDigest = new Uint8Array(await crypto.subtle.digest("SHA-256", existingBytes));
+    const existingHash = [...existingDigest].map(value => value.toString(16).padStart(2, "0")).join("");
+    if (existingHash !== checksumSha256) throw new Error("Hash file tersimpan tidak cocok dengan file yang di-retry.");
+    return { id: existing.id, storagePath: existing.storage_path, checksumSha256, idempotentReplay: true };
+  }
   const path = [
     safeSegment(input.productionId, "production"),
     input.assetType,
@@ -70,8 +123,6 @@ export async function storeProductionAsset(
     `shot-${shot}`,
     `${crypto.randomUUID()}-${filename}`
   ].join("/");
-  const checksum = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-  const checksumSha256 = [...checksum].map(value => value.toString(16).padStart(2, "0")).join("");
 
   const upload = await fetch(storageObjectUrl(base, path), {
     method: "POST",
@@ -105,7 +156,7 @@ export async function storeProductionAsset(
     height_px: input.heightPx ?? null,
     checksum_sha256: checksumSha256,
     source_provider: input.sourceProvider?.slice(0, 80) || null,
-    source_asset_id: input.sourceAssetId?.slice(0, 255) || null,
+    source_asset_id: idempotencyKey,
     status: "stored",
     metadata: input.metadata || {}
   };
