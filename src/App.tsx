@@ -1556,6 +1556,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         if (cue.sceneId == null) return [];
         const asset = getSelected("sfx-" + index, "sfx");
         if (!asset) return [];
+        if (Date.parse(asset.expiresAt) <= Date.now()) throw new Error("URL SFX sudah kedaluwarsa. Tekan Perbarui Pustaka Aset lalu render preview kembali.");
         const edit = phase5CueEdits["sfx-" + index];
         const sceneStart = sceneStarts.get(cue.sceneId);
         if (sceneStart == null) throw new Error("Cue SFX merujuk scene yang tidak memiliki VO.");
@@ -1569,6 +1570,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         }];
       });
       const bgmAsset = phase5Blueprint.bgm.length ? getSelected("bgm-0", "bgm") : undefined;
+      if (bgmAsset && Date.parse(bgmAsset.expiresAt) <= Date.now()) throw new Error("URL BGM sudah kedaluwarsa. Tekan Perbarui Pustaka Aset lalu render preview kembali.");
       const bgm = bgmAsset ? {
         signedUrl: bgmAsset.signedUrl,
         volume: Math.max(0, Math.min(0.6, phase5BgmEdit.volume)),
@@ -1670,7 +1672,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
           cueIndex: nextCueIndex("vfx", cue.sceneId),
           metadata: {
             effectId: cue.effectId,
-            startMs: Math.round(cue.startSec * 1000),
+            startMs: Math.max(0, Math.round((actualSceneStarts.get(cue.sceneId!) || 0) + cue.startSec * 1000 - (originalSceneStarts.get(cue.sceneId!) || 0))),
             durationMs: Math.round(cue.durationSec * 1000),
             blendMode: "screen",
             opacity: cue.intensity,
@@ -1680,18 +1682,23 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         })),
       ];
       const productionId = idea.id.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 100) || "share-apa-aja";
-      if (libraryReferences.length) {
-        const linkResponse = await fetch("/api/production-assets/link-library", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "X-Studio-Upload-Key": uploadKey.trim() },
-          body: JSON.stringify({ productionId, assets: libraryReferences }),
-        });
-        const linkPayload = await linkResponse.json() as { linked?: boolean; linkedCount?: number; error?: string };
-        if (!linkResponse.ok || !linkPayload.linked || linkPayload.linkedCount !== libraryReferences.length) {
-          throw new Error(linkPayload.error || "Referensi aset pustaka gagal disimpan secara lengkap.");
-        }
+      const linkResponse = await fetch("/api/production-assets/link-library", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Studio-Upload-Key": uploadKey.trim() },
+        body: JSON.stringify({ productionId, assets: libraryReferences }),
+      });
+      const linkPayload = await linkResponse.json() as { linked?: boolean; linkedCount?: number; error?: string };
+      if (!linkResponse.ok || !linkPayload.linked || linkPayload.linkedCount !== libraryReferences.length) {
+        throw new Error(linkPayload.error || "Referensi aset pustaka gagal disimpan secara lengkap.");
       }
       const sceneStarts = phase5PreviewSceneStarts;
+      const originalSceneStarts = new Map<number, number>();
+      let originalCursorMs = 0;
+      for (const scene of [...(audioTimeline || [])].sort((a, b) => a.sceneId - b.sceneId)) {
+        originalSceneStarts.set(scene.sceneId, originalCursorMs);
+        originalCursorMs += Math.round((scene.audioDurationSec || 0) * 1000) + 500;
+      }
+      const actualSceneStarts = new Map(sceneStarts.map(item => [item.sceneId, item.startMs]));
       const metadata = {
         sourceVoCount: (audioTimeline || []).length,
         sourceSfxCount: selectedSfx.length,
