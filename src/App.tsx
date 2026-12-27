@@ -672,8 +672,9 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
     let completed = 0;
     let failed = 0;
     try {      for (let index = 0; index < pendingIds.length; index += 1) {
-        // Keep requests sequential, but do not add an artificial delay between successful ElevenLabs responses.
-        // If the provider rate-limits a request, generateOneScene handles the explicit retry window.
+        if (index > 0) {
+          await waitWithCountdown(10, "Jeda 10 detik antar-scene VO.");
+        }
         const sceneId = pendingIds[index];
         const ok = await generateOneScene(sceneId);
         completed += 1;
@@ -746,7 +747,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
       <section className="voice-action-panel"><div><span className="eyebrow">STEP 3A · SCENE & DELIVERY PLAN</span><h2>{scenes.length ? scenes.length + " scene siap diperiksa" : "Siapkan arahan suara"}</h2><p>Pemotongan hanya pada titik atau tanda tanya. Tidak memotong klausa, tidak menulis ulang naskah.</p></div><button className="button-primary" onClick={directScenes} disabled={isDirecting || isBusy}>{isDirecting ? "Gemma sedang menganalisis..." : scenes.length ? "Analisis ulang scene ↻" : "Buat pembagian scene ✦"}</button></section>
       {error && <div className="voice-error" role="alert" style={{ whiteSpace: "pre-line" }}>{error}</div>}
       {scenes.length > 0 && <>
-        <section className="voice-action-panel voice-tts-panel"><div><span className="eyebrow">STEP 3B · ELEVENLABS TTS</span><h2>Generate seluruh voice-over</h2><p>Satu tombol menjalankan antrean otomatis satu per satu tanpa jeda buatan setelah respons berhasil. Jika ElevenLabs mengirim HTTP 429, sistem mengikuti waktu retry dari server lalu mencoba ulang scene yang sama. Scene yang sudah berhasil tidak dibuat ulang. Model: eleven_multilingual_v2. Peran, arahan scene, dan arahan per kalimat dirangkum menjadi satu profil voice settings per scene; rate diterapkan melalui speed; jeda SSML dimasukkan ke file audio. Multilingual v2 tidak memberi kontrol pitch langsung, sehingga karakter pitch mengikuti Voice ID.</p></div></section>
+        <section className="voice-action-panel voice-tts-panel"><div><span className="eyebrow">STEP 3B · ELEVENLABS TTS</span><h2>Generate seluruh voice-over</h2><p>Satu tombol menjalankan antrean otomatis satu per satu dengan jeda 10 detik antar-scene. Jika ElevenLabs mengirim HTTP 429, sistem mengikuti waktu retry dari server lalu mencoba ulang scene yang sama. Scene yang sudah berhasil tidak dibuat ulang. Model: eleven_multilingual_v2. Peran, arahan scene, dan arahan per kalimat dirangkum menjadi satu profil voice settings per scene; rate diterapkan melalui speed; jeda SSML dimasukkan ke file audio. Multilingual v2 tidak memberi kontrol pitch langsung, sehingga karakter pitch mengikuti Voice ID.</p></div></section>
         <section className="voice-summary"><div><strong>{scenes.length}</strong><span>SCENE</span></div><div><strong>{scenes.filter(scene => Boolean(scene.audioDataUrl)).length}/{scenes.length}</strong><span>VO BERHASIL</span></div><div><strong>{totalAudio.toFixed(2)}s</strong><span>TOTAL DURASI VO</span></div></section>
         <section className="voice-batch-actions">
           <button className="button-primary" onClick={generateAllVo} disabled={isBusy || audioGeneratedReady}>{isGeneratingAll ? "Sedang generate semua VO..." : audioGeneratedReady ? "Semua VO berhasil dibuat ✓" : scenes.some(scene => scene.audioDataUrl) ? "Lanjutkan Generate VO yang belum selesai" : "Generate Semua VO ♫"}</button>
