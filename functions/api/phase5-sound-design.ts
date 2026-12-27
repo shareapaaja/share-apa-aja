@@ -55,7 +55,7 @@ function normalizeCue<T extends Record<string,string>>(items:unknown, catalog:T,
     if(upper-lower<0.1)continue;
     const startSec=clamp(num(cue.startSec,lower),lower,upper-0.1);
     const durationSec=clamp(num(cue.durationSec,1),0.1,Math.min(30,upper-startSec));
-    result.push({effectId,name:catalog[effectId as keyof T],sceneId:sceneId>=0?sceneId:null,shotId:shot?shotId:null,startSec:Number(startSec.toFixed(3)),endSec:Number((startSec+durationSec).toFixed(3)),durationSec:Number(durationSec.toFixed(3)),volume:clamp(num(cue.volume,0.35),0.05,1),intensity:clamp(num(cue.intensity,0.25),0.05,1),reason:typeof cue.reason==="string"?cue.reason.slice(0,220):""});
+    result.push({effectId,name:catalog[effectId as keyof T],assetRequired:true,assetStatus:"asset_required",sceneId:sceneId>=0?sceneId:null,shotId:shot?shotId:null,startSec:Number(startSec.toFixed(3)),endSec:Number((startSec+durationSec).toFixed(3)),durationSec:Number(durationSec.toFixed(3)),volume:clamp(num(cue.volume,0.35),0.05,1),intensity:clamp(num(cue.intensity,0.25),0.05,1),reason:typeof cue.reason==="string"?cue.reason.slice(0,220):""});
   }
   return result;
 }
