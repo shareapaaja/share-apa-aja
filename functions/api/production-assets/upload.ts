@@ -87,6 +87,28 @@ export const onRequestPost: PagesFunction<UploadEnv> = async ({ request, env }) 
       // Do not block the Studio archive if optional Canva account lookup is unavailable.
     }
 
+    const invalidatesMix = ["vo", "sfx", "bgm", "vfx", "visual_effect"].includes(assetType);
+    if (invalidatesMix) {
+      const base = env.SUPABASE_URL?.trim().replace(/\/$/, "");
+      const key = env.SUPABASE_SECRET_KEY?.trim() || env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+      if (!base || !key) throw new Error("SUPABASE_URL atau SUPABASE_SECRET_KEY belum dikonfigurasi.");
+      const staleQuery = new URLSearchParams({
+        production_id: `eq.${productionId}`,
+        asset_type: "in.(derived_mix,audio_mix)",
+        status: "in.(stored,ready,archived,transferred)",
+        select: "id",
+      });
+      const staleResponse = await fetch(`${base}/rest/v1/saa_production_assets?${staleQuery.toString()}`, {
+        method: "PATCH",
+        headers: { apikey: key, "Content-Type": "application/json", Prefer: "return=minimal" },
+        body: JSON.stringify({ status: "stale" }),
+      });
+      if (!staleResponse.ok) {
+        const detail = await staleResponse.text().catch(() => "");
+        throw new Error(`Aset sumber tidak disimpan karena derived_mix lama gagal diamankan sebagai stale (HTTP ${staleResponse.status}). ${detail.slice(0, 180)}`);
+      }
+    }
+
     const stored = await storeProductionAsset(env, {
       productionId,
       assetType,
