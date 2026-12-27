@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { deleteScript, listScripts, saveScript, type ScriptRecord, type ScriptVersion } from "./lib/script-storage";
-import { downloadJsonFile, shareAudioFile, shareImageFile } from "./lib/capcut-handoff";
+import { downloadJsonFile, shareAudioFile } from "./lib/capcut-handoff";
 
 type Page = "home" | "ideas" | "story" | "library" | "voice" | "director";
 type Category = { slug: string; name: string; icon: string; description: string; coverage: string };
@@ -915,16 +915,6 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
     }
   }
 
-  async function sendImageToCapCut(shot: VisualShot) {
-    if (!shot.imageJobId) return;
-    try {
-      const result = await shareImageFile("/api/canva/image?jobId=" + encodeURIComponent(shot.imageJobId), "VISUAL_" + shot.shotId + ".png", "Visual " + shot.shotId);
-      setImageHandoffStatus(result.message);
-    } catch (reason) {
-      setImageHandoffStatus(reason instanceof Error ? reason.message : "Gambar tidak dapat dibagikan ke CapCut.");
-    }
-  }
-
   function makeProjectId() {
     const date = new Date().toISOString().slice(0, 10).replace(/-/g, "");
     return "sas_" + date + "_" + Math.random().toString(36).slice(2, 8);
@@ -1254,7 +1244,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
               </div>
               {activeVisualShot.shot.imageUrl && <div className="director-image-meta"><strong>Gambar siap · Canva</strong><span>{activeVisualShot.shot.canvaAssetId ? "Tersimpan di akun Canva" : "Tautan sementara Canva"}</span></div>}
               {activeVisualShot.shot.imageError && <div className="director-error">{activeVisualShot.shot.imageError}</div>}
-              {activeVisualShot.shot.imageUrl && <button className="button-primary" onClick={() => sendImageToCapCut(activeVisualShot.shot)}>↗ Kirim Gambar ke CapCut</button>}
+              {activeVisualShot.shot.imageUrl && <><a className="button-primary" href="https://www.canva.com/" target="_blank" rel="noreferrer">↗ Buka Canva</a><small className="director-image-canva-note">Gambar ini sudah tersimpan di akun Canva. Temukan di Uploads.</small></>}
               {canvaStatus.canGenerate && <button className="button-primary director-image-generate" onClick={() => generateShotImage(activeVisualShot.scene.sceneId, activeVisualShot.shot)} disabled={isGeneratingImage}>{activeVisualShot.shot.imageStatus === "generating" && activeVisualShot.shot.imageJobId ? "Periksa Hasil Canva · tanpa kredit baru" : activeVisualShot.shot.imageStatus === "generating" ? "Membuat gambar di Canva..." : activeVisualShot.shot.imageStatus === "ready" ? "Buat Ulang Gambar · gunakan kredit Canva" : "Buat Gambar di Canva · gunakan kredit Canva"}</button>}
               <details className="voice-json-details"><summary>Image Prompt · English</summary><pre>{activeVisualShot.shot.imagePrompt}</pre><button className="back-home" onClick={() => copyPrompt(activeVisualShot.shot.imagePrompt, "Image prompt Shot " + activeVisualShot.shot.shotId)}>Salin Image Prompt</button></details>
               <details className="voice-json-details"><summary>Video Prompt · English</summary><pre>{activeVisualShot.shot.videoPrompt}</pre><button className="back-home" onClick={() => copyPrompt(activeVisualShot.shot.videoPrompt, "Video prompt Shot " + activeVisualShot.shot.shotId)}>Salin Video Prompt</button></details>
@@ -1263,7 +1253,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
           </aside>
         </section>
         {(copyStatus || imageHandoffStatus) && <div className="director-handoff-note" role="status">{[copyStatus, imageHandoffStatus].filter(Boolean).join(" · ")}</div>}
-        <section className="director-handoff-note"><strong>Fase 4 · Canva Image Generation</strong><p>{canvaStatus.message} Pembuatan gambar hanya berjalan setelah tombol per-shot ditekan dan menggunakan jatah AI Canva akun yang terhubung. Setiap gambar yang berhasil disimpan akan tercatat sebagai aset Canva dan dapat dibagikan ke CapCut.</p><a href="https://www.canva.com/developers/apps/" target="_blank" rel="noreferrer">Buka Canva Developer Portal ↗</a></section>
+        <section className="director-handoff-note"><strong>Fase 4 · Canva Image Generation</strong><p>{canvaStatus.message} Pembuatan gambar hanya berjalan setelah tombol per-shot ditekan dan menggunakan jatah AI Canva akun yang terhubung. Setiap gambar yang berhasil disimpan tercatat sebagai aset di akun Canva dan dapat ditemukan melalui Uploads.</p><a href="https://www.canva.com/developers/apps/" target="_blank" rel="noreferrer">Buka Canva Developer Portal ↗</a></section>
       </>}
     </main>
   </div>;
