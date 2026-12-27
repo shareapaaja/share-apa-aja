@@ -14,6 +14,9 @@ type SignedAsset = {
   originalFilename: string;
   mimeType: string;
   durationMs: number | null;
+  metadata?: Record<string, unknown>;
+  cueIndex?: number;
+  libraryAssetId?: string | null;
   signedUrl: string;
   expiresAt: string;
 };
@@ -66,6 +69,33 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
+
+  const voiceAssets = useMemo(() => assets.filter(item => item.assetType === "vo" && Boolean(item.sceneId)), [assets]);
+  const fullMixAsset = useMemo(() => assets.find(item =>
+    (item.assetType === "derived_mix" || item.assetType === "audio_mix") &&
+    !item.sceneId && Boolean(item.durationMs) && Boolean(item.signedUrl)
+  ), [assets]);
+  const mixSourceVoCount = Number(fullMixAsset?.metadata?.sourceVoCount ?? 0);
+  const mixSourceSfxCount = Number(fullMixAsset?.metadata?.sourceSfxCount ?? 0);
+  const mixSourceLibraryIds = Array.isArray(fullMixAsset?.metadata?.sourceLibraryAssetIds)
+    ? fullMixAsset.metadata.sourceLibraryAssetIds as unknown[]
+    : [];
+  const expectedMixDurationMs = voiceAssets.reduce((sum, item) => sum + (item.durationMs || 0), 0) + Math.max(0, voiceAssets.length - 1) * 500;
+  const mixDurationMatches = Boolean(fullMixAsset?.durationMs && Math.abs(fullMixAsset.durationMs - expectedMixDurationMs) <= 1500);
+  const mixSourcesMatch = Boolean(fullMixAsset && voiceAssets.length > 0 &&
+    mixSourceVoCount === voiceAssets.length &&
+    mixSourceSfxCount >= 0 &&
+    mixSourceLibraryIds.length >= mixSourceSfxCount + Number(fullMixAsset.metadata?.bgmCueCount ?? 0));
+  const audioPreflightReady = Boolean(fullMixAsset && voiceAssets.length > 0 && mixSourcesMatch && mixDurationMatches);
+  const audioPreflightMessage = !voiceAssets.length
+    ? "VO tersimpan belum ditemukan untuk produksi ini."
+    : !fullMixAsset
+      ? "derived_mix aktif belum ditemukan. Render ulang di Fase 5 sebelum import."
+      : !mixSourcesMatch
+        ? "Jumlah VO atau referensi aset sumber tidak cocok dengan metadata derived_mix."
+        : !mixDurationMatches
+          ? "Durasi derived_mix tidak cocok dengan akumulasi VO dan jeda antar-scene."
+          : "VO lengkap dan derived_mix lolos pemeriksaan durasi/sumber.";
 
   const groups = useMemo<ShotGroup[]>(() => {
     const map = new Map<string, ShotGroup>();
@@ -134,6 +164,7 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
 
   async function runImport() {
     if (!ledger || !productionId || busy) return;
+    if (!audioPreflightReady) { setError(audioPreflightMessage); return; }
     if (!pageSupported) {
       setError("Jenis desain Canva ini tidak mendukung pembuatan halaman tetap. Gunakan desain video/presentasi dengan halaman berdimensi tetap.");
       return;
@@ -333,7 +364,9 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
         <button type="button" onClick={() => void loadAssets()} disabled={busy || !productionId} style={buttonStyle}>Muat aset produksi</button>
         <p style={{ margin: 0, fontSize: 12, color: "#655f6d" }}>{assets.length} aset · {groups.length} kelompok scene/shot</p>
         <p style={{ margin: 0, fontSize: 12, color: "#655f6d" }}>Halaman Canva: {pageSupported ? "didukung" : "tidak didukung"} · Audio track: {audioSupported ? "didukung" : "tidak didukung"}</p>
-        <button type="button" onClick={() => void runImport()} disabled={busy || !ledger || !assets.length || !pageSupported} style={buttonStyle}>
+        <p role="status" style={{ margin: 0, fontSize: 12, color: audioPreflightReady ? "#267447" : "#a12622" }}>Preflight Audio: {audioPreflightReady ? "LULUS" : "BELUM LULUS"} · {audioPreflightMessage}</p>
+        <p style={{ margin: 0, fontSize: 12, color: "#655f6d" }}>VO: {voiceAssets.length} scene · derived_mix: {fullMixAsset ? (fullMixAsset.durationMs || 0) + " ms" : "belum tersedia"} · Desain: {audioSupported ? "Visual & Audio" : "Visual saja (jenis desain tidak mendukung audio track)"}</p>
+        <button type="button" onClick={() => void runImport()} disabled={busy || !ledger || !assets.length || !pageSupported || !audioPreflightReady} style={buttonStyle}>
           {busy ? "Mengimpor..." : "Import Semua Scene & Audio Mix ke Canva"}
         </button>
         {busy && <progress max={100} value={undefined} style={{ width: "100%" }} />}
