@@ -550,6 +550,7 @@ function formatDuration(seconds: number): string {
 }
 function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack, onHome, onDirector }: { script: string; duration: number; idea: Idea; category: string; narrativeStyle: string; onBack: () => void; onHome: () => void; onDirector: (script: string, duration: number, audioTimeline: VoiceScene[]) => void }) {
   const [scenes, setScenes] = useState<VoiceScene[]>([]);
+  const [activeSceneId, setActiveSceneId] = useState(1);
   const [isDirecting, setIsDirecting] = useState(false);
   const [isGeneratingAll, setIsGeneratingAll] = useState(false);
   const [renderingSceneIds, setRenderingSceneIds] = useState<number[]>([]);
@@ -1185,7 +1186,6 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         throw new Error(payload.error || "Persiapan proyek visual gagal.");
       }
       setProject(payload);
-      setActiveSceneId(payload.scenes[0]?.sceneId || 1);
       setActiveDirectorTab("visual");
       setIntegrity(Boolean(payload.integrityVerified));
     } catch (reason) {
@@ -1973,13 +1973,128 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
               : scene)
           } : current)}
           onApproveShot={approveVisualShot}
+          onGenerateScene={generateScene}
+          generatingSceneIds={generatingSceneIds}
           onOpenCanva={() => {
             window.open("https://www.canva.com/", "_blank", "noopener,noreferrer");
             setImageHandoffStatus("Aset yang sudah disetujui dan terhubung tersedia melalui panel Share Apa Aja Studio di Canva.");
           }}
         />}
+        {activeDirectorTab === "audio" && <>
+        <section className="director-generate-panel director-phase5-panel">
+          <div><span className="eyebrow">FASE 05 · SOUND DESIGN & VISUAL POST-PROCESSING</span><h2>AI Sound & Visual Director</h2><p>Gemma 4 26B mencocokkan SFX, BGM, dan VFX dengan makna narasi, durasi VO aktual, serta JSON Shot. Nama efek dibatasi pada kosakata standar; AI tidak boleh mengarang nama.</p>
+            {phase5Blueprint && <><strong>{phase5Blueprint.validation.acceptedCueCount} cue tervalidasi · {phase5Blueprint.bgm.length} BGM · {phase5Blueprint.sfx.length} SFX · {phase5Blueprint.visualEffects.length} VFX</strong><p>{phase5Blueprint.summary}</p><small>{phase5Blueprint.catalogNotice}</small></>}
+            {phase5Error && <div className="director-error" role="alert">{phase5Error}</div>}
+          </div>
+          <div><button className="button-primary" onClick={generatePhase5Blueprint} disabled={!allBlueprintsReady || isGeneratingPhase5}>{isGeneratingPhase5 ? "Gemma sedang menyusun timeline..." : phase5Blueprint ? "Buat Ulang Blueprint Fase 5" : "Generate Blueprint SFX · BGM · VFX"}</button>
+            {phase5Blueprint && <button className="back-home" onClick={() => { setPhase5Blueprint(null); setPhase5Error(""); }}>Hapus Blueprint Fase 5</button>}
+          </div>
+          {phase5Blueprint && <div className="director-phase5-mixer">
+            <div className="director-column-heading"><span className="eyebrow">STEP 5B · DERIVED AUDIO MIX</span><strong>{phase5MixAssetId ? "MIX TERSIMPAN" : "AUDIO MIXER"}</strong></div>
+            <p>Ambil aset master dari pustaka privat, tempatkan SFX relatif terhadap awal VO scene, dan ducking BGM mengikuti aktivitas VO. Hasil akhir disimpan sebagai satu file WAV agar Canva menerima satu track audio.</p>
+            <div className="director-phase5-library-upload">
+              <strong>Tambah aset master ke pustaka privat</strong>
+              <label className="field-label">Kategori aset
+                <select value={phase5LibraryUploadCategory} onChange={event => { const category = event.target.value as "sfx"|"bgm"|"vfx"; setPhase5LibraryUploadCategory(category); setPhase5LibraryUploadGain(category === "bgm" ? "0.25" : category === "sfx" ? "0.85" : "1"); }} disabled={isUploadingPhase5LibraryAsset}>
+                  <option value="sfx">SFX · Audio pendek</option><option value="bgm">BGM · Musik latar</option><option value="vfx">VFX · Overlay gambar/video</option>
+                </select>
+              </label>
+              <label className="field-label">File master
+                <input type="file" accept={phase5LibraryUploadCategory === "vfx" ? "image/png,image/jpeg,image/webp,video/mp4,video/webm,video/quicktime" : "audio/mpeg,audio/wav,audio/mp4,audio/aac,audio/ogg"} onChange={event => setPhase5LibraryUploadFile(event.target.files?.[0] || null)} disabled={isUploadingPhase5LibraryAsset} />
+              </label>
+              <label className="field-label">Nama aset
+                <input value={phase5LibraryUploadTitle} onChange={event => { const value = event.target.value; setPhase5LibraryUploadTitle(value); if (!phase5LibraryUploadSlug) setPhase5LibraryUploadSlug(value.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")); }} placeholder="Contoh: Soft Whoosh Transition" disabled={isUploadingPhase5LibraryAsset} />
+              </label>
+              <label className="field-label">Slug unik
+                <input value={phase5LibraryUploadSlug} onChange={event => setPhase5LibraryUploadSlug(event.target.value.toLowerCase())} placeholder="sfx-soft-whoosh" disabled={isUploadingPhase5LibraryAsset} />
+              </label>
+              <label className="field-label">Tags (pisahkan dengan koma)
+                <input value={phase5LibraryUploadTags} onChange={event => setPhase5LibraryUploadTags(event.target.value)} placeholder="transisi, cepat, lembut" disabled={isUploadingPhase5LibraryAsset} />
+              </label>
+              <label className="field-label">Durasi aset (ms, opsional)
+                <input type="number" min="0" value={phase5LibraryUploadDuration} onChange={event => setPhase5LibraryUploadDuration(event.target.value)} disabled={isUploadingPhase5LibraryAsset} />
+              </label>
+              <label className="field-label">Gain bawaan (0–1)
+                <input type="number" min="0" max="1" step="0.01" value={phase5LibraryUploadGain} onChange={event => setPhase5LibraryUploadGain(event.target.value)} disabled={isUploadingPhase5LibraryAsset} />
+              </label>
+              <label className="field-label">Lisensi / sumber aset (wajib)
+                <input value={phase5LibraryUploadLicense} onChange={event => setPhase5LibraryUploadLicense(event.target.value)} placeholder="Contoh: dibuat sendiri / CC0 / lisensi pembelian..." disabled={isUploadingPhase5LibraryAsset} />
+              </label>
+              <label className="field-label"><span><input type="checkbox" checked={phase5LibraryUploadAiGenerated} onChange={event => setPhase5LibraryUploadAiGenerated(event.target.checked)} disabled={isUploadingPhase5LibraryAsset} /> Aset ini dibuat menggunakan AI</span></label>
+              <button className="button-primary" type="button" onClick={() => void uploadPhase5LibraryAsset()} disabled={isUploadingPhase5LibraryAsset || !phase5LibraryUploadFile || !phase5LibraryUploadTitle.trim() || !phase5LibraryUploadSlug.trim() || !phase5LibraryUploadLicense.trim()}>{isUploadingPhase5LibraryAsset ? "Mengunggah aset master..." : "Simpan ke Pustaka Supabase"}</button>
+              <small>File privat maksimal 25 MB. Isi lisensi/sumber agar aset tidak tercatat tanpa asal-usul yang jelas.</small>
+            </div>
+            <button className="back-home" type="button" onClick={() => void loadPhase5Library()} disabled={isLoadingPhase5Library}>{isLoadingPhase5Library ? "Memuat pustaka..." : phase5LibraryAssets.length ? "Perbarui Pustaka Aset" : "Muat Pustaka Aset"}</button>
+            <small>{phase5LibraryAssets.length} aset aktif · {phase5LibraryAssets.filter(asset => asset.category === "sfx").length} SFX · {phase5LibraryAssets.filter(asset => asset.category === "bgm").length} BGM · {phase5LibraryAssets.filter(asset => asset.category === "vfx").length} VFX</small>
+            <button className="back-home" type="button" onClick={() => void rerunPhase5AutoMatches()} disabled={!phase5LibraryAssets.length || isRenderingPhase5Mix || isSavingPhase5}>Cocokkan Ulang Otomatis dari Tags</button>
+            <Phase5TimelineEditor
+              scenes={(audioTimeline || []).map(scene => {
+                const sceneStarts = (audioTimeline || []).reduce((map, item, index) => {
+                  const start = (audioTimeline || []).slice(0, index).reduce((sum, previous) => sum + Math.round((previous.audioDurationSec || 0) * 1000) + phase5SceneGapMs, 0);
+                  map.set(item.sceneId, start);
+                  return map;
+                }, new Map<number, number>());
+                const sceneStart = sceneStarts.get(scene.sceneId) || 0;
+                return {
+                  sceneId: scene.sceneId,
+                  narrationText: scene.displayText,
+                  voDurationMs: Math.round((scene.audioDurationSec || 0) * 1000),
+                  imagePreviewUrl: project.scenes.find(item => item.sceneId === scene.sceneId)?.shots?.find(shot => Boolean(shot.imageUrl))?.imageUrl,
+                  sfx: phase5Blueprint.sfx.map((cue, index) => ({ cue, index })).filter(item => item.cue.sceneId === scene.sceneId).map(({ cue, index }) => {
+                    const key = "sfx-" + index;
+                    const selected = phase5LibraryAssets.find(asset => asset.id === phase5AssetSelection[key]);
+                    const edit = phase5CueEdits[key];
+                    return {
+                      key,
+                      sceneId: scene.sceneId,
+                      shotId: cue.shotId,
+                      name: cue.name,
+                      reason: cue.reason,
+                      offsetMs: edit?.offsetMs ?? Math.max(0, Math.round(cue.startSec * 1000 - sceneStart)),
+                      durationMs: selected?.durationMs || 500,
+                      volume: edit?.volume ?? cue.volume,
+                      selectedAssetId: phase5AssetSelection[key] || "",
+                    };
+                  }),
+                  vfx: phase5Blueprint.visualEffects.map((cue, index) => ({ cue, index })).filter(item => item.cue.sceneId === scene.sceneId).map(({ cue, index }) => ({
+                    key: "vfx-" + index,
+                    shotId: cue.shotId,
+                    name: cue.name,
+                    selectedAssetId: phase5AssetSelection["vfx-" + index] || "",
+                  })),
+                };
+              })}
+              library={phase5LibraryAssets}
+              bgm={phase5Blueprint.bgm.length ? { selectedAssetId: phase5AssetSelection["bgm-0"] || "", volume: phase5BgmEdit.volume, duckingVolume: phase5BgmEdit.duckingVolume } : null}
+              sceneGapMs={phase5SceneGapMs}
+              dirty={phase5EditorDirty}
+              previewUrl={phase5PreviewUrl}
+              totalDurationMs={phase5PreviewDurationMs}
+              rendering={isRenderingPhase5Mix}
+              saving={isSavingPhase5}
+              canRender={voScenesForMixReady}
+              canSave={Boolean(phase5RenderedBlob && !phase5EditorDirty)}
+              status={phase5MixStatus}
+              error={phase5Error}
+              onSfxChange={(key, patch) => void updatePhase5Sfx(key, patch)}
+              onVfxChange={(key, assetId) => void updatePhase5Vfx(key, assetId)}
+              onBgmChange={patch => void updatePhase5Bgm(patch)}
+              onSceneGapChange={value => void updatePhase5SceneGap(value)}
+              onRender={() => void renderPhase5Preview()}
+              onSave={() => void savePhase5ToSupabase()}
+            />
+            {phase5MixAssetId && <small>Derived Mix tersimpan · Asset ID: {phase5MixAssetId} · Durasi: {(phase5MixDurationMs / 1000).toFixed(2)} detik</small>}
+            <small>Preflight VO: {(audioTimeline || []).filter(scene => scene.audioDataUrl && scene.storageAssetId).length}/{(audioTimeline || []).length} scene tersimpan.</small>
+          </div>}
+          {phase5Blueprint && <div className="director-framework-grid">
+            <article><span>BGM · MUSIK LATAR</span><h3>{phase5Blueprint.bgm.length} cue</h3><p>{phase5Blueprint.bgm.map(c=>c.name).join(", ") || "Tidak diperlukan"}</p></article>
+            <article><span>SFX · EFEK SUARA</span><h3>{phase5Blueprint.sfx.length} cue</h3><p>{phase5Blueprint.sfx.map(c=>c.name).join(", ") || "Tidak diperlukan"}</p></article>
+            <article><span>VFX · EFEK VISUAL</span><h3>{phase5Blueprint.visualEffects.length} cue</h3><p>{phase5Blueprint.visualEffects.map(c=>c.name).join(", ") || "Tidak diperlukan"}</p></article>
+          </div>}
+        </section>
+        </>}
         {(copyStatus || imageHandoffStatus) && <div className="director-handoff-note" role="status">{[copyStatus, imageHandoffStatus].filter(Boolean).join(" · ")}</div>}
-        <section className="director-handoff-note"><strong>Fase 4 · Canva Image Generation</strong><p>{canvaStatus.message} Pembuatan gambar hanya berjalan setelah tombol per-shot ditekan dan menggunakan jatah AI Canva akun yang terhubung. Setiap gambar yang berhasil disimpan tercatat sebagai aset di akun Canva dan dapat ditemukan melalui Uploads.</p><a href="https://www.canva.com/developers/apps/" target="_blank" rel="noreferrer">Buka Canva Developer Portal ↗</a></section>
+        <section className="director-handoff-note"><strong>Fase 4 · Pollinations Classic</strong><p>Generate gambar dilakukan langsung dari browser, satu gambar setiap 45 detik per IP publik. Gambar belum masuk Supabase sebelum disetujui. Upload manual tetap tersedia sebagai fallback; Canva hanya dipakai untuk mengambil aset yang sudah disetujui melalui panel Share Apa Aja Studio.</p><a href="https://www.canva.com/" target="_blank" rel="noreferrer">Buka Canva ↗</a></section>
       </>}
     </main>
   </div>;
