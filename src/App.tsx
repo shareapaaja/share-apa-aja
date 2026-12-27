@@ -1286,6 +1286,26 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
     }
   }
 
+  async function invalidatePhase5Mix(reason: string): Promise<boolean> {
+    const uploadKey = phase5StudioUploadKey || window.prompt("Masukkan kunci akses Studio untuk mengamankan mix lama sebagai stale:") || "";
+    if (!uploadKey.trim()) return false;
+    const productionId = idea.id.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 100) || "share-apa-aja";
+    const response = await fetch("/api/production-assets/invalidate-mix", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Studio-Upload-Key": uploadKey.trim() },
+      body: JSON.stringify({ productionId, reason })
+    });
+    const payload = await response.json() as { success?: boolean; staleCount?: number; error?: string };
+    if (!response.ok || !payload.success) throw new Error(payload.error || "Mix lama tidak berhasil diamankan sebagai stale.");
+    setPhase5StudioUploadKey(uploadKey.trim());
+    setPhase5MixAssetId("");
+    setPhase5MixDurationMs(0);
+    setPhase5MixStatus(payload.staleCount
+      ? payload.staleCount + " derived_mix lama ditandai stale. Wajib render ulang sebelum dikirim ke Canva."
+      : "Belum ada derived_mix aktif yang perlu di-invalidasi.");
+    return true;
+  }
+
   async function renderAndStorePhase5Mix() {
     if (!project || !phase5Blueprint || !phase5StudioUploadKey || isRenderingPhase5Mix) return;
     const voScenes = audioTimeline || [];
@@ -1313,8 +1333,9 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
     }
     setIsRenderingPhase5Mix(true);
     setPhase5Error("");
-    setPhase5MixStatus("Mengunduh, mendekode, dan merender seluruh track audio di browser...");
+    setPhase5MixStatus("Mengamankan mix lama, lalu mengunduh dan merender seluruh track audio di browser...");
     try {
+      if (!(await invalidatePhase5Mix("phase5_mix_regenerated"))) throw new Error("Proses dihentikan karena mix lama belum berhasil diamankan.");
       const voTracks = voScenes.map(scene => ({
         sceneId: scene.sceneId,
         signedUrl: scene.audioDataUrl as string,
@@ -1384,6 +1405,10 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
     if (!project || !allBlueprintsReady || isGeneratingPhase5) return;
     setIsGeneratingPhase5(true);
     setPhase5Error("");
+    if (phase5Blueprint && !(await invalidatePhase5Mix("phase5_blueprint_regenerated"))) {
+      setPhase5Error("Blueprint tidak diubah karena derived_mix lama belum berhasil diamankan sebagai stale.");
+      return;
+    }
     setPhase5Blueprint(null);
     setPhase5MixAssetId("");
     setPhase5MixDurationMs(0);
@@ -1594,13 +1619,13 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
             <button className="back-home" type="button" onClick={() => void loadPhase5Library()} disabled={isLoadingPhase5Library}>{isLoadingPhase5Library ? "Memuat pustaka..." : phase5LibraryAssets.length ? "Perbarui Pustaka Aset" : "Muat Pustaka Aset"}</button>
             <small>{phase5LibraryAssets.length} aset aktif · {phase5LibraryAssets.filter(asset => asset.category === "sfx").length} SFX · {phase5LibraryAssets.filter(asset => asset.category === "bgm").length} BGM · {phase5LibraryAssets.filter(asset => asset.category === "vfx").length} VFX</small>
             {phase5Blueprint.bgm.slice(0, 1).map((cue, index) => <label className="field-label" key={"bgm-" + index}>BGM · {cue.name}
-              <select value={phase5AssetSelection["bgm-" + index] || ""} onChange={event => setPhase5AssetSelection(current => ({ ...current, ["bgm-" + index]: event.target.value }))} disabled={isRenderingPhase5Mix}>
+              <select value={phase5AssetSelection["bgm-" + index] || ""} onChange={async event => { const value = event.target.value; if (value !== (phase5AssetSelection["bgm-" + index] || "")) { try { if (!(await invalidatePhase5Mix("bgm_asset_selection_changed"))) return; setPhase5AssetSelection(current => ({ ...current, ["bgm-" + index]: value })); } catch (reason) { setPhase5Error(reason instanceof Error ? reason.message : "Gagal mengamankan mix lama."); } } }} disabled={isRenderingPhase5Mix}>
                 <option value="">Pilih aset BGM dari pustaka...</option>
                 {phase5LibraryAssets.filter(asset => asset.category === "bgm").map(asset => <option key={asset.id} value={asset.id}>{asset.title} · {asset.durationMs} ms</option>)}
               </select>
             </label>)}
             {phase5Blueprint.sfx.map((cue, index) => <label className="field-label" key={"sfx-" + index}>SFX · Scene {cue.sceneId ?? "?"} · {cue.name}
-              <select value={phase5AssetSelection["sfx-" + index] || ""} onChange={event => setPhase5AssetSelection(current => ({ ...current, ["sfx-" + index]: event.target.value }))} disabled={isRenderingPhase5Mix}>
+              <select value={phase5AssetSelection["sfx-" + index] || ""} onChange={async event => { const value = event.target.value; if (value !== (phase5AssetSelection["sfx-" + index] || "")) { try { if (!(await invalidatePhase5Mix("sfx_asset_selection_changed"))) return; setPhase5AssetSelection(current => ({ ...current, ["sfx-" + index]: value })); } catch (reason) { setPhase5Error(reason instanceof Error ? reason.message : "Gagal mengamankan mix lama."); } } }} disabled={isRenderingPhase5Mix}>
                 <option value="">Pilih aset SFX dari pustaka...</option>
                 {phase5LibraryAssets.filter(asset => asset.category === "sfx").map(asset => <option key={asset.id} value={asset.id}>{asset.title} · {asset.durationMs} ms</option>)}
               </select>
