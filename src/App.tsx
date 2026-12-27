@@ -897,7 +897,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
   const directorWorkspaceKey = "director:" + idea.id;
   useEffect(() => {
     let active = true;
-    void loadWorkspace<VisualProject>(directorWorkspaceKey).then(saved => { if (active && saved) setProject(saved); }).catch(() => {}).finally(() => { if (active) setProjectRestored(true); });
+    void loadWorkspace<VisualProject>(directorWorkspaceKey).then(saved => { if (active && saved) setProject({ ...saved, scenes: saved.scenes.map(scene => ({ ...scene, shots: scene.shots?.map(shot => shot.imageSource === "manual_upload" && !shot.storageAssetId ? { ...shot, imageUrl: undefined, imageStatus: "error", imageError: "Preview upload manual hilang setelah halaman dimuat ulang. Pilih file lagi lalu setujui untuk menyimpan." } : shot) })) }); }).catch(() => {}).finally(() => { if (active) setProjectRestored(true); });
     return () => { active = false; };
   }, [directorWorkspaceKey]);
   useEffect(() => {
