@@ -475,7 +475,7 @@ function json(data:unknown,status=200):Response {
  return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store, max-age=0","CDN-Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 }
 export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
- const url=new URL(request.url),category=(url.searchParams.get("category")||"").toLowerCase(),focus=normalizeText(url.searchParams.get("q")||""),trendTopics=(url.searchParams.get("topics")||"").split("|").map((topic)=>topic.trim()).filter(Boolean).slice(0,3);
+ const url=new URL(request.url),category=(url.searchParams.get("category")||"").toLowerCase(),focus=normalizeText(url.searchParams.get("q")||""),trendContext=(url.searchParams.get("trend")||"").slice(0,1200),trendTopics:string[]=[];
  const legacyCategory=LEGACY_CATEGORY[category] || category;
  const feeds=FEEDS[legacyCategory];
  if(!feeds)return json({category,error:"Unsupported category",news:[]},400);
@@ -515,7 +515,10 @@ export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
    "seni-kreatif":"seni kreatif desain seniman", "tarian":"tarian dance koreografi budaya"
   };
   try {
-   const query = categoryQuery[category] || category;
+   const cleanParts = trendContext.split(";").map(part => part.trim()).filter(Boolean);
+   const phrase = (value: string) => value.split("||")[0].replace(/#[\\p{L}\\p{N}_]+/gu, " ").replace(/[“”"'?!.]/g, " ").replace(/\\s+/g, " ").trim().slice(0, 90);
+   const trendPhrases = [...new Set(cleanParts.map(phrase).filter(value => value.length >= 3))].slice(0, 2);
+   const query = trendPhrases.length ? trendPhrases.map(value => '"' + value + '"').join(" OR ") : (categoryQuery[category] || category);
    const url = "https://news.google.com/rss/search?q=" + encodeURIComponent(query + " when:7d") + "&hl=id&gl=ID&ceid=ID:id";
    const { response } = await fetchPublicUrl(url,{headers:{Accept:"application/rss+xml, application/xml;q=0.9,*/*;q=0.5","User-Agent":"ShareApaAjaStudio/1.0"},signal:AbortSignal.timeout(7000)}, fetchBudget);
    if (!response.ok) { await response.body?.cancel(); throw new Error("HTTP " + response.status); }
@@ -540,7 +543,7 @@ export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
   if(seenUrls.has(canonical)||seenTitles.has(title))return false;
   seenUrls.add(canonical);seenTitles.add(title);return true;
  });
- const apiDiscovery=await discoverApiIdeas(category, env, fetchBudget, trendTopics);
+ const apiDiscovery={ ideas: [], diagnostics: ["Wikipedia API dilewati: bukan sumber tren dan tidak digunakan untuk mencari berita dari hashtag."] };
  const fresh=unique.filter(item=>item.ageHours<=48).sort((a,b)=>a.ageHours-b.ageHours||b.publisherScore-a.publisherScore||b.relevanceScore-a.relevanceScore);
  const archive=unique.filter(item=>item.ageHours>48).sort((a,b)=>a.ageHours-b.ageHours||b.publisherScore-a.publisherScore||b.relevanceScore-a.relevanceScore);
  const selected=fresh.length>=3?fresh.slice(0,7):[...fresh,...archive.slice(0,Math.max(0,7-fresh.length))].slice(0,7);
