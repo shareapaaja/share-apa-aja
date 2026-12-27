@@ -269,6 +269,25 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, can
     }
   }
 
+  function buildShotJson(scene: Phase4Scene, shot: Phase4Shot) {
+    return {
+      schema: "share-apa-aja.visual-shot.v2",
+      project: { projectId: project.projectId, title: project.ideaTitle, category: project.category, narrativeStyle: project.narrativeStyle, visualIdentity: project.visualMoodBoard },
+      scene: { sceneId: scene.sceneId, displayText: scene.displayText, durationSec: scene.totalSceneDurationSec, emotion: scene.emotion, role: scene.role, transitionToNext: scene.transitionToNext || null },
+      shot: { ...shot, imageUrl: shot.storageAssetId ? shot.imageUrl : undefined },
+      renderInstructions: { aspectRatio: "9:16", resolution: "432x768 (Pollinations Classic maximum area)", keepVisualConsistency: true, noTextOrLogos: true }
+    };
+  }
+
+  async function copyShotJson(scene: Phase4Scene, shot: Phase4Shot) {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(buildShotJson(scene, shot), null, 2));
+      setNotice("JSON lengkap Shot " + shot.shotId + " berhasil disalin.");
+    } catch {
+      setNotice("Clipboard tidak tersedia. Buka JSON Shot " + shot.shotId + " lalu salin manual.");
+    }
+  }
+
   async function approveAll() {
     const pending = allShots.filter(item => item.shot.imageUrl && !item.shot.storageAssetId);
     if (!pending.length) return;
@@ -336,19 +355,16 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, can
           </button>}
         </div>
         {activeShot.storageAssetId && <p className="phase4-saved-note">Aset tersimpan di Supabase · ID {activeShot.storageAssetId}</p>}
-        <details className="phase4-json"><summary>JSON lengkap Shot {activeShot.shotId}</summary><pre>{JSON.stringify({
-          schema: "share-apa-aja.visual-shot.v2",
-          project: { projectId: project.projectId, title: project.ideaTitle, category: project.category, narrativeStyle: project.narrativeStyle, visualIdentity: project.visualMoodBoard },
-          scene: { sceneId: activeScene.sceneId, displayText: activeScene.displayText, durationSec: activeScene.totalSceneDurationSec, emotion: activeScene.emotion, role: activeScene.role, transitionToNext: activeScene.transitionToNext || null },
-          shot: { ...activeShot, imageUrl: activeShot.storageAssetId ? activeShot.imageUrl : undefined },
-          renderInstructions: { aspectRatio: "9:16", resolution: "432x768 (Pollinations Classic maximum area)", keepVisualConsistency: true, noTextOrLogos: true }
-        }, null, 2)}</pre></details>
+        <details className="phase4-json"><summary>JSON lengkap Shot {activeShot.shotId}</summary>
+          <button type="button" className="phase4-secondary" onClick={() => void copyShotJson(activeScene, activeShot)}>📋 Salin JSON lengkap</button>
+          <pre>{JSON.stringify(buildShotJson(activeScene, activeShot), null, 2)}</pre>
+        </details>
       </article> : <div className="phase4-empty">Pilih scene dan shot untuk memulai.</div>}
     </div>
     <footer className="phase4-approval-bar">
       <div><strong>{approvedCount}/{allShots.length} shot disetujui & tersimpan</strong><small>{readyCount} gambar tersedia untuk kurasi. Upload manual juga menunggu persetujuan sebelum diarsipkan.</small></div>
       <button type="button" className="phase4-approve-all" onClick={() => void approveAll()} disabled={busy || queueRunning || !allShots.some(item => item.shot.imageUrl && !item.shot.storageAssetId) || savingKeys.length > 0}>Setujui & Simpan Semua Gambar Siap</button>
-      <button type="button" className="phase4-canva" onClick={onOpenCanva} disabled={!canvaConnected || !canApproveAll}>Import ke Canva · buka panel Studio</button>
+      <button type="button" className="phase4-canva" onClick={onOpenCanva} disabled={!canvaConnected || !canApproveAll}>Buka Canva · lanjutkan di panel Studio</button>
     </footer>
     {notice && <div className="phase4-notice" role="status">{notice}</div>}
     {!canvaConnected && <p className="phase4-note">Gambar dapat dibuat dan disimpan tanpa Canva. Untuk impor aset, hubungkan akun Canva di Studio dan pastikan aplikasi Share Apa Aja Studio juga sudah tersambung dari panel Canva.</p>}
