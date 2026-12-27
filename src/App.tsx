@@ -6,8 +6,6 @@ import { autoMatchProductionAssets, type LibraryAssetItem } from "./utils/assetT
 import { Phase5TimelineEditor } from "./components/Phase5TimelineEditor";
 import { Phase4VisualStudio } from "./components/Phase4VisualStudio";
 
-const CANVA_STUDIO_HANDOFF_URL = "https://www.canva.com/design/DAHe8MSxky4/inoYcQMd5AaxZRcqay2a0g/edit?target_state=eyJzY2hlbWEiOiJ2MSIsImZvY3VzIjp7InR5cGUiOiJkZXNpZ25fZWRpdG9yX2FwcCIsImFwcF9pZCI6IkFBSE9HSFhra1ZjIn19";
-
 type Page = "home" | "ideas" | "story" | "library" | "voice" | "director";
 type Category = { slug: string; name: string; icon: string; description: string; coverage: string };
 type IdeaBrief = {
@@ -1973,7 +1971,6 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         {project && <Phase4VisualStudio
           project={project}
           busy={isVisualBusy || isPreparing || isGenerating}
-          canvaConnected={canvaStatus.connected}
           onPatchShot={(sceneId, shotId, patch) => setProject(current => current ? {
             ...current,
             scenes: current.scenes.map(scene => scene.sceneId === sceneId
@@ -1983,13 +1980,8 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
           onApproveShot={approveVisualShot}
           onGenerateScene={generateScene}
           generatingSceneIds={generatingSceneIds}
-          onOpenCanva={() => {
-            window.open(CANVA_STUDIO_HANDOFF_URL, "_blank", "noopener,noreferrer");
-            setImageHandoffStatus("Aset yang sudah disetujui dan terhubung tersedia melalui panel Share Apa Aja Studio di Canva.");
-          }}
         />}
         {(copyStatus || imageHandoffStatus) && <div className="director-handoff-note" role="status">{[copyStatus, imageHandoffStatus].filter(Boolean).join(" · ")}</div>}
-        <section className="director-handoff-note"><strong>Fase 4 · Pollinations Classic</strong><p>Generate gambar dilakukan langsung dari browser, satu gambar setiap 45 detik per IP publik. Gambar belum masuk Supabase sebelum disetujui. Upload manual tetap tersedia sebagai fallback; Canva hanya dipakai untuk mengambil aset yang sudah disetujui melalui panel Share Apa Aja Studio.</p><a href={CANVA_STUDIO_HANDOFF_URL} target="_blank" rel="noreferrer">Buka Canva Studio ↗</a></section>
         </>}
         {activeDirectorTab === "audio" && <>
         <section className="director-generate-panel director-phase5-panel">
