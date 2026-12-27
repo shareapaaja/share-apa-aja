@@ -949,7 +949,8 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
   const phase5MixInvalidatedRef = useRef(false);
   const phase5InvalidatePromiseRef = useRef<Promise<boolean> | null>(null);
   const isGenerating = generatingSceneIds.length > 0;
-  const isVisualBusy = generatingShotIds.length > 0 || manualUploadShotIds.length > 0;
+  const isGeneratingImage = generatingShotIds.length > 0;
+  const isVisualBusy = isGeneratingImage || manualUploadShotIds.length > 0;
   const voScenesForMixReady = Boolean(audioTimeline?.length && audioTimeline.every(scene => Boolean(scene.audioDataUrl && scene.storageAssetId && (scene.audioDurationSec || 0) > 0)));
   useEffect(() => {
     return () => { if (phase5PreviewUrl) URL.revokeObjectURL(phase5PreviewUrl); };
