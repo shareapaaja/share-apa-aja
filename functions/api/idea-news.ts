@@ -515,9 +515,12 @@ export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
    "seni-kreatif":"seni kreatif desain seniman", "tarian":"tarian dance koreografi budaya"
   };
   try {
-   const cleanParts = trendContext.split(";").map(part => part.trim()).filter(Boolean);
-   const phrase = (value: string) => value.split("||")[0].replace(/#[\p{L}\p{N}_]+/gu, " ").replace(/[“”"'?!.]/g, " ").replace(/\s+/g, " ").trim().slice(0, 90);
-   const trendPhrases = [...new Set(cleanParts.map(phrase).filter(value => value.length >= 3))].slice(0, 2);
+   const cleanParts = trendContext.split(";").map(part => part.trim()).filter(Boolean).slice(0, 3);
+   const cleanPhrase = (value: string) => value.replace(/#[\p{L}\p{N}_]+/gu, " ").replace(/[“”"'?!.:,]/g, " ").replace(/\s+/g, " ").trim().slice(0, 70);
+   const trendPhrases = [...new Set(cleanParts.flatMap(part => {
+    const [title, hook = ""] = part.split("||");
+    return [cleanPhrase(title.split(/[:?!]/)[0]), cleanPhrase(hook.split(/[,?!.]/)[0])];
+   }).filter(value => value.length >= 3))].slice(0, 4);
    const query = trendPhrases.length ? trendPhrases.map(value => '"' + value + '"').join(" OR ") : (categoryQuery[category] || category);
    const url = "https://news.google.com/rss/search?q=" + encodeURIComponent(query + " when:7d") + "&hl=id&gl=ID&ceid=ID:id";
    const { response } = await fetchPublicUrl(url,{headers:{Accept:"application/rss+xml, application/xml;q=0.9,*/*;q=0.5","User-Agent":"ShareApaAjaStudio/1.0"},signal:AbortSignal.timeout(7000)}, fetchBudget);
