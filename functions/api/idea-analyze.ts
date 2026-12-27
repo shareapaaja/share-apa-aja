@@ -1,4 +1,5 @@
 import { XMLValidator } from "fast-xml-parser";
+import { buildSmartNewsQuery } from "../../src/utils/trendQueryExtractor";
 interface Env {
   AI?: { run: (model: string, input: Record<string, unknown>) => Promise<{ response?: string; [key: string]: unknown }> };
 }
@@ -498,14 +499,21 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const sourceText = clean(body?.sourceText, 9000);
   const title = clean(idea.title, 300);
   if (!title) return json({ error: "Pilih ide terlebih dahulu." }, 400);
-  const primaryUrl = [idea.evidenceUrl, idea.articleUrl, idea.article_url, idea.source_url, idea.url, idea.link].map((value) => safeUrl(clean(value, 1000))).find((value): value is string => Boolean(value)) || null;
+  const isTrendIdea = clean(idea.sourceType, 30) === "trend";
+  const primaryUrl = (isTrendIdea
+    ? [idea.articleUrl, idea.article_url, idea.url, idea.link, idea.source_article_url]
+    : [idea.articleUrl, idea.article_url, idea.evidenceUrl, idea.source_url, idea.url, idea.link])
+    .map((value) => safeUrl(clean(value, 1000))).find((value): value is string => Boolean(value)) || null;
   const contextUrl = safeUrl(clean(idea.contextUrl, 1000));
-  // idea.sourceUrl is the publisher RSS feed URL, not the selected article URL; never fetch it as article evidence.
+  // idea.sourceUrl is the TokConnect feed/page, not a selected publisher article.
   const sourceExcerpt = clean(idea.sourceExcerpt || idea.summary || body?.sourceExcerpt, 2400);
-  const ideaContext = [title, sourceExcerpt, clean(idea.hook, 700), clean(idea.hashtag, 120), clean(idea.trendTopic, 160)].filter(Boolean).join(" ");
+  const trendDescription = clean(idea.trendDescription || idea.description, 700);
+  const sampleCaptions = Array.isArray(idea.sampleCaptions) ? idea.sampleCaptions.filter((value:any)=>typeof value==="string").slice(0,5).map((value:string)=>clean(value,240)) : [];
+  const trendQuery = isTrendIdea ? buildSmartNewsQuery({ hashtag: clean(idea.hashtag,120), description: trendDescription, sampleCaptions, categoryLabel: clean(idea.categoryLabel,80) }) : "";
+  const ideaContext = [trendQuery, trendDescription, ...sampleCaptions, title, sourceExcerpt, clean(idea.hook, 700), clean(idea.hashtag, 120), clean(idea.trendTopic, 160)].filter(Boolean).join(" ");
   const summary = sourceExcerpt.slice(0, 1800);
-  const risk = researchRisk(clean(idea.category, 120), title, summary);
-  const coreSearchQuery = buildCoreSearchQuery(title, summary);
+  const risk = researchRisk(clean(idea.category, 120), title, summary + " " + trendDescription);
+  const coreSearchQuery = trendQuery || buildCoreSearchQuery(title, summary);
   // Risk-based discovery: low-risk topics use one readable primary source; high-risk topics seek an independent source. No Bing/GDELT fan-out.
   const fetchBudget: FetchBudget = { remaining: 24 };
   const searchDiagnostics: string[] = [];
@@ -596,21 +604,36 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     trendScore: Number.isFinite(Number(idea.score)) ? Number(idea.score) : null,
     trendPeriod: clean(idea.trendPeriod, 100),
     trendEvidence: clean(idea.reason, 1000),
+    trendDescription,
+    sampleCaptions,
+    trendLevel: clean(idea.trendLevel, 80),
+    trendViews: Number.isFinite(Number(idea.views)) ? Number(idea.views) : null,
+    trendPosts: Number.isFinite(Number(idea.posts)) ? Number(idea.posts) : null,
+    trendRank: Number.isFinite(Number(idea.rank)) ? Number(idea.rank) : null,
   };
   const researchPack = sources.map(({ title, publisher, url, publishedAt, text }) => ({ title, publisher, url, publishedAt, text }));
-  const researchMode = sources.length > 1 ? "cross_checked" : "single_source";
+  if (trendMetadataOnly) researchPack.push({ title: "Metadata tren TikTok Indonesia", publisher: "TokConnect", url: safeUrl(clean(idea.evidenceUrl,1000)) || "https://tokconnect.com/trends/indonesia/", publishedAt: clean(idea.checkedAt,100), text: [clean(idea.hashtag,120), clean(idea.reason,500), trendDescription, ...sampleCaptions].filter(Boolean).join(" · ").slice(0,1600) });
+  const trendMetadataOnly = isTrendIdea && !risk.highRisk && sources.length === 0;
+  const researchMode = sources.length > 1 ? "cross_checked" : sources.length === 1 ? "single_source" : trendMetadataOnly ? "trend_metadata_only" : "no_readable_sources";
   const evidenceInstruction = sources.length === 0
-    ? "Tidak ada artikel yang berhasil dibaca. Jangan membuat kutipan, sumber, atau fakta seolah-olah sudah diverifikasi. Susun hook sebatas informasi yang tersedia pada ide dan konteks pengguna, serta tandai keterbatasan sumber."
+    ? trendMetadataOnly
+      ? "Tidak ada artikel berita pendukung, tetapi ide tren ringan ini tetap layak dianalisis berdasarkan metadata TokConnect yang disediakan. Gunakan hashtag, peringkat, jumlah unggahan, tayangan, deskripsi, dan caption sampel hanya sebagai sinyal tren/konteks. Jangan mengubah metadata tren menjadi klaim fakta tentang isi video, penyebab tren, dampak sosial, atau kebenaran klaim pengguna. Nyatakan bila konteks video belum terverifikasi."
+      : "Tidak ada artikel yang berhasil dibaca. Jangan membuat kutipan, sumber, atau fakta seolah-olah sudah diverifikasi. Susun hook sebatas informasi yang tersedia pada ide dan konteks pengguna, serta tandai keterbatasan sumber."
     : sources.length === 1
       ? "Gunakan sumber yang berhasil dibaca sebagai konteks. Jangan mengklaim verifikasi silang atau menyebut fakta sebagai terkonfirmasi lintas penerbit."
       : "Gunakan sumber-sumber yang berhasil dibaca sebagai konteks. Jika terdapat perbedaan, jangan memilih klaim tanpa dasar.";
   const crossCheckInstruction = sources.length === 0
-    ? "Tidak ada sumber artikel yang dapat dibandingkan. Jangan mengarang hasil verifikasi."
+    ? trendMetadataOnly
+      ? "Tidak ada artikel berita pendukung yang terbaca. Metadata TokConnect adalah sumber sinyal popularitas tren, bukan verifikasi independen atas klaim substantif. Jangan mengarang verifikasi silang."
+      : "Tidak ada sumber artikel yang dapat dibandingkan. Jangan mengarang hasil verifikasi."
     : sources.length === 1
       ? risk.highRisk
         ? "Topik ini berisiko tinggi dan baru satu sumber terbaca. Jangan mengarang verifikasi silang; tandai bahwa pembanding tepercaya belum tersedia."
         : "Topik ini berisiko rendah. Satu sumber utama yang valid sudah cukup; jangan menyebut ketiadaan pembanding sebagai kekurangan atau warning."
       : "Bandingkan sumber yang berhasil dibaca jika relevan. Jika sumber berbeda, nyatakan perbedaannya.";
+  if (risk.highRisk && sources.length < 2) {
+    return json({ error: "Ide ini termasuk kesehatan/medis atau berita keras dan belum memenuhi syarat dua sumber independen yang dapat dibaca penuh.", research: { selectedArticleUrlProvided: Boolean(primaryUrl), selectedIdeaSourceType: clean(idea.sourceType,30), selectedArticleHost: primaryUrl ? publisherFromUrl(primaryUrl,"") : "", searchResultsCount: searchItems.length, sourcesFound: unique.length, fetchableArticles: readCandidates.length, sourcesReadCount: sources.length, searchDiagnostics, readDiagnostics, coreSearchQuery, researchMode, riskReason: risk.reason, requiredIndependentSources: 2 } }, 422);
+  }
   const prompt = `Bertindaklah sebagai Creative Producer & Idea Research Strategist untuk penemuan ide konten edukasi dan motivasi pendek untuk audiens Indonesia.
 TUGAS FASE 1 — PENCARI IDE: meneliti dan memverifikasi ide sesuai kategori terpilih, lalu menghasilkan Raw Seed internal dan tepat tiga saran hook edukatif untuk dipilih pengguna sebelum masuk ke Penulis Narasi Fase 2. Anda BUKAN penulis naskah.
 
@@ -740,14 +763,16 @@ Pilih bestHookIndex 0–2. Gunakan hanya sumber yang benar-benar diberikan. Jang
       },
       research: {
         status: researchMode,
-        crossCheckSummary: sources.length === 1
-          ? risk.highRisk
-            ? "Baru satu sumber utama berhasil dibaca; pembanding independen masih diperlukan untuk topik berisiko tinggi."
-            : "Satu sumber utama yang valid cukup untuk kategori berisiko rendah; klaim dibatasi pada isi sumber tersebut."
-          : asString(raw.research?.crossCheckSummary),
-        sources: sources.map((item) => ({ title: item.title, publisher: item.publisher, url: item.url, publishedAt: item.publishedAt, excerpt: item.text.slice(0, 350) })),
+        crossCheckSummary: trendMetadataOnly
+          ? "Tidak ada berita pendukung yang terbaca. Metadata TokConnect dipakai hanya sebagai bukti sinyal tren (hashtag, peringkat, unggahan, tayangan), bukan verifikasi fakta substantif."
+          : sources.length === 1
+            ? risk.highRisk
+              ? "Baru satu sumber utama berhasil dibaca; pembanding independen masih diperlukan untuk topik berisiko tinggi."
+              : "Satu sumber utama yang valid cukup untuk kategori berisiko rendah; klaim dibatasi pada isi sumber tersebut."
+            : asString(raw.research?.crossCheckSummary),
+        sources: [...sources.map((item) => ({ title: item.title, publisher: item.publisher, url: item.url, publishedAt: item.publishedAt, excerpt: item.text.slice(0, 350) })), ...(trendMetadataOnly ? [{ title: "Metadata tren TikTok Indonesia", publisher: "TokConnect", url: safeUrl(clean(idea.evidenceUrl,1000)) || "https://tokconnect.com/trends/indonesia/", publishedAt: clean(idea.checkedAt,100), excerpt: [clean(idea.hashtag,120), clean(idea.reason,220), trendDescription].filter(Boolean).join(" · ").slice(0,350) }] : [])],
       },
-      warnings: [...asStringArray(raw.warnings, 6).filter((warning) => risk.highRisk || !/pembanding|sumber kedua|sumber independen|verifikasi silang/i.test(warning)), ...(sources.length === 1 && risk.highRisk ? ["Topik berisiko tinggi: baru satu sumber utama yang berhasil dibaca; pembanding independen belum terverifikasi."] : [])],
+      warnings: [...asStringArray(raw.warnings, 6).filter((warning) => risk.highRisk || !/pembanding|sumber kedua|sumber independen|verifikasi silang/i.test(warning)), ...(trendMetadataOnly ? ["Artikel berita pendukung tidak tersedia; ide tetap lolos berdasarkan metadata tren TokConnect. Konteks isi video dan klaim substantif belum terverifikasi."] : []), ...(sources.length === 1 && risk.highRisk ? ["Topik berisiko tinggi: baru satu sumber utama yang berhasil dibaca; pembanding independen belum terverifikasi."] : [])],
     };
     // Do not reject the complete brief because optional research fields or hook metadata are incomplete.
     // The frontend receives the generated hook array and renders the available choices.
