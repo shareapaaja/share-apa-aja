@@ -137,6 +137,7 @@ function toIdea(item: TrendRecord, angle: Angle, asOf: string, trendPeriod: stri
     trendPeriod,
     checkedAt: feed.retrievedOn,
     strongTrend: score >= 80,
+    trendLevel: score >= 60 ? "Tren Populer" : "Tren Berkembang",
     contextSource: angle.contextSource,
     contextUrl: angle.contextUrl,
     subcategories: angle.subcategories,
