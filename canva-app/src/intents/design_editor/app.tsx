@@ -3,6 +3,7 @@ import { auth } from "@canva/user";
 import { upload } from "@canva/asset";
 import { addElementAtPoint, addElementAtCursor } from "@canva/design";
 import { useFeatureSupport } from "@canva/app-hooks";
+import { ProductionImportPanel } from "./production-import";
 
 type RenderedImage = {
   id: string;
@@ -284,6 +285,8 @@ export function App() {
           )}
         </section>
       )}
+
+      <ProductionImportPanel connected={connected} />
 
       <p role="status" aria-live="polite" style={styles.message}>{message}</p>
     </main>
