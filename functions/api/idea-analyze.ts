@@ -515,12 +515,12 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const summary = sourceExcerpt.slice(0, 1800);
   const risk = researchRisk(clean(idea.category, 120), title, summary + " " + trendDescription);
   const coreSearchQuery = trendQuery || buildCoreSearchQuery(title, summary);
-  // Risk-based discovery: low-risk topics use one readable primary source; high-risk topics seek an independent source. No Bing/GDELT fan-out.
+  // One-source policy: a readable primary article is sufficient for hook generation. Secondary discovery is used only when no primary URL is supplied.
   const fetchBudget: FetchBudget = { remaining: 24 };
   const searchDiagnostics: string[] = [];
   const searchItems: SearchCandidate[] = [];
-  // Low-risk topics with a readable primary article do not need a second-source discovery pass.
-  if (risk.highRisk || !primaryUrl) {
+  // Do not run a second-source search when the selected idea already has an article URL.
+  if (!primaryUrl) {
     try {
       const query = coreSearchQuery || title;
       const searchUrl = "https://news.google.com/rss/search?q=" + encodeURIComponent(query + " when:7d") + "&hl=id&gl=ID&ceid=ID:id";
@@ -541,7 +541,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const categoryFeeds = fallbackPublisherFeeds(clean(idea.category, 120));
   const feedItems: SearchCandidate[] = [];
   const primaryDomain = primaryUrl ? registrableDomain(publisherFromUrl(primaryUrl, "")) : "";
-  if (risk.highRisk || !primaryUrl) {
+  if (!primaryUrl) {
   for (const feed of categoryFeeds) {
     if (primaryDomain && registrableDomain(publisherFromUrl(feed.url, feed.publisher)) === primaryDomain) continue;
     try {
@@ -587,9 +587,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     if (seenPublishers.has(publisher)) continue;
     seenPublishers.add(publisher);
     readCandidates.push(result);
-    // One readable source is enough for low-risk topics; high-risk topics seek two independent publishers.
-    const requiredSourceCount = risk.highRisk ? 2 : 1;
-    if (readCandidates.length >= requiredSourceCount) break;
+    // One fully readable publisher is sufficient. Do not block hooks on a second publisher.
+    if (readCandidates.length >= 1) break;
   }
   const sources = readCandidates;
   const source = {
@@ -629,12 +628,9 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       : "Tidak ada sumber artikel yang dapat dibandingkan. Jangan mengarang hasil verifikasi."
     : sources.length === 1
       ? risk.highRisk
-        ? "Topik ini berisiko tinggi dan baru satu sumber terbaca. Jangan mengarang verifikasi silang; tandai bahwa pembanding tepercaya belum tersedia."
-        : "Topik ini berisiko rendah. Satu sumber utama yang valid sudah cukup; jangan menyebut ketiadaan pembanding sebagai kekurangan atau warning."
+        ? "Topik ini sensitif. Satu sumber yang terbaca boleh digunakan, tetapi atribusikan klaim ke sumber tersebut, nyatakan batasan, dan jangan memberi saran medis atau tindakan berisiko. Jangan mengklaim verifikasi silang."
+        : "Satu sumber utama yang valid cukup; jangan menyebut ketiadaan pembanding sebagai kekurangan atau warning."
       : "Bandingkan sumber yang berhasil dibaca jika relevan. Jika sumber berbeda, nyatakan perbedaannya.";
-  if (risk.highRisk && sources.length < 2) {
-    return json({ error: "Ide ini termasuk kesehatan/medis atau berita keras dan belum memenuhi syarat dua sumber independen yang dapat dibaca penuh.", research: { selectedArticleUrlProvided: Boolean(primaryUrl), selectedIdeaSourceType: clean(idea.sourceType,30), selectedArticleHost: primaryUrl ? publisherFromUrl(primaryUrl,"") : "", searchResultsCount: searchItems.length, sourcesFound: unique.length, fetchableArticles: readCandidates.length, sourcesReadCount: sources.length, searchDiagnostics, readDiagnostics, coreSearchQuery, researchMode, riskReason: risk.reason, requiredIndependentSources: 2 } }, 422);
-  }
   const prompt = `Bertindaklah sebagai Creative Producer & Idea Research Strategist untuk penemuan ide konten edukasi dan motivasi pendek untuk audiens Indonesia.
 TUGAS FASE 1 — PENCARI IDE: meneliti dan memverifikasi ide sesuai kategori terpilih, lalu menghasilkan Raw Seed internal dan tepat tiga saran hook edukatif untuk dipilih pengguna sebelum masuk ke Penulis Narasi Fase 2. Anda BUKAN penulis naskah.
 
@@ -648,7 +644,7 @@ ${JSON.stringify(researchPack)}
 ATURAN RISET DAN FAKTA:
 - Gunakan isi artikel yang benar-benar berhasil dibaca di atas. Jangan mengaku membaca sumber yang tidak ada di paket riset.
 - ${crossCheckInstruction}
-- ${risk.highRisk ? "Pertahankan standar minimal dua sumber independen untuk topik berisiko tinggi bila tersedia." : "Untuk topik berisiko rendah, jangan mencari atau meminta sumber pembanding setelah satu sumber utama berhasil dibaca."}
+- ${risk.highRisk ? "Topik ini sensitif/berisiko tinggi: tetap batasi klaim pada isi sumber yang benar-benar terbaca, atribusikan klaim, nyatakan ketidakpastian, dan jangan memberi saran medis atau tindakan berisiko. Sumber kedua tidak wajib untuk membuat hook." : "Satu sumber utama yang valid cukup; jangan mencari atau meminta sumber pembanding sebagai syarat hook."}
 - Metadata Google News bukan bukti isi artikel; isi artikel yang berhasil diekstrak adalah bahan pemeriksaan.
 - Bedakan fakta terkonfirmasi lintas sumber, klaim narasumber, fakta yang hanya muncul di satu sumber, interpretasi, prediksi, dan hal yang belum diketahui.
 - Pertahankan tanggal, angka, nama, kronologi, dan kutipan hanya jika tersedia dalam isi sumber. Jangan mengarang.
@@ -770,12 +766,12 @@ Pilih bestHookIndex 0–2. Gunakan hanya sumber yang benar-benar diberikan. Jang
           ? "Tidak ada berita pendukung yang terbaca. Metadata TokConnect dipakai hanya sebagai bukti sinyal tren (hashtag, peringkat, unggahan, tayangan), bukan verifikasi fakta substantif."
           : sources.length === 1
             ? risk.highRisk
-              ? "Baru satu sumber utama berhasil dibaca; pembanding independen masih diperlukan untuk topik berisiko tinggi."
-              : "Satu sumber utama yang valid cukup untuk kategori berisiko rendah; klaim dibatasi pada isi sumber tersebut."
+              ? "Satu sumber utama berhasil dibaca untuk topik sensitif; klaim dibatasi pada isi sumber tersebut dan tidak diverifikasi silang."
+              : "Satu sumber utama yang valid cukup; klaim dibatasi pada isi sumber tersebut."
             : asString(raw.research?.crossCheckSummary),
         sources: [...sources.map((item) => ({ title: item.title, publisher: item.publisher, url: item.url, publishedAt: item.publishedAt, excerpt: item.text.slice(0, 350) })), ...(trendMetadataOnly ? [{ title: "Metadata tren TikTok Indonesia", publisher: "TokConnect", url: safeUrl(clean(idea.evidenceUrl,1000)) || "https://tokconnect.com/trends/indonesia/", publishedAt: clean(idea.checkedAt,100), excerpt: [clean(idea.hashtag,120), clean(idea.reason,220), trendDescription].filter(Boolean).join(" · ").slice(0,350) }] : [])],
       },
-      warnings: [...asStringArray(raw.warnings, 6).filter((warning) => risk.highRisk || !/pembanding|sumber kedua|sumber independen|verifikasi silang/i.test(warning)), ...(trendMetadataOnly ? ["Artikel berita pendukung tidak tersedia; ide tetap lolos berdasarkan metadata tren TokConnect. Konteks isi video dan klaim substantif belum terverifikasi."] : []), ...(sources.length === 1 && risk.highRisk ? ["Topik berisiko tinggi: baru satu sumber utama yang berhasil dibaca; pembanding independen belum terverifikasi."] : [])],
+      warnings: [...asStringArray(raw.warnings, 6).filter((warning) => !/pembanding|sumber kedua|sumber independen|verifikasi silang/i.test(warning)), ...(trendMetadataOnly ? ["Artikel berita pendukung tidak tersedia; ide tetap lolos berdasarkan metadata tren TokConnect. Konteks isi video dan klaim substantif belum terverifikasi."] : []), ...(sources.length === 1 && risk.highRisk ? ["Topik sensitif: hanya satu sumber utama yang dibaca; klaim dibatasi pada sumber tersebut dan tidak diverifikasi silang."] : [])],
     };
     // Do not reject the complete brief because optional research fields or hook metadata are incomplete.
     // The frontend receives the generated hook array and renders the available choices.
