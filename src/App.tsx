@@ -2159,11 +2159,6 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
             <span>Scene {String(scene.sceneId).padStart(2, "0")}</span><b>{scene.status === "ready" ? "✓" : scene.status === "generating" ? "◌" : scene.status === "error" ? "!" : "·"}</b>
           </button>)}
         </nav>
-        <section className="director-split-workspace"><h3>{project.visualMoodBoard.aspectRatio}</h3><p>{project.visualMoodBoard.visualConsistencyRule}</p></article>
-          <article><span>02 · COLOR</span><h3>Color palette</h3><p>{project.visualMoodBoard.colorPalette}</p></article>
-          <article><span>03 · LIGHT</span><h3>Lighting style</h3><p>{project.visualMoodBoard.lightingStyle}</p></article>
-        </section>
-        <section className="director-handoff-note"><strong>Arah kategori & gaya narasi</strong><p>{project.visualMoodBoard.categoryDirection}. {project.visualMoodBoard.narrativeStyleDirection}</p></section>
         <section className="director-split-workspace" aria-label="Workspace Scene dan Image Generator">
           <div className="director-scene-list director-scene-column">
             <div className="director-column-heading"><span className="eyebrow">KIRI · SCENE & JSON SHOT</span><strong>{project.scenes.length} Scene · {allVisualShots.length} Shot</strong></div>
