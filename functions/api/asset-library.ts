@@ -14,6 +14,7 @@ type LibraryRow = {
   storage_path: string;
   mime_type: string;
   duration_ms: number;
+  file_size_bytes: number;
   default_gain: number | null;
   metadata: Record<string, unknown> | null;
 };
@@ -47,7 +48,7 @@ export const onRequestGet: PagesFunction<ProductionAssetEnv> = async ({ request,
     const key = env.SUPABASE_SECRET_KEY?.trim() || env.SUPABASE_SERVICE_ROLE_KEY?.trim();
     if (!base || !key) throw new Error("SUPABASE_URL atau SUPABASE_SECRET_KEY belum dikonfigurasi.");
     const query = new URLSearchParams({
-      select: "id,category,slug,title,tags,storage_bucket,storage_path,mime_type,duration_ms,default_gain,metadata",
+      select: "id,category,slug,title,tags,storage_bucket,storage_path,mime_type,duration_ms,file_size_bytes,default_gain,metadata",
       is_active: "eq.true",
       order: "category.asc,title.asc",
       limit: "500",
@@ -70,6 +71,7 @@ export const onRequestGet: PagesFunction<ProductionAssetEnv> = async ({ request,
       tags: Array.isArray(row.tags) ? row.tags : [],
       mimeType: row.mime_type,
       durationMs: row.duration_ms,
+      fileSizeBytes: row.file_size_bytes,
       defaultGain: row.default_gain ?? 1,
       metadata: row.metadata ?? {},
       signedUrl: await createStorageAssetSignedUrl(env, row.storage_bucket, row.storage_path, expiresInSeconds),
