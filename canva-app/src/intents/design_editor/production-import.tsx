@@ -70,11 +70,11 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
   const groups = useMemo<ShotGroup[]>(() => {
     const map = new Map<string, ShotGroup>();
     for (const asset of assets) {
-      if (!asset.sceneId || !["image", "visual_effect"].includes(asset.assetType)) continue;
+      if (!asset.sceneId || !["image", "visual_effect", "vfx"].includes(asset.assetType)) continue;
       const key = sceneKey(asset.sceneId, asset.shotId || "scene");
       const group = map.get(key) || { key, sceneId: asset.sceneId, shotId: asset.shotId || "scene" };
       if (asset.assetType === "image" && !group.image) group.image = asset;
-      if (asset.assetType === "visual_effect" && !group.vfx) group.vfx = asset;
+      if ((asset.assetType === "visual_effect" || asset.assetType === "vfx") && !group.vfx) group.vfx = asset;
       map.set(key, group);
     }
     return [...map.values()].sort((a, b) =>
@@ -265,7 +265,7 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
       }
 
       await refreshSignedAssetsIfNeeded();
-      const fullMix = workingAssets.find(item => item.assetType === "audio_mix" && !item.sceneId && item.durationMs && item.signedUrl);
+      const fullMix = workingAssets.find(item => (item.assetType === "audio_mix" || item.assetType === "derived_mix") && !item.sceneId && item.durationMs && item.signedUrl);
       if (fullMix && audioSupported) {
         if (next.audioAdd === "unknown" || next.audioAdd === "adding" || next.audioUpload === "unknown" || next.audioUpload === "uploading") {
           throw new Error("Status import audio mix belum pasti. Periksa timeline Canva sebelum mencoba lagi agar track tidak terduplikasi.");
