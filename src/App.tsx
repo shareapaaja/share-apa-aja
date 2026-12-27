@@ -1399,7 +1399,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         body: JSON.stringify({ productionId, assets: libraryReferences })
       });
       const linkPayload = await linkResponse.json() as { linked?: boolean; linkedCount?: number; error?: string };
-      if (!linkResponse.ok || !linkPayload.linked) throw new Error(linkPayload.error || "Referensi SFX/BGM/VFX gagal ditautkan ke produksi.");
+      if (!linkResponse.ok || !linkPayload.linked || linkPayload.linkedCount !== libraryReferences.length) throw new Error(linkPayload.error || "Jumlah referensi SFX/BGM/VFX yang tersimpan tidak sesuai dengan cue produksi.");
       const metadata = {
         sourceVoCount: voScenes.length,
         sourceSfxCount: sfxCues.length,
