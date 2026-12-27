@@ -112,8 +112,18 @@ export const onRequestPost: PagesFunction<LinkEnv> = async ({ request, env }) =>
     }
     const libraryMap = new Map(libraryRows.map(row => [row.id, row]));
     for (const item of inputs) {
-      if (libraryMap.get(item.libraryAssetId)?.category !== item.assetType) {
+      const library = libraryMap.get(item.libraryAssetId);
+      if (library?.category !== item.assetType) {
         throw new Error("Kategori aset pustaka tidak cocok dengan cue Fase 5.");
+      }
+      if (library.storage_bucket !== "saa-asset-library" || !library.storage_path || library.file_size_bytes <= 0) {
+        throw new Error("Aset pustaka belum memiliki lokasi privat atau ukuran file yang valid.");
+      }
+      if ((item.assetType === "sfx" || item.assetType === "bgm") && !library.mime_type.startsWith("audio/")) {
+        throw new Error("SFX/BGM wajib berupa file audio.");
+      }
+      if (item.assetType === "vfx" && !(/^(image|video)\\//).test(library.mime_type)) {
+        throw new Error("VFX wajib berupa file gambar atau video.");
       }
     }
 
