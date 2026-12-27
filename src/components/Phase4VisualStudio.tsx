@@ -136,7 +136,6 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, can
       setNotice("Batas gratis Pollinations masih aktif. Tunggu " + Math.ceil(remaining / 1000) + " detik atau gunakan upload manual.");
       return false;
     }
-    const key = shotKey(scene.sceneId, shot.shotId);
     setShotStatus(scene.sceneId, shot.shotId, { imageStatus: "generating", imageError: undefined, approvalStatus: "pending" });
     const requestCooldownUntil = Date.now() + COOLDOWN_MS;
     writeNextAllowedAt(requestCooldownUntil);
