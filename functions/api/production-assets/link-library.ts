@@ -7,6 +7,7 @@ import {
 type LibraryRow = {
   id: string;
   category: "sfx" | "bgm" | "vfx";
+  slug: string;
   title: string;
   storage_bucket: string;
   storage_path: string;
@@ -98,7 +99,7 @@ export const onRequestPost: PagesFunction<LinkEnv> = async ({ request, env }) =>
     let libraryRows: LibraryRow[] = [];
     if (ids.length) {
       const libraryQuery = new URLSearchParams({
-        select: "id,category,title,storage_bucket,storage_path,mime_type,duration_ms,file_size_bytes",
+        select: "id,category,slug,title,storage_bucket,storage_path,mime_type,duration_ms,file_size_bytes",
         id: `in.(${ids.join(",")})`,
         is_active: "eq.true",
       });
@@ -155,7 +156,7 @@ export const onRequestPost: PagesFunction<LinkEnv> = async ({ request, env }) =>
           ownerBrandId,
           ownershipLinkedAt: new Date().toISOString(),
           ownershipSource: "verified_canva_rest_oauth",
-          librarySlug: library.title,
+          librarySlug: library.slug,
         },
       };
     });
