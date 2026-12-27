@@ -143,7 +143,7 @@ export async function renderDerivedAudioMix(params: {
     cursorMs += actualDurationMs + sceneGapMs;
   }
   const totalDurationMs = Math.max(1000, cursorMs - sceneGapMs);
-  if (totalDurationMs > MAX_DURATION_MS) throw new Error("Durasi hasil mix melebihi 20 menit.");
+  if (totalDurationMs > MAX_DURATION_MS) throw new Error("Durasi hasil mix melebihi batas 5 menit.");
 
   const [decodedSfx, decodedBgm] = await Promise.all([
     Promise.all(sfxCues.map(async cue => {
