@@ -236,6 +236,22 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
     writeLedger(next);
     setLedger({ ...next, visual: { ...next.visual } });
   }
+  function resolveUncertainPage(key: string) {
+    if (!ledger) return;
+    const confirmed = window.confirm(
+      "Periksa desain Canva terlebih dahulu. Apakah Anda yakin halaman untuk shot ini TIDAK ada? Jika halaman sebenarnya sudah dibuat, retry dapat menghasilkan halaman duplikat."
+    );
+    if (!confirmed) return;
+    const next: ImportLedger = { ...ledger, visual: { ...ledger.visual } };
+    const state = { ...(next.visual[key] || {}) };
+    if (state.pageStatus !== "unknown" && state.pageStatus !== "creating") return;
+    state.pageStatus = "pending";
+    state.error = undefined;
+    next.visual[key] = state;
+    save(next);
+    setError("");
+    setProgress("Status halaman ditandai belum dibuat. Retry akan memakai ulang referensi gambar/VFX yang sudah terunggah.");
+  }
 
   async function runImport() {
     if (!ledger || !productionId || busy) return;
@@ -481,6 +497,7 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
                 vfxUploaded: Object.values(state.vfxAssets || {}).filter(item => item.status === "uploaded").length,
                 pageStatus: state.pageStatus || "pending",
                 error: state.error,
+                canResolvePageUncertain: state.pageStatus === "unknown" || state.pageStatus === "creating",
               };
             })}
             progressPercent={(() => {
@@ -506,6 +523,7 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
             audioUploadStatus={ledger.audioUpload || "pending"}
             audioAddStatus={ledger.audioAdd || "pending"}
             onStart={() => void runImport()}
+            onResolvePageUncertain={resolveUncertainPage}
           />
         )}
         {ledger && <small style={{ color: "#77717f" }}>Ledger tersimpan lokal · terakhir diperbarui {new Date(ledger.updatedAt).toLocaleString()}</small>}
