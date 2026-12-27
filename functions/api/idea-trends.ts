@@ -1,5 +1,5 @@
 type TrendPoint = [string, number];
-type TrendRecord = { rank: number; name: string; posts: number; views: number; curve?: TrendPoint[] };
+type TrendRecord = { rank: number; name: string; posts: number; views: number; curve?: TrendPoint[]; description?: string; sampleCaptions?: string[]; captions?: string[]; categoryLabel?: string };
 type TrendFeed = { retrievedOn: string; market: string; hashtagsAsOf: string; hashtags30AsOf: string; hashtags7: TrendRecord[]; hashtags30: TrendRecord[] };
 
 type Angle = { category: string; title: string; hook: string; summary: string; format: string; subcategories?: string[]; contextSource?: string; contextUrl?: string };
@@ -36,6 +36,31 @@ const LEGACY_CATEGORY: Record<string, string> = {
   "makanan-minuman":"budaya","olahraga":"budaya","perjalanan":"geografi","seni-kreatif":"budaya","tarian":"budaya",
 };
 
+const CATEGORY_SYNONYMS: Record<string, string[]> = {
+  "fesyen-kecantikan":["outfit","ootd","skincare routine","makeup tutorial","beauty creator","fashion trend","perawatan diri"],
+  "gaya-hidup":["school","sekolah","family","keluarga","productivity","produktif","self improvement","pengembangan diri","kerja","work","relationship","relasi","keseharian","daily life","parenting"],
+  "hewan-peliharaan":["pet care","adopsi","adoption","rescued","hewan lucu","animal rescue"],
+  "humor":["meme","memes","funny","jokes","parodi","sketsa","reaction","receh"],
+  "kesehatan-kebugaran":["workout","gym","exercise","diet","nutrition","mental health","kesehatan mental"],
+  "konten-buatan-ai":["chatgpt","gemini","genai","generative","llm","prompt","ai tools","artificial intelligence"],
+  "makanan-minuman":["street food","jajanan","resep viral","masak","cooking","food review","kuliner"],
+  "olahraga":["football","soccer","futsal","badminton","bulutangkis","basket","running","marathon","sport"],
+  "perjalanan":["travel","traveling","wisata","liburan","destination","backpacking","staycation"],
+  "seni-kreatif":["drawing","illustration","craft","diy","photography","design","artwork"],
+  "tarian":["dance","dancing","choreo","choreography","cover dance","joget"],
+  "alam":["nature","wildlife","cuaca","weather","environment","climate"],
+  "psikologi":["school","sekolah","keluarga","family","relationship","relasi","habit","kebiasaan","motivation","motivasi"],
+  "budaya":["tradisi","tradition","bahasa","language","nostalgia","film","music","musik"],
+  "teknologi":["ai","artificial intelligence","chatgpt","gemini","gadget","apps","aplikasi","digital"],
+  "finansial":["money","uang","saving","menabung","budget","belanja","promo","crypto","bitcoin"],
+  "sains":["science","experiment","eksperimen","discovery","penemuan"],
+  "sejarah":["history","heritage","nostalgia","masa lalu","warisan"],
+  "antariksa":["space","astronomy","planet","nasa"],
+  "hewan":["animal","wildlife","satwa","species"],
+  "rekayasa":["engineering","robot","invention","mesin"],
+  "geografi":["travel","country","negara","map","peta","destination"]
+};
+
 const CATEGORY_TERMS: Record<string, string[]> = {
 
   "fesyen-kecantikan":["fashion","beauty","style","makeup","skincare","cosmetic","fesyen","kecantikan"],
@@ -63,10 +88,10 @@ const CATEGORY_TERMS: Record<string, string[]> = {
   rekayasa:["engineering","rekayasa","engineer","insinyur","machine","mesin","robotics","robotika","construction","konstruksi","infrastructure","infrastruktur","transport","transportasi","invention","penemuan"],
   geografi:["geography","geografi","geographic","peta","map","country","negara","continent","benua","mountain","gunung","river","sungai","island","pulau","landscape","topography"],
 };
-function inferAngle(name: string, category: string): Angle | null {
+function inferAngle(name: string, category: string, extraTerms: string[] = []): Angle | null {
   const normalized = name.toLocaleLowerCase("id-ID").replace(/[^a-z0-9]/g, "");
-  const terms = CATEGORY_TERMS[category] || [];
-  if (!terms.some((term) => { const key = term.replace(/[^a-z0-9]/g, ""); return key.length >= 4 && normalized.includes(key); })) return null;
+  const terms = [...(CATEGORY_TERMS[category] || []), ...extraTerms];
+  if (!terms.some((term) => { const key = term.toLocaleLowerCase("id-ID").replace(/[^a-z0-9]/g, ""); return key.length >= 4 && normalized.includes(key); })) return null;
   const readable = name.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").trim();
   return {
     category,
@@ -115,6 +140,9 @@ function toIdea(item: TrendRecord, angle: Angle, asOf: string, trendPeriod: stri
     contextSource: angle.contextSource,
     contextUrl: angle.contextUrl,
     subcategories: angle.subcategories,
+    trendDescription: typeof item.description === "string" ? item.description.slice(0, 700) : "",
+    sampleCaptions: (Array.isArray(item.sampleCaptions) ? item.sampleCaptions : Array.isArray(item.captions) ? item.captions : []).filter((value): value is string => typeof value === "string").slice(0, 5).map(value => value.slice(0, 240)),
+    categoryLabel: typeof item.categoryLabel === "string" ? item.categoryLabel.slice(0, 80) : category,
   };
 }
 
@@ -181,16 +209,24 @@ export async function onRequestGet({ request }: { request: Request }): Promise<R
     for (const item of feed.hashtags7.slice(0, 1000).filter(isValidTrendRecord)) recordsByName.set(item.name, { item, asOf: feed.hashtagsAsOf, trendPeriod: "7 hari" });
     if (!recordsByName.size) throw new Error("Trend source tidak memiliki data hashtag yang valid.");
     const records = [...recordsByName.values()];
-    const ideas = records
-      .map(({ item, asOf, trendPeriod }) => {
-        const legacyAngle = ANGLES[item.name]?.category === legacyCategory ? { ...ANGLES[item.name], category } : null;
-        const angle = legacyAngle || inferAngle(item.name, category);
-        return angle ? toIdea(item, angle, asOf, trendPeriod, feed, now) : null;
-      })
-      .filter((idea): idea is NonNullable<typeof idea> => idea !== null)
-      .filter((idea) => idea.score >= 60)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 5);
+    const toCandidate = (extraTerms: string[] = []) => records.map(({ item, asOf, trendPeriod }) => {
+      const legacyAngle = ANGLES[item.name]?.category === legacyCategory ? { ...ANGLES[item.name], category } : null;
+      const angle = legacyAngle || inferAngle(item.name, category, extraTerms);
+      return angle ? toIdea(item, angle, asOf, trendPeriod, feed, now) : null;
+    }).filter((idea): idea is NonNullable<typeof idea> => idea !== null);
+    const primaryIdeas = toCandidate().filter(idea => idea.score >= 60).sort((a,b) => b.score-a.score);
+    let ideas = primaryIdeas.slice(0,5);
+    let fallbackUsed = false;
+    if (ideas.length < 3) {
+      fallbackUsed = true;
+      const existing = new Set(ideas.map(idea => idea.id));
+      const fallbackIdeas = toCandidate(CATEGORY_SYNONYMS[category] || [])
+        .filter(idea => !existing.has(idea.id) && idea.score >= 45)
+        .sort((a,b) => b.score-a.score)
+        .map(idea => ({ ...idea, trendLevel: "Tren Berkembang" as const }));
+      ideas = [...ideas, ...fallbackIdeas].slice(0,5);
+    }
+    ideas = ideas.map(idea => ({ ...idea, trendLevel: idea.trendLevel || (idea.score >= 60 ? "Tren Populer" : "Tren Berkembang") }));
 
     return Response.json({
       category,
@@ -200,6 +236,8 @@ export async function onRequestGet({ request }: { request: Request }): Promise<R
       sourceSnapshot: feed.retrievedOn,
       trendDataAsOf: feed.hashtagsAsOf,
       threshold: 60,
+      fallbackThreshold: 45,
+      fallbackUsed,
       ideas,
     }, { headers: { "Cache-Control": "public, max-age=300", "Access-Control-Allow-Origin": "*" } });
   } catch (error) {
