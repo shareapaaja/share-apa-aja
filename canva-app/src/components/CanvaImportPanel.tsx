@@ -22,6 +22,7 @@ export type CanvaImportSceneStatus = {
   vfxUploaded: number;
   pageStatus: "pending" | "creating" | "created" | "unknown";
   error?: string;
+  canResolvePageUncertain: boolean;
 };
 
 export interface CanvaImportPanelProps {
@@ -38,6 +39,7 @@ export interface CanvaImportPanelProps {
   audioUploadStatus: string;
   audioAddStatus: string;
   onStart: () => void;
+  onResolvePageUncertain: (key: string) => void;
 }
 
 export function CanvaImportPanel({
@@ -54,6 +56,7 @@ export function CanvaImportPanel({
   audioUploadStatus,
   audioAddStatus,
   onStart,
+  onResolvePageUncertain,
 }: CanvaImportPanelProps) {
   const failedOrUncertain = scenes.some(scene =>
     scene.pageStatus === "unknown" || scene.pageStatus === "creating" ||
@@ -145,6 +148,11 @@ export function CanvaImportPanel({
                   ].filter(Boolean).join(" · ")}
                 </Text>
                 {scene.error && <Text size="xsmall" tone="critical">{scene.error}</Text>}
+                {scene.canResolvePageUncertain && (
+                  <Button variant="tertiary" stretch disabled={busy} onClick={() => onResolvePageUncertain(scene.key)}>
+                    Saya sudah cek Canva: halaman belum ada, izinkan retry
+                  </Button>
+                )}
               </Rows>
             </Box>
           );
