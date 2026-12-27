@@ -1707,7 +1707,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         originalSceneStarts.set(scene.sceneId, originalCursorMs);
         originalCursorMs += Math.round((scene.audioDurationSec || 0) * 1000) + 500;
       }
-      const actualSceneStarts = new Map(sceneStarts.map(item => [item.sceneId, item.startMs]));
+      const actualSceneStarts = new Map<number, number>(sceneStarts.map(item => [item.sceneId, item.startMs] as [number, number]));
       const metadata = {
         sourceVoCount: (audioTimeline || []).length,
         sourceSfxCount: selectedSfx.length,
