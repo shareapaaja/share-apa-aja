@@ -10,6 +10,19 @@ import {
 
 type UploadEnv = ProductionAssetEnv;
 
+export const onRequestGet: PagesFunction<UploadEnv> = async ({ env }) => {
+  const storageConfigured = Boolean(env.SUPABASE_URL?.trim() && (env.SUPABASE_SECRET_KEY?.trim() || env.SUPABASE_SERVICE_ROLE_KEY?.trim()));
+  const uploadKeyConfigured = Boolean(env.STUDIO_UPLOAD_PASSWORD?.trim());
+  return productionAssetJson({
+    endpoint: "production-assets-upload",
+    ready: storageConfigured && uploadKeyConfigured,
+    storageConfigured,
+    uploadKeyConfigured,
+    maxBytes: MAX_PRODUCTION_ASSET_BYTES,
+    bucket: "saa-production-assets"
+  });
+};
+
 export const onRequestPost: PagesFunction<UploadEnv> = async ({ request, env }) => {
   const origin = request.headers.get("Origin");
   if (!origin || new URL(origin).host !== new URL(request.url).host) {
