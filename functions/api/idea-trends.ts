@@ -143,7 +143,7 @@ function toIdea(item: TrendRecord, angle: Angle, asOf: string, trendPeriod: stri
     subcategories: angle.subcategories,
     trendDescription: (typeof item.description === "string" ? item.description : typeof item.desc === "string" ? item.desc : typeof item.context === "string" ? item.context : "").slice(0, 700),
     sampleCaptions: (Array.isArray(item.sampleCaptions) ? item.sampleCaptions : Array.isArray(item.sample_captions) ? item.sample_captions : Array.isArray(item.captions) ? item.captions : []).filter((value): value is string => typeof value === "string").slice(0, 5).map(value => value.slice(0, 240)),
-    categoryLabel: typeof item.categoryLabel === "string" ? item.categoryLabel.slice(0, 80) : category,
+    categoryLabel: typeof item.categoryLabel === "string" ? item.categoryLabel.slice(0, 80) : angle.category,
   };
 }
 
