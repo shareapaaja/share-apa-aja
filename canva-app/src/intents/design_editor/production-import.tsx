@@ -136,7 +136,9 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
   const productionSfxAssets = assets.filter(item => item.assetType === "sfx");
   const productionBgmAssets = assets.filter(item => item.assetType === "bgm" && !item.sceneId);
   const productionVfxAssets = assets.filter(item => item.assetType === "vfx" || item.assetType === "visual_effect");
-  const expectedMixDurationMs = voiceAssets.reduce((sum, item) => sum + (item.durationMs || 0), 0) + Math.max(0, voiceAssets.length - 1) * 500;
+  const requestedSceneGapMs = Number(fullMixAsset?.metadata?.sceneGapMs ?? 500);
+  const mixSceneGapMs = Number.isFinite(requestedSceneGapMs) ? Math.max(0, Math.min(2000, requestedSceneGapMs)) : 500;
+  const expectedMixDurationMs = voiceAssets.reduce((sum, item) => sum + (item.durationMs || 0), 0) + Math.max(0, voiceAssets.length - 1) * mixSceneGapMs;
   const mixDurationMatches = Boolean(fullMixAsset?.durationMs && Math.abs(fullMixAsset.durationMs - expectedMixDurationMs) <= 1500);
   const expectedBgmCount = Number(fullMixAsset?.metadata?.bgmCueCount ?? 0);
   const mixSourcesMatch = Boolean(fullMixAsset && voiceAssets.length > 0 &&
