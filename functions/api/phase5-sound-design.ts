@@ -46,12 +46,15 @@ function normalizeCue<T extends Record<string,string>>(items:unknown, catalog:T,
     if(!raw||typeof raw!=="object")continue;
     const cue=raw as Record<string,unknown>, effectId=String(cue.effectId||"");
     if(!(effectId in catalog))continue;
-    const startSec=clamp(num(cue.startSec),0,Math.max(0,timelineEnd-0.05));
-    const durationSec=clamp(num(cue.durationSec,1),0.1,Math.min(30,timelineEnd-startSec));
-    const sceneId=Math.floor(num(cue.sceneId,-1));
-    const shotId=String(cue.shotId||"");
-    const shot=shots.find(s=>s.sceneId===sceneId&&s.shotId===shotId);
+    const sceneId=cue.sceneId==null?-1:Math.floor(num(cue.sceneId,-1));
+    const shotId=cue.shotId==null?"":String(cue.shotId);
+    const shot=sceneId>=0?shots.find(s=>s.sceneId===sceneId&&s.shotId===shotId):undefined;
     if(sceneId>=0&&!shot)continue;
+    const lower=shot?shot.startSec:0;
+    const upper=shot?shot.endSec:timelineEnd;
+    if(upper-lower<0.1)continue;
+    const startSec=clamp(num(cue.startSec,lower),lower,upper-0.1);
+    const durationSec=clamp(num(cue.durationSec,1),0.1,Math.min(30,upper-startSec));
     result.push({effectId,name:catalog[effectId as keyof T],sceneId:sceneId>=0?sceneId:null,shotId:shot?shotId:null,startSec:Number(startSec.toFixed(3)),endSec:Number((startSec+durationSec).toFixed(3)),durationSec:Number(durationSec.toFixed(3)),volume:clamp(num(cue.volume,0.35),0.05,1),intensity:clamp(num(cue.intensity,0.25),0.05,1),reason:typeof cue.reason==="string"?cue.reason.slice(0,220):""});
   }
   return result;
