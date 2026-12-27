@@ -921,6 +921,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
   const [phase5PreviewUrl, setPhase5PreviewUrl] = useState<string | null>(null);
   const [phase5RenderedBlob, setPhase5RenderedBlob] = useState<Blob | null>(null);
   const [phase5PreviewDurationMs, setPhase5PreviewDurationMs] = useState(0);
+  const [phase5PreviewSceneStarts, setPhase5PreviewSceneStarts] = useState<Array<{ sceneId: number; startMs: number; durationMs: number }>>([]);
   const [isSavingPhase5, setIsSavingPhase5] = useState(false);
   const phase5DirtyRef = useRef(true);
   const phase5MixInvalidatedRef = useRef(false);
@@ -1455,6 +1456,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
     setPhase5EditorDirty(true);
     setPhase5RenderedBlob(null);
     setPhase5PreviewDurationMs(0);
+    setPhase5PreviewSceneStarts([]);
     setPhase5MixStatus("Timeline berubah. Render ulang preview sebelum menyimpan.");
     setPhase5PreviewUrl(current => {
       if (current) URL.revokeObjectURL(current);
@@ -1582,6 +1584,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
       });
       setPhase5RenderedBlob(rendered.wavBlob);
       setPhase5PreviewDurationMs(rendered.totalDurationMs);
+      setPhase5PreviewSceneStarts(rendered.sceneStarts);
       setPhase5EditorDirty(false);
       phase5DirtyRef.current = false;
       setPhase5MixStatus("Preview siap didengarkan (" + (rendered.totalDurationMs / 1000).toFixed(2) + " detik). Periksa hasilnya sebelum menyimpan.");
@@ -1688,12 +1691,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
           throw new Error(linkPayload.error || "Referensi aset pustaka gagal disimpan secara lengkap.");
         }
       }
-      const sceneStarts = phase5RenderedBlob ? (audioTimeline || []).reduce<Array<{ sceneId: number; startMs: number; durationMs: number }>>((acc, scene, index, all) => {
-        const previous = acc[acc.length - 1];
-        const startMs = previous ? previous.startMs + previous.durationMs + phase5SceneGapMs : 0;
-        acc.push({ sceneId: scene.sceneId, startMs, durationMs: Math.round((scene.audioDurationSec || 0) * 1000) });
-        return acc;
-      }, []) : [];
+      const sceneStarts = phase5PreviewSceneStarts;
       const metadata = {
         sourceVoCount: (audioTimeline || []).length,
         sourceSfxCount: selectedSfx.length,
@@ -1748,6 +1746,16 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         setPhase5Error("Blueprint tidak dibuat karena derived_mix lama belum berhasil diamankan sebagai stale.");
         return;
       }
+      phase5MixInvalidatedRef.current = true;
+      phase5DirtyRef.current = true;
+      setPhase5EditorDirty(true);
+      setPhase5RenderedBlob(null);
+      setPhase5PreviewDurationMs(0);
+      setPhase5PreviewSceneStarts([]);
+      setPhase5PreviewUrl(current => { if (current) URL.revokeObjectURL(current); return null; });
+      setPhase5CueEdits({});
+      setPhase5AssetSelection({});
+      setPhase5BgmEdit({ volume: 0.25, duckingVolume: 0.12 });
       setPhase5Blueprint(null);
       setPhase5MixAssetId("");
       setPhase5MixDurationMs(0);
@@ -1772,7 +1780,24 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
       const response = await fetch("/api/phase5-sound-design", { method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({ projectId:project.projectId, category:project.category, narrativeStyle:project.narrativeStyle, ideaTitle:project.ideaTitle, audioScenes, shots }) });
       const payload = await response.json() as Phase5Blueprint & { error?:string };
       if(!response.ok || !payload.schema || !Array.isArray(payload.bgm) || !Array.isArray(payload.sfx) || !Array.isArray(payload.visualEffects) || !payload.validation?.rejectedUnknownEffectNames) throw new Error(payload.error || "Blueprint Fase 5 tidak lolos validasi.");
-      setPhase5Blueprint(payload);
+      const sfxPerScene = new Map<number, number>();
+      const vfxPerScene = new Set<number>();
+      const cappedSfx = payload.sfx.filter(cue => {
+        if (cue.sceneId == null) return false;
+        const count = sfxPerScene.get(cue.sceneId) || 0;
+        if (count >= 2) return false;
+        sfxPerScene.set(cue.sceneId, count + 1);
+        return true;
+      });
+      const cappedVfx = payload.visualEffects.filter(cue => {
+        if (cue.sceneId == null || vfxPerScene.has(cue.sceneId)) return false;
+        vfxPerScene.add(cue.sceneId);
+        return true;
+      });
+      const normalizedBlueprint = { ...payload, bgm: payload.bgm.slice(0, 1), sfx: cappedSfx, visualEffects: cappedVfx };
+      setPhase5Blueprint(normalizedBlueprint);
+      if (phase5LibraryAssets.length) applyPhase5AutoMatches(normalizedBlueprint, phase5LibraryAssets, true);
+      setPhase5MixStatus("Blueprint siap. Pencocokan leksikal memilih maksimal 2 SFX dan 1 VFX per scene jika tag katalog cocok.");
     } catch(reason) {
       setPhase5Error(reason instanceof Error ? reason.message : "Generate blueprint Fase 5 gagal.");
     } finally { setIsGeneratingPhase5(false); }
@@ -1996,30 +2021,63 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
             </div>
             <button className="back-home" type="button" onClick={() => void loadPhase5Library()} disabled={isLoadingPhase5Library}>{isLoadingPhase5Library ? "Memuat pustaka..." : phase5LibraryAssets.length ? "Perbarui Pustaka Aset" : "Muat Pustaka Aset"}</button>
             <small>{phase5LibraryAssets.length} aset aktif · {phase5LibraryAssets.filter(asset => asset.category === "sfx").length} SFX · {phase5LibraryAssets.filter(asset => asset.category === "bgm").length} BGM · {phase5LibraryAssets.filter(asset => asset.category === "vfx").length} VFX</small>
-            {phase5Blueprint.bgm.slice(0, 1).map((cue, index) => <label className="field-label" key={"bgm-" + index}>BGM · {cue.name}
-              <select value={phase5AssetSelection["bgm-" + index] || ""} onChange={async event => { const value = event.target.value; if (value !== (phase5AssetSelection["bgm-" + index] || "")) { try { if (!(await invalidatePhase5Mix("bgm_asset_selection_changed"))) return; setPhase5AssetSelection(current => ({ ...current, ["bgm-" + index]: value })); } catch (reason) { setPhase5Error(reason instanceof Error ? reason.message : "Gagal mengamankan mix lama."); } } }} disabled={isRenderingPhase5Mix}>
-                <option value="">Pilih aset BGM dari pustaka...</option>
-                {phase5LibraryAssets.filter(asset => asset.category === "bgm").map(asset => <option key={asset.id} value={asset.id}>{asset.title} · {asset.durationMs} ms</option>)}
-              </select>
-            </label>)}
-            {phase5Blueprint.sfx.map((cue, index) => <label className="field-label" key={"sfx-" + index}>SFX · Scene {cue.sceneId ?? "?"} · {cue.name}
-              <select value={phase5AssetSelection["sfx-" + index] || ""} onChange={async event => { const value = event.target.value; if (value !== (phase5AssetSelection["sfx-" + index] || "")) { try { if (!(await invalidatePhase5Mix("sfx_asset_selection_changed"))) return; setPhase5AssetSelection(current => ({ ...current, ["sfx-" + index]: value })); } catch (reason) { setPhase5Error(reason instanceof Error ? reason.message : "Gagal mengamankan mix lama."); } } }} disabled={isRenderingPhase5Mix}>
-                <option value="">Pilih aset SFX dari pustaka...</option>
-                {phase5LibraryAssets.filter(asset => asset.category === "sfx").map(asset => <option key={asset.id} value={asset.id}>{asset.title} · {asset.durationMs} ms</option>)}
-              </select>
-            </label>)}
-            {phase5Blueprint.visualEffects.map((cue, index) => <label className="field-label" key={"vfx-" + index}>VFX · Scene {cue.sceneId ?? "?"} · {cue.name}
-              <select value={phase5AssetSelection["vfx-" + index] || ""} onChange={async event => { const value = event.target.value; if (value !== (phase5AssetSelection["vfx-" + index] || "")) { try { if (!(await invalidatePhase5Mix("vfx_asset_selection_changed"))) return; setPhase5AssetSelection(current => ({ ...current, ["vfx-" + index]: value })); } catch (reason) { setPhase5Error(reason instanceof Error ? reason.message : "Gagal mengamankan mix lama."); } } }} disabled={isRenderingPhase5Mix}>
-                <option value="">Pilih aset VFX dari pustaka...</option>
-                {phase5LibraryAssets.filter(asset => asset.category === "vfx").map(asset => <option key={asset.id} value={asset.id}>{asset.title} · {asset.mimeType}</option>)}
-              </select>
-            </label>)}
-            {phase5Blueprint.bgm.length > 1 && <small>Audio Mixer saat ini menggunakan satu BGM utama; cue BGM tambahan belum digabung.</small>}
-            <button className="button-primary" type="button" onClick={() => void renderAndStorePhase5Mix()} disabled={isRenderingPhase5Mix || !phase5StudioUploadKey || !voScenesForMixReady}>
-              {isRenderingPhase5Mix ? "Merender & menyimpan WAV..." : phase5MixAssetId ? "Render Ulang derived_mix" : "Render & Simpan derived_mix"}
-            </button>
-            {phase5MixStatus && <p role="status">{phase5MixStatus}</p>}
-            {phase5MixAssetId && <small>Asset ID: {phase5MixAssetId} · Durasi: {(phase5MixDurationMs / 1000).toFixed(2)} detik</small>}
+            <button className="back-home" type="button" onClick={() => applyPhase5AutoMatches(phase5Blueprint, phase5LibraryAssets, true)} disabled={!phase5LibraryAssets.length || isRenderingPhase5Mix || isSavingPhase5}>Cocokkan Ulang Otomatis dari Tags</button>
+            <Phase5TimelineEditor
+              scenes={(audioTimeline || []).map(scene => {
+                const sceneStarts = (audioTimeline || []).reduce((map, item, index) => {
+                  const start = (audioTimeline || []).slice(0, index).reduce((sum, previous) => sum + Math.round((previous.audioDurationSec || 0) * 1000) + phase5SceneGapMs, 0);
+                  map.set(item.sceneId, start);
+                  return map;
+                }, new Map<number, number>());
+                const sceneStart = sceneStarts.get(scene.sceneId) || 0;
+                return {
+                  sceneId: scene.sceneId,
+                  narrationText: scene.displayText,
+                  voDurationMs: Math.round((scene.audioDurationSec || 0) * 1000),
+                  sfx: phase5Blueprint.sfx.map((cue, index) => ({ cue, index })).filter(item => item.cue.sceneId === scene.sceneId).map(({ cue, index }) => {
+                    const key = "sfx-" + index;
+                    const selected = phase5LibraryAssets.find(asset => asset.id === phase5AssetSelection[key]);
+                    const edit = phase5CueEdits[key];
+                    return {
+                      key,
+                      sceneId: scene.sceneId,
+                      shotId: cue.shotId,
+                      name: cue.name,
+                      reason: cue.reason,
+                      offsetMs: edit?.offsetMs ?? Math.max(0, Math.round(cue.startSec * 1000 - sceneStart)),
+                      durationMs: selected?.durationMs || 500,
+                      volume: edit?.volume ?? cue.volume,
+                      selectedAssetId: phase5AssetSelection[key] || "",
+                    };
+                  }),
+                  vfx: phase5Blueprint.visualEffects.map((cue, index) => ({ cue, index })).filter(item => item.cue.sceneId === scene.sceneId).map(({ cue, index }) => ({
+                    key: "vfx-" + index,
+                    shotId: cue.shotId,
+                    name: cue.name,
+                    selectedAssetId: phase5AssetSelection["vfx-" + index] || "",
+                  })),
+                };
+              })}
+              library={phase5LibraryAssets}
+              bgm={phase5Blueprint.bgm.length ? { selectedAssetId: phase5AssetSelection["bgm-0"] || "", volume: phase5BgmEdit.volume, duckingVolume: phase5BgmEdit.duckingVolume } : null}
+              sceneGapMs={phase5SceneGapMs}
+              dirty={phase5EditorDirty}
+              previewUrl={phase5PreviewUrl}
+              totalDurationMs={phase5PreviewDurationMs}
+              rendering={isRenderingPhase5Mix}
+              saving={isSavingPhase5}
+              canRender={voScenesForMixReady}
+              canSave={Boolean(phase5RenderedBlob && !phase5EditorDirty)}
+              status={phase5MixStatus}
+              error={phase5Error}
+              onSfxChange={(key, patch) => void updatePhase5Sfx(key, patch)}
+              onVfxChange={(key, assetId) => void updatePhase5Vfx(key, assetId)}
+              onBgmChange={patch => void updatePhase5Bgm(patch)}
+              onSceneGapChange={value => void updatePhase5SceneGap(value)}
+              onRender={() => void renderPhase5Preview()}
+              onSave={() => void savePhase5ToSupabase()}
+            />
+            {phase5MixAssetId && <small>Derived Mix tersimpan · Asset ID: {phase5MixAssetId} · Durasi: {(phase5MixDurationMs / 1000).toFixed(2)} detik</small>}
             <small>Preflight VO: {(audioTimeline || []).filter(scene => scene.audioDataUrl && scene.storageAssetId).length}/{(audioTimeline || []).length} scene tersimpan.</small>
           </div>}
           {phase5Blueprint && <div className="director-framework-grid">
