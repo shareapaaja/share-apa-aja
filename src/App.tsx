@@ -1245,7 +1245,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
               <p className="director-image-description">{activeVisualShot.shot.composition}</p>
               <div className={"director-image-stage" + (generatingShotIds.includes(activeVisualShot.shot.shotId) ? " is-generating" : "")}>
                 {activeVisualShot.shot.imageUrl
-                  ? <img src={activeVisualShot.shot.imageUrl} alt={"Hasil gambar " + activeVisualShot.shot.shotId} />
+                  ? <><img src={activeVisualShot.shot.imageUrl} alt={"Hasil gambar " + activeVisualShot.shot.shotId} />{activeVisualShot.shot.imageStatus === "generating" && <div className="director-image-overlay" role="status"><span className="director-image-spinner" /><strong>{generatingShotIds.includes(activeVisualShot.shot.shotId) ? "Sedang membuat gambar..." : "Menunggu hasil Canva..."}</strong></div>}</>
                   : generatingShotIds.includes(activeVisualShot.shot.shotId)
                     ? <div className="director-image-loading" role="status" aria-live="polite"><span className="director-image-spinner" /><strong>Sedang membuat gambar...</strong><small>Canva AI sedang memproses JSON Shot {activeVisualShot.shot.shotId}.</small></div>
                     : activeVisualShot.shot.imageStatus === "generating"
