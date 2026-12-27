@@ -483,6 +483,9 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
           <option value="">Pilih produksi...</option>
           {productions.map(item => <option key={item.productionId} value={item.productionId}>{item.productionId} · {item.assetCount} aset</option>)}
         </select>
+        {productions.length === 0 && <p role="status" style={{ margin: 0, padding: 10, borderRadius: 8, background: "#fff7e8", color: "#76521c", fontSize: 12, lineHeight: 1.5 }}>
+          Belum ada produksi yang tertaut ke akun Canva ini. Buka Share Apa Aja Studio pada produksi yang berisi VO tersimpan, lalu tekan “Tautkan VO tersimpan ke Canva” di Fase 3. Setelah proses berhasil, tekan “Perbarui daftar produksi” di sini. File tidak perlu di-generate ulang.
+        </p>}
         <button type="button" onClick={() => void loadProductions()} disabled={busy} style={buttonStyle}>Perbarui daftar produksi</button>
         <button type="button" onClick={() => void loadAssets()} disabled={busy || !productionId} style={buttonStyle}>Muat aset produksi</button>
         <p style={{ margin: 0, fontSize: 12, color: "#655f6d" }}>{assets.length} aset · {groups.length} kelompok scene/shot</p>
