@@ -1262,7 +1262,6 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
             </> : <div className="director-image-empty"><strong>Belum ada Shot siap.</strong><small>Generate Blueprint Scene terlebih dahulu agar JSON Shot tersedia di panel kiri.</small></div>}
           </aside>
         </section>
-        </section>
         {(copyStatus || imageHandoffStatus) && <div className="director-handoff-note" role="status">{[copyStatus, imageHandoffStatus].filter(Boolean).join(" · ")}</div>}
         <section className="director-handoff-note"><strong>Fase 4 · Canva Image Generation</strong><p>{canvaStatus.message} Pembuatan gambar hanya berjalan setelah tombol per-shot ditekan dan menggunakan jatah AI Canva akun yang terhubung. Setiap gambar yang berhasil disimpan akan tercatat sebagai aset Canva dan dapat dibagikan ke CapCut.</p><a href="https://www.canva.com/developers/apps/" target="_blank" rel="noreferrer">Buka Canva Developer Portal ↗</a></section>
       </>}
