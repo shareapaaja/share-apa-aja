@@ -45,7 +45,7 @@ async function readOwnedAssets(
     "metadata->>ownerBrandId": `eq.${owner.brandId}`,
     storage_bucket: "eq.saa-production-assets",
     status: "eq.stored",
-    order: "created_at.asc",
+    order: "created_at.desc",
     limit: "1000",
   });
   if (productionId) query.set("production_id", `eq.${productionId}`);
