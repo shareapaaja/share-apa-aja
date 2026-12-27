@@ -898,3 +898,54 @@ button:focus-visible,a:focus-visible,input:focus-visible{
  .home-canva-actions .canva-connection{align-self:flex-start}
  .home-canva-button,.home-canva-actions .back-home{width:100%;min-height:43px}
 }
+
+.canva-oauth-diagnostic {
+  margin: 18px auto 24px;
+  padding: 18px 20px;
+  border: 1px solid #d99a48;
+  border-radius: 16px;
+  background: #fff8ed;
+  color: #382716;
+}
+.canva-oauth-diagnostic-heading,
+.canva-oauth-diagnostic-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.canva-oauth-diagnostic-heading {
+  justify-content: space-between;
+  font-size: 12px;
+  letter-spacing: .08em;
+}
+.canva-oauth-diagnostic-heading span {
+  color: #9b5a17;
+  font-weight: 800;
+}
+.canva-oauth-diagnostic h3 {
+  margin: 12px 0 6px;
+  font-size: 18px;
+}
+.canva-oauth-diagnostic p {
+  margin: 7px 0;
+  line-height: 1.5;
+}
+.canva-oauth-diagnostic-code {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f3e5d2;
+  font: 700 11px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  overflow-wrap: anywhere;
+}
+.canva-oauth-diagnostic small {
+  display: block;
+  margin-top: 10px;
+  color: #715b45;
+  line-height: 1.45;
+}
+@media (max-width: 640px) {
+  .canva-oauth-diagnostic { padding: 15px; }
+  .canva-oauth-diagnostic h3 { font-size: 16px; }
+}
