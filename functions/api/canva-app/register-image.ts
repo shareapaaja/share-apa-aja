@@ -1,5 +1,5 @@
 import { getCanvaSession, json, type CanvaEnv } from "../../lib/canva";
-import { authenticateCanvaAppUser, type CanvaAppEnv } from "../../lib/canva-app-auth";
+import type { CanvaAppEnv } from "../../lib/canva-app-auth";
 import { storeProductionAsset, type ProductionAssetEnv } from "../../lib/production-assets";
 
 type RegisterEnv = CanvaEnv & CanvaAppEnv & ProductionAssetEnv;
