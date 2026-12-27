@@ -207,7 +207,7 @@ export function autoMatchProductionAssets(
       [scene.narrationText, scene.visualPrompt || "", scene.mood || ""].join(" ")
     ));
     const rankedVfx = rankPool(vfxPool, weights);
-    const rankedSfx = rankPool(sfxPool, weights);
+    const rankedSfx = rankPool(sfxPool, weights).filter(item => item.score >= 1.5);
     const selectedSfx: MatchedSfxAsset[] = [];
     const usedIds = new Set<string>();
 
