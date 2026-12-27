@@ -983,3 +983,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{
 .director-image-workspace pre,.director-shot-picker pre{max-width:100%;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:900px){.director-split-workspace{grid-template-columns:minmax(0,1fr) minmax(250px,.78fr);gap:10px}.director-image-workspace{padding:11px}}
 @media(max-width:720px){.director-split-workspace{grid-template-columns:minmax(0,1fr)}.director-image-workspace{position:static;order:2}.director-shot-picker .director-scene-fields{grid-template-columns:1fr}.director-shot-picker-footer{align-items:flex-start;flex-direction:column}.director-image-stage{max-height:none}.director-image-stage img{width:auto;max-width:100%;max-height:62vh}.director-image-loading,.director-image-empty{min-height:190px}}
+
+.director-image-stage{position:relative}
+.director-image-overlay{position:absolute;inset:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;border-radius:9px;background:rgba(20,36,48,.68);backdrop-filter:blur(2px);color:#fff;text-align:center}
+.director-image-overlay strong{font-size:12px}
