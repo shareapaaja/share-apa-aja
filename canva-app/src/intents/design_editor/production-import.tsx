@@ -303,7 +303,7 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
       }
 
       const pagesExpected = groups.filter(group => group.image || group.vfx).length;
-      const pagesCreated = Object.values(next.visual).filter(item => item.pageStatus === "created").length;
+      const pagesCreated = groups.filter(group => next.visual[group.key]?.pageStatus === "created").length;
       const audioRequired = Boolean(fullMix);
       const audioDone = !audioRequired || next.audioAdd === "added";
       const complete = pagesCreated >= pagesExpected && audioDone;
