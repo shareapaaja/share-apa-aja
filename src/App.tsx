@@ -1404,7 +1404,9 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
           sceneId: cue.sceneId,
           signedUrl: asset.signedUrl,
           offsetMs: Math.max(0, Math.round(cue.startSec * 1000 - sceneStart)),
-          volume: cue.volume
+          volume: cue.volume,
+          fadeInMs: 50,
+          fadeOutMs: 100
         };
       });
       const bgm = bgmCue && bgmAsset ? {
