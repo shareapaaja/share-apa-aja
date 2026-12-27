@@ -813,8 +813,11 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
   const [canvaStatus, setCanvaStatus] = useState<CanvaConnectionStatus>({ configured: false, connected: false, canGenerate: false, message: "Memeriksa koneksi Canva..." });
   const [generatingShotIds, setGeneratingShotIds] = useState<string[]>([]);
   const [imageHandoffStatus, setImageHandoffStatus] = useState("");
+  const [selectedShotId, setSelectedShotId] = useState("");
   const isGenerating = generatingSceneIds.length > 0;
   const isGeneratingImage = generatingShotIds.length > 0;
+  const allVisualShots = project?.scenes.flatMap(scene => (scene.shots || []).map(shot => ({ scene, shot }))) || [];
+  const activeVisualShot = allVisualShots.find(item => item.shot.shotId === selectedShotId) || allVisualShots[0] || null;
 
   async function refreshCanvaStatus() {
     try {
@@ -1211,31 +1214,54 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
           <article><span>03 · LIGHT</span><h3>Lighting style</h3><p>{project.visualMoodBoard.lightingStyle}</p></article>
         </section>
         <section className="director-handoff-note"><strong>Arah kategori & gaya narasi</strong><p>{project.visualMoodBoard.categoryDirection}. {project.visualMoodBoard.narrativeStyleDirection}</p></section>
-        <section className="director-scene-list">
-          {project.scenes.map(scene => <article className="director-scene-card" key={scene.sceneId}>
-            <div className="director-scene-top"><strong>SCENE {String(scene.sceneId).padStart(2, "0")}</strong><span>{scene.role || "scene"}</span><span>{scene.totalSceneDurationSec.toFixed(2)} detik audio</span></div>
-            <div className="director-vo"><small>NASKAH VO · TEKS TERKUNCI</small><p>“{scene.displayText}”</p></div>
-            <div className="director-scene-fields"><div><small>RITME VISUAL</small><p>{scene.totalSceneDurationSec <= 5.5 ? "1 visual shot" : scene.totalSceneDurationSec <= 10 ? "2 visual shots" : "3 visual shots"}</p></div><div><small>EMOSI</small><p>{scene.emotion || "natural"}</p></div><div><small>STATUS</small><p><b>{scene.status === "ready" ? "Blueprint tersedia" : scene.status === "generating" ? "Gemma sedang bekerja..." : scene.status === "error" ? "Perlu dicoba ulang" : "Menunggu generate scene"}</b></p></div></div>
-            {scene.errorMessage && <div className="director-error">{scene.errorMessage}</div>}
-            {scene.status !== "ready" && <button className="button-primary" onClick={() => generateScene(scene.sceneId)} disabled={isPreparing || isGenerating}>{scene.status === "generating" ? "Generating..." : scene.status === "error" ? "Coba ulang Scene " + scene.sceneId : "Generate Blueprint Scene " + scene.sceneId}</button>}
-            {scene.status === "ready" && scene.shots && <>
-              <div className="director-scene-fields"><div><small>TRANSISI KE SCENE BERIKUTNYA</small><p>{scene.transitionToNext?.type} · {scene.transitionToNext?.durationSec.toFixed(2)} detik</p></div><div><small>TOTAL DURASI VISUAL</small><p>{scene.shots.reduce((sum, shot) => sum + shot.durationSec, 0).toFixed(2)} detik</p></div></div>
-              <div className="director-scene-list">
-                {scene.shots.map(shot => <article className="director-scene-card" key={shot.shotId}>
-                  <div className="director-scene-top"><strong>SHOT {shot.shotId}</strong><span>{shot.durationSec.toFixed(2)} detik</span><span>{shot.cameraMovement}</span></div>
-                  <div className="director-scene-fields"><div><small>KOMPOSISI</small><p>{shot.composition}</p></div><div><small>PENCAHAYAAN</small><p>{shot.lighting}</p></div></div>
-                  {shot.imageUrl && <div className="director-image-result"><img src={shot.imageUrl} alt={"Hasil gambar " + shot.shotId} /><div className="director-image-meta"><strong>Gambar siap · Canva</strong><span>{shot.canvaAssetId ? "Tersimpan di akun Canva" : "Tautan sementara Canva"}</span></div><button className="button-primary" onClick={() => sendImageToCapCut(shot)}>↗ Kirim Gambar ke CapCut</button></div>}
-                  {shot.imageError && <div className="director-error">{shot.imageError}</div>}
-                  {canvaStatus.canGenerate && <button className="button-primary director-image-generate" onClick={() => generateShotImage(scene.sceneId, shot)} disabled={isGeneratingImage}>{shot.imageStatus === "generating" && shot.imageJobId ? "Periksa Hasil Canva · tanpa kredit baru" : shot.imageStatus === "generating" ? "Membuat gambar di Canva..." : shot.imageStatus === "ready" ? "Buat Ulang Gambar · gunakan kredit Canva" : "Buat Gambar di Canva · gunakan kredit Canva"}</button>}
-                  <details className="voice-json-details"><summary>Image Prompt · English</summary><pre>{shot.imagePrompt}</pre><button className="back-home" onClick={() => copyPrompt(shot.imagePrompt, "Image prompt Shot " + shot.shotId)}>Salin Image Prompt</button></details>
-                  <details className="voice-json-details"><summary>Video Prompt · English</summary><pre>{shot.videoPrompt}</pre><button className="back-home" onClick={() => copyPrompt(shot.videoPrompt, "Video prompt Shot " + shot.shotId)}>Salin Video Prompt</button></details>
-                  <details className="voice-json-details"><summary>Negative Prompt</summary><pre>{shot.negativePrompt}</pre><button className="back-home" onClick={() => copyPrompt(shot.negativePrompt, "Negative prompt Shot " + shot.shotId)}>Salin Negative Prompt</button></details>
-                  <details className="voice-json-details"><summary>Lihat JSON Shot {shot.shotId}</summary><pre>{JSON.stringify({ projectId: project.projectId, visualMoodBoard: project.visualMoodBoard, sceneId: scene.sceneId, totalSceneDurationSec: scene.totalSceneDurationSec, transitionToNext: scene.transitionToNext, shot }, null, 2)}</pre></details>
-                  <button className="button-primary" onClick={() => copyShotJson(scene, shot)}>Salin JSON Shot {shot.shotId}</button>
-                </article>)}
+        <section className="director-split-workspace" aria-label="Workspace Scene dan Image Generator">
+          <div className="director-scene-list director-scene-column">
+            <div className="director-column-heading"><span className="eyebrow">KIRI · SCENE & JSON SHOT</span><strong>{project.scenes.length} Scene · {allVisualShots.length} Shot</strong></div>
+            {project.scenes.map(scene => <article className="director-scene-card" key={scene.sceneId}>
+              <div className="director-scene-top"><strong>SCENE {String(scene.sceneId).padStart(2, "0")}</strong><span>{scene.role || "scene"}</span><span>{scene.totalSceneDurationSec.toFixed(2)} detik audio</span></div>
+              <div className="director-vo"><small>NASKAH VO · TEKS TERKUNCI</small><p>“{scene.displayText}”</p></div>
+              <div className="director-scene-fields"><div><small>RITME VISUAL</small><p>{scene.totalSceneDurationSec <= 5.5 ? "1 visual shot" : scene.totalSceneDurationSec <= 10 ? "2 visual shots" : "3 visual shots"}</p></div><div><small>EMOSI</small><p>{scene.emotion || "natural"}</p></div><div><small>STATUS</small><p><b>{scene.status === "ready" ? "Blueprint tersedia" : scene.status === "generating" ? "Gemma sedang bekerja..." : scene.status === "error" ? "Perlu dicoba ulang" : "Menunggu generate scene"}</b></p></div></div>
+              {scene.errorMessage && <div className="director-error">{scene.errorMessage}</div>}
+              {scene.status !== "ready" && <button className="button-primary" onClick={() => generateScene(scene.sceneId)} disabled={isPreparing || isGenerating}>{scene.status === "generating" ? "Generating..." : scene.status === "error" ? "Coba ulang Scene " + scene.sceneId : "Generate Blueprint Scene " + scene.sceneId}</button>}
+              {scene.status === "ready" && scene.shots && <>
+                <div className="director-scene-fields"><div><small>TRANSISI KE SCENE BERIKUTNYA</small><p>{scene.transitionToNext?.type} · {scene.transitionToNext?.durationSec.toFixed(2)} detik</p></div><div><small>TOTAL DURASI VISUAL</small><p>{scene.shots.reduce((sum, shot) => sum + shot.durationSec, 0).toFixed(2)} detik</p></div></div>
+                <div className="director-shot-picker-list">
+                  {scene.shots.map(shot => <article className={"director-shot-picker" + ((activeVisualShot?.shot.shotId === shot.shotId) ? " is-active" : "")} key={shot.shotId}>
+                    <div className="director-scene-top"><strong>SHOT {shot.shotId}</strong><span>{shot.durationSec.toFixed(2)} detik</span><span>{shot.cameraMovement}</span></div>
+                    <div className="director-scene-fields"><div><small>KOMPOSISI</small><p>{shot.composition}</p></div><div><small>PENCAHAYAAN</small><p>{shot.lighting}</p></div></div>
+                    <div className="director-shot-picker-footer"><span>{shot.imageStatus === "ready" ? "✓ Gambar tersedia" : shot.imageStatus === "generating" ? "◌ Proses gambar berjalan / menunggu" : shot.imageStatus === "error" ? "Perlu dicoba ulang" : "Belum ada gambar"}</span><button className="back-home" onClick={() => setSelectedShotId(shot.shotId)} aria-pressed={activeVisualShot?.shot.shotId === shot.shotId}>{activeVisualShot?.shot.shotId === shot.shotId ? "Shot dipilih" : "Pilih untuk gambar →"}</button></div>
+                    <details className="voice-json-details"><summary>Lihat JSON Shot {shot.shotId}</summary><pre>{JSON.stringify({ projectId: project.projectId, visualMoodBoard: project.visualMoodBoard, sceneId: scene.sceneId, totalSceneDurationSec: scene.totalSceneDurationSec, transitionToNext: scene.transitionToNext, shot }, null, 2)}</pre></details>
+                    <button className="button-primary" onClick={() => copyShotJson(scene, shot)}>Salin JSON Shot {shot.shotId}</button>
+                  </article>)}
+                </div>
+              </>}
+            </article>)}
+          </div>
+          <aside className="director-image-workspace" aria-label="Image Generator">
+            <div className="director-column-heading"><span className="eyebrow">KANAN · IMAGE GENERATOR</span><strong>{activeVisualShot ? "SHOT " + activeVisualShot.shot.shotId : "Pilih shot"}</strong></div>
+            {activeVisualShot ? <>
+              <div className="director-image-selected-meta"><span>SCENE {String(activeVisualShot.scene.sceneId).padStart(2, "0")}</span><span>{activeVisualShot.shot.durationSec.toFixed(2)} detik</span><span>{project.visualMoodBoard.aspectRatio}</span></div>
+              <h3 className="director-image-title">Visual {activeVisualShot.shot.shotId}</h3>
+              <p className="director-image-description">{activeVisualShot.shot.composition}</p>
+              <div className={"director-image-stage" + (generatingShotIds.includes(activeVisualShot.shot.shotId) ? " is-generating" : "")}>
+                {activeVisualShot.shot.imageUrl
+                  ? <img src={activeVisualShot.shot.imageUrl} alt={"Hasil gambar " + activeVisualShot.shot.shotId} />
+                  : generatingShotIds.includes(activeVisualShot.shot.shotId)
+                    ? <div className="director-image-loading" role="status" aria-live="polite"><span className="director-image-spinner" /><strong>Sedang membuat gambar...</strong><small>Canva AI sedang memproses JSON Shot {activeVisualShot.shot.shotId}.</small></div>
+                    : activeVisualShot.shot.imageStatus === "generating"
+                      ? <div className="director-image-loading is-pending"><span className="director-image-spinner" /><strong>Menunggu hasil Canva</strong><small>Job tersimpan. Periksa hasil untuk melanjutkan tanpa membuat gambar baru.</small></div>
+                      : <div className="director-image-empty"><span className="director-image-empty-icon">▧</span><strong>Area hasil gambar</strong><small>Gambar akan mengikuti rasio {project.visualMoodBoard.aspectRatio}.</small></div>}
               </div>
-            </>}
-          </article>)}
+              {activeVisualShot.shot.imageUrl && <div className="director-image-meta"><strong>Gambar siap · Canva</strong><span>{activeVisualShot.shot.canvaAssetId ? "Tersimpan di akun Canva" : "Tautan sementara Canva"}</span></div>}
+              {activeVisualShot.shot.imageError && <div className="director-error">{activeVisualShot.shot.imageError}</div>}
+              {activeVisualShot.shot.imageUrl && <button className="button-primary" onClick={() => sendImageToCapCut(activeVisualShot.shot)}>↗ Kirim Gambar ke CapCut</button>}
+              {canvaStatus.canGenerate && <button className="button-primary director-image-generate" onClick={() => generateShotImage(activeVisualShot.scene.sceneId, activeVisualShot.shot)} disabled={isGeneratingImage}>{activeVisualShot.shot.imageStatus === "generating" && activeVisualShot.shot.imageJobId ? "Periksa Hasil Canva · tanpa kredit baru" : activeVisualShot.shot.imageStatus === "generating" ? "Membuat gambar di Canva..." : activeVisualShot.shot.imageStatus === "ready" ? "Buat Ulang Gambar · gunakan kredit Canva" : "Buat Gambar di Canva · gunakan kredit Canva"}</button>}
+              <details className="voice-json-details"><summary>Image Prompt · English</summary><pre>{activeVisualShot.shot.imagePrompt}</pre><button className="back-home" onClick={() => copyPrompt(activeVisualShot.shot.imagePrompt, "Image prompt Shot " + activeVisualShot.shot.shotId)}>Salin Image Prompt</button></details>
+              <details className="voice-json-details"><summary>Video Prompt · English</summary><pre>{activeVisualShot.shot.videoPrompt}</pre><button className="back-home" onClick={() => copyPrompt(activeVisualShot.shot.videoPrompt, "Video prompt Shot " + activeVisualShot.shot.shotId)}>Salin Video Prompt</button></details>
+              <details className="voice-json-details"><summary>Negative Prompt</summary><pre>{activeVisualShot.shot.negativePrompt}</pre><button className="back-home" onClick={() => copyPrompt(activeVisualShot.shot.negativePrompt, "Negative prompt Shot " + activeVisualShot.shot.shotId)}>Salin Negative Prompt</button></details>
+            </> : <div className="director-image-empty"><strong>Belum ada Shot siap.</strong><small>Generate Blueprint Scene terlebih dahulu agar JSON Shot tersedia di panel kiri.</small></div>}
+          </aside>
+        </section>
         </section>
         {(copyStatus || imageHandoffStatus) && <div className="director-handoff-note" role="status">{[copyStatus, imageHandoffStatus].filter(Boolean).join(" · ")}</div>}
         <section className="director-handoff-note"><strong>Fase 4 · Canva Image Generation</strong><p>{canvaStatus.message} Pembuatan gambar hanya berjalan setelah tombol per-shot ditekan dan menggunakan jatah AI Canva akun yang terhubung. Setiap gambar yang berhasil disimpan akan tercatat sebagai aset Canva dan dapat dibagikan ke CapCut.</p><a href="https://www.canva.com/developers/apps/" target="_blank" rel="noreferrer">Buka Canva Developer Portal ↗</a></section>
