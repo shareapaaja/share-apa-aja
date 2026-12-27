@@ -611,9 +611,9 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     trendPosts: Number.isFinite(Number(idea.posts)) ? Number(idea.posts) : null,
     trendRank: Number.isFinite(Number(idea.rank)) ? Number(idea.rank) : null,
   };
+  const trendMetadataOnly = isTrendIdea && !risk.highRisk && sources.length === 0;
   const researchPack = sources.map(({ title, publisher, url, publishedAt, text }) => ({ title, publisher, url, publishedAt, text }));
   if (trendMetadataOnly) researchPack.push({ title: "Metadata tren TikTok Indonesia", publisher: "TokConnect", url: safeUrl(clean(idea.evidenceUrl,1000)) || "https://tokconnect.com/trends/indonesia/", publishedAt: clean(idea.checkedAt,100), text: [clean(idea.hashtag,120), clean(idea.reason,500), trendDescription, ...sampleCaptions].filter(Boolean).join(" · ").slice(0,1600) });
-  const trendMetadataOnly = isTrendIdea && !risk.highRisk && sources.length === 0;
   const researchMode = sources.length > 1 ? "cross_checked" : sources.length === 1 ? "single_source" : trendMetadataOnly ? "trend_metadata_only" : "no_readable_sources";
   const evidenceInstruction = sources.length === 0
     ? trendMetadataOnly
