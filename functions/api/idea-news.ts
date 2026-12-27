@@ -1,5 +1,5 @@
 import { XMLParser, XMLValidator } from "fast-xml-parser";
-import { buildSmartNewsQuery, isTrendNewsMatch, type TokConnectTrendItem } from "../../src/utils/trendQueryExtractor";
+import { buildSmartNewsQuery, isTrendNewsMatch, type TokConnectTrendItem } from "../lib/trendQueryExtractor";
 interface Env { UNESCO_API_KEY?: string; THEMEALDB_API_KEY?: string }
 type Feed = { source: string; url: string; broad?: boolean };
 type FetchBudget = { remaining: number };
