@@ -40,6 +40,7 @@ export const onRequestPost: PagesFunction<ProductionAssetEnv> = async ({ request
     const title = String(form.get("title") || "").trim().slice(0, 160);
     const slug = safeSlug(String(form.get("slug") || title));
     const license = String(form.get("license") || "").trim().slice(0, 500);
+    const aiGenerated = String(form.get("aiGenerated") || "false") === "true";
     const tags = String(form.get("tags") || "").split(",").map(value => value.trim().toLowerCase()).filter(Boolean).slice(0, 20);
     const durationValue = Number(form.get("durationMs") || 0);
     const gainValue = Number(form.get("defaultGain") || (category === "bgm" ? 0.25 : category === "sfx" ? 0.85 : 1));
@@ -90,7 +91,7 @@ export const onRequestPost: PagesFunction<ProductionAssetEnv> = async ({ request
       file_size_bytes: file.size,
       default_gain: defaultGain,
       is_active: true,
-      metadata: { license, uploadedFilename: file.name.slice(0, 255), checksumSha256: [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map(value => value.toString(16).padStart(2, "0")).join("") },
+      metadata: { license, aiGenerated, uploadedFilename: file.name.slice(0, 255), checksumSha256: [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map(value => value.toString(16).padStart(2, "0")).join("") },
     };
     const insert = await fetch(`${base}/rest/v1/saa_asset_library`, {
       method: "POST",
