@@ -841,14 +841,18 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
   const [generatingShotIds, setGeneratingShotIds] = useState<string[]>([]);
   const [isBatchGeneratingImages, setIsBatchGeneratingImages] = useState(false);
   const [imageBatchProgress, setImageBatchProgress] = useState({ processed: 0, total: 0, failed: 0 });
+  const [isStoringAllImages, setIsStoringAllImages] = useState(false);
+  const [imageStorageProgress, setImageStorageProgress] = useState({ processed: 0, total: 0, failed: 0 });
   const [imageHandoffStatus, setImageHandoffStatus] = useState("");
   const [selectedShotId, setSelectedShotId] = useState("");
   const isGenerating = generatingSceneIds.length > 0;
   const isGeneratingImage = generatingShotIds.length > 0;
-  const isVisualBusy = isGeneratingImage || isBatchGeneratingImages;
+  const isVisualBusy = isGeneratingImage || isBatchGeneratingImages || isStoringAllImages;
   const allVisualShots = project?.scenes.flatMap(scene => (scene.shots || []).map(shot => ({ scene, shot }))) || [];
   const allBlueprintsReady = Boolean(project && project.scenes.length > 0 && project.scenes.every(scene => scene.status === "ready" && Boolean(scene.shots?.length)));
   const archivedVisualShotCount = allVisualShots.filter(item => Boolean(item.shot.storageAssetId)).length;
+  const generatedVisualShotCount = allVisualShots.filter(item => Boolean(item.shot.imageUrl)).length;
+  const archivableVisualShotCount = allVisualShots.filter(item => Boolean(item.shot.imageUrl && item.shot.canvaAssetId && item.shot.imageJobId && !item.shot.storageAssetId)).length;
   const activeVisualShot = allVisualShots.find(item => item.shot.shotId === selectedShotId) || allVisualShots[0] || null;
 
   async function refreshCanvaStatus() {
@@ -905,7 +909,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
     }
   }
 
-  async function generateShotImage(sceneId: number, shot: VisualShot): Promise<"stored" | "pending" | "needs_storage" | "failed"> {
+  async function generateShotImage(sceneId: number, shot: VisualShot): Promise<"generated" | "pending" | "failed"> {
     if (!project || !canvaStatus.connected || !canvaStatus.canGenerate || isGeneratingImage) return "failed";
     const scene = project.scenes.find(item => item.sceneId === sceneId);
     if (!scene) return "failed";
@@ -954,29 +958,8 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         return "pending";
       }
       setProject(current => current ? { ...current, scenes: current.scenes.map(item => item.sceneId === sceneId ? { ...item, shots: item.shots?.map(entry => entry.shotId === shot.shotId ? { ...entry, imageJobId: jobId, imageUrl: completed!.imageUrl || undefined, canvaAssetId: completed!.assetId || undefined, imageStatus: "ready", imageError: undefined } : entry) } : item) } : current);
-      let syncNote = "";
-      let storedInSupabase = false;
-      if (jobId && completed.assetId && completed.imageUrl) {
-        try {
-          const syncResponse = await fetch("/api/canva-app/register-image", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ productionId: idea.id.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 100) || "share-apa-aja", sceneId, shotId: shot.shotId, jobId, assetId: completed.assetId, imageUrl: completed.imageUrl })
-          });
-          const syncPayload = await syncResponse.json() as { registered?: boolean; storedInSupabase?: boolean; assetId?: string; storagePath?: string; error?: string };
-          if (syncResponse.ok && syncPayload.registered && syncPayload.assetId) {
-            setProject(current => current ? { ...current, scenes: current.scenes.map(item => item.sceneId === sceneId ? { ...item, shots: item.shots?.map(entry => entry.shotId === shot.shotId ? { ...entry, storageAssetId: syncPayload.assetId } : entry) } : item) } : current);
-            storedInSupabase = Boolean(syncPayload.storedInSupabase);
-            syncNote = storedInSupabase ? " Salinan gambar tersimpan di Supabase Storage." : " Metadata gambar tersinkron.";
-          } else {
-            syncNote = " Belum tersimpan di Supabase: " + (syncPayload.error || "penyimpanan belum siap.");
-          }
-        } catch {
-          syncNote = " Gambar sudah tersimpan di Canva, tetapi sinkronisasi ke panel Canva gagal.";
-        }
-      }
-      setImageHandoffStatus("Gambar " + shot.shotId + " selesai dibuat di Canva." + syncNote);
-      return storedInSupabase ? "stored" : "needs_storage";
+      setImageHandoffStatus("Gambar " + shot.shotId + " selesai dibuat di Canva. Belum diarsipkan ke Supabase; gunakan tombol Simpan Semua Gambar ke Supabase setelah proses generate selesai.");
+      return "generated";
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : "Gagal membuat gambar Canva.";
       setProject(current => current ? { ...current, scenes: current.scenes.map(item => item.sceneId === sceneId ? { ...item, shots: item.shots?.map(entry => entry.shotId === shot.shotId ? { ...entry, imageJobId: jobId, imageStatus: jobId ? "generating" : "error", imageError: message } : entry) } : item) } : current);
@@ -990,9 +973,9 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
 
   async function generateAllShotImages() {
     if (!project || !allBlueprintsReady || !canvaStatus.connected || !canvaStatus.canGenerate || isVisualBusy) return;
-    const queue = project.scenes.flatMap(scene => (scene.shots || []).map(shot => ({ sceneId: scene.sceneId, shot }))).filter(item => !item.shot.storageAssetId);
+    const queue = project.scenes.flatMap(scene => (scene.shots || []).map(shot => ({ sceneId: scene.sceneId, shot }))).filter(item => !item.shot.imageUrl);
     if (!queue.length) {
-      setImageHandoffStatus("Semua gambar untuk seluruh shot sudah tersimpan di Supabase.");
+      setImageHandoffStatus(generatedVisualShotCount > 0 ? "Semua gambar yang diperlukan sudah tersedia. Lanjutkan dengan tombol Simpan Semua Gambar ke Supabase." : "Belum ada shot yang perlu dibuat gambarnya.");
       return;
     }
     setIsBatchGeneratingImages(true);
@@ -1003,19 +986,9 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
     let pausedForPendingJob = false;
     try {
       for (const item of queue) {
-        let result: "stored" | "pending" | "needs_storage" | "failed";
-        if (item.shot.imageUrl) {
-          if (item.shot.canvaAssetId && item.shot.imageJobId) {
-            result = await storeExistingShotImage(item.sceneId, item.shot) ? "stored" : "failed";
-          } else {
-            result = "failed";
-            setProject(current => current ? { ...current, scenes: current.scenes.map(scene => scene.sceneId === item.sceneId ? { ...scene, shots: scene.shots?.map(shot => shot.shotId === item.shot.shotId ? { ...shot, imageError: "Gambar sudah ada, tetapi metadata job/asset Canva tidak lengkap. Tidak dibuat ulang otomatis agar kredit tidak terpakai dua kali." } : shot) } : scene) } : current);
-          }
-        } else {
-          result = await generateShotImage(item.sceneId, item.shot);
-        }
+        const result = await generateShotImage(item.sceneId, item.shot);
         processed += 1;
-        if (result === "failed" || result === "needs_storage") failed += 1;
+        if (result === "failed") failed += 1;
         setImageBatchProgress({ processed, total: queue.length, failed });
         if (result === "pending") {
           pausedForPendingJob = true;
@@ -1026,12 +999,45 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
       setImageHandoffStatus(pausedForPendingJob
         ? "Antrean dijeda karena Canva masih memproses satu job. Tekan Lanjutkan untuk memeriksa job yang sama, lalu lanjut ke shot berikutnya tanpa membuat job duplikat."
         : failed > 0
-          ? processed + " dari " + queue.length + " shot diproses; " + failed + " perlu diulang atau disimpan ulang. Shot yang sudah berhasil tidak akan dibuat ulang."
+          ? processed + " dari " + queue.length + " shot selesai diproses; " + failed + " gagal dibuat. Gambar yang berhasil siap disimpan melalui tombol batch Supabase."
           : remaining === 0
-            ? "Semua " + queue.length + " shot berhasil diproses dan diarsipkan ke Supabase."
+            ? "Semua " + queue.length + " gambar berhasil dibuat. Berikutnya tekan Simpan Semua Gambar ke Supabase."
             : processed + " dari " + queue.length + " shot diproses. Tekan Lanjutkan untuk meneruskan antrean.");
     } finally {
       setIsBatchGeneratingImages(false);
+    }
+  }
+
+  async function storeAllShotImages() {
+    if (!project || !canvaStatus.connected || isVisualBusy) return;
+    const queue = project.scenes.flatMap(scene => (scene.shots || []).map(shot => ({ sceneId: scene.sceneId, shot })))
+      .filter(item => item.shot.imageUrl && item.shot.canvaAssetId && item.shot.imageJobId && !item.shot.storageAssetId);
+    const imagesMissingMetadata = project.scenes.flatMap(scene => (scene.shots || []).map(shot => shot))
+      .filter(shot => Boolean(shot.imageUrl) && (!shot.canvaAssetId || !shot.imageJobId)).length;
+    if (!queue.length) {
+      setImageHandoffStatus(imagesMissingMetadata > 0
+        ? imagesMissingMetadata + " gambar belum bisa diarsipkan karena metadata job/asset Canva tidak lengkap. Tidak ada gambar yang dibuat ulang."
+        : "Belum ada gambar yang perlu disimpan. Generate gambar terlebih dahulu.");
+      return;
+    }
+    setIsStoringAllImages(true);
+    setImageStorageProgress({ processed: 0, total: queue.length, failed: 0 });
+    setImageHandoffStatus("Menyimpan " + queue.length + " gambar yang belum tersimpan ke Supabase. Tidak ada proses generate atau penggunaan kredit Canva.");
+    let processed = 0;
+    let failed = 0;
+    try {
+      for (const item of queue) {
+        const saved = await storeExistingShotImage(item.sceneId, item.shot);
+        if (!saved) failed += 1;
+        processed += 1;
+        setImageStorageProgress({ processed, total: queue.length, failed });
+      }
+      const notEligible = imagesMissingMetadata > 0 ? " " + imagesMissingMetadata + " gambar perlu diperiksa karena metadata Canva tidak lengkap." : "";
+      setImageHandoffStatus(failed === 0
+        ? "Berhasil menyimpan " + processed + " gambar ke Supabase Storage." + notEligible
+        : (processed - failed) + " gambar tersimpan; " + failed + " gagal. Tekan tombol ini lagi untuk retry gambar yang belum tersimpan." + notEligible);
+    } finally {
+      setIsStoringAllImages(false);
     }
   }
 
@@ -1316,11 +1322,25 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
             <p>Antrean membaca seluruh JSON Shot dari semua scene. Jika satu scene memiliki beberapa shot, semuanya masuk antrean dan diproses satu per satu.</p>
             <strong>{archivedVisualShotCount}/{allVisualShots.length} gambar tersimpan di Supabase</strong>
           </div>
-          <button className="button-primary" onClick={generateAllShotImages} disabled={!allBlueprintsReady || !canvaStatus.connected || !canvaStatus.canGenerate || isVisualBusy || (allVisualShots.length > 0 && archivedVisualShotCount === allVisualShots.length)}>
-            {isBatchGeneratingImages ? "Memproses antrean gambar..." : allVisualShots.length > 0 && archivedVisualShotCount === allVisualShots.length ? "Semua Gambar Tersimpan ✓" : imageBatchProgress.failed > 0 ? "Ulangi / Lanjutkan Gambar yang Belum Tersimpan" : "Generate Semua Gambar · Satu per Satu"}
+          <button className="button-primary" onClick={generateAllShotImages} disabled={!allBlueprintsReady || !canvaStatus.connected || !canvaStatus.canGenerate || isVisualBusy || (allVisualShots.length > 0 && generatedVisualShotCount === allVisualShots.length)}>
+            {isBatchGeneratingImages ? "Memproses antrean gambar..." : allVisualShots.length > 0 && generatedVisualShotCount === allVisualShots.length ? "Semua Gambar Selesai Dibuat ✓" : imageBatchProgress.failed > 0 ? "Ulangi / Lanjutkan Generate yang Gagal" : "Generate Semua Gambar · Satu per Satu"}
           </button>
-          {isBatchGeneratingImages && <div className="director-image-batch-progress"><div><strong>Diproses {imageBatchProgress.processed}/{imageBatchProgress.total}</strong><span>{imageBatchProgress.failed} perlu diulang</span></div><progress value={imageBatchProgress.processed} max={Math.max(1, imageBatchProgress.total)} /></div>}
-          <small>Gambar yang sudah berhasil tidak dibuat ulang. Jika job Canva masih berjalan atau penyimpanan gagal, antrean dapat dilanjutkan. Setiap gambar baru menggunakan kredit AI Canva; gambar yang sudah ada hanya disimpan ke Supabase.</small>
+          {isBatchGeneratingImages && <div className="director-image-batch-progress"><div><strong>Generate {imageBatchProgress.processed}/{imageBatchProgress.total}</strong><span>{imageBatchProgress.failed} gagal</span></div><progress value={imageBatchProgress.processed} max={Math.max(1, imageBatchProgress.total)} /></div>}
+          <div className="director-image-storage-batch">
+            <div className="director-image-batch-heading">
+              <span className="eyebrow">STEP 4C · SUPABASE ARCHIVE</span>
+              <h3>Simpan Semua Gambar ke Supabase</h3>
+              <p>Hanya gambar yang sudah selesai dibuat dan belum tersimpan yang akan diunggah. Proses ini tidak membuat gambar baru dan tidak memakai kredit Canva.</p>
+              <strong>{archivedVisualShotCount}/{allVisualShots.length} gambar tersimpan · {archivableVisualShotCount} siap diarsipkan</strong>
+            </div>
+            <button className="button-primary" onClick={storeAllShotImages} disabled={!canvaStatus.connected || isVisualBusy || archivableVisualShotCount === 0}>
+              {isStoringAllImages ? "Menyimpan semua gambar..." : archivedVisualShotCount === allVisualShots.length && allVisualShots.length > 0 ? "Semua Gambar Tersimpan ✓" : imageStorageProgress.failed > 0 ? "Coba Simpan Ulang Gambar yang Gagal" : "Simpan Semua Gambar ke Supabase"}
+            </button>
+            {isStoringAllImages && <div className="director-image-batch-progress"><div><strong>Upload {imageStorageProgress.processed}/{imageStorageProgress.total}</strong><span>{imageStorageProgress.failed} gagal</span></div><progress value={imageStorageProgress.processed} max={Math.max(1, imageStorageProgress.total)} /></div>}
+            {!canvaStatus.connected && <small>Hubungkan Canva terlebih dahulu agar identitas pemilik aset dapat diverifikasi saat pengarsipan.</small>}
+            {generatedVisualShotCount === 0 && <small>Belum ada gambar hasil generate. Tombol aktif setelah minimal satu gambar tersedia.</small>}
+          </div>
+          <small>Generate dan arsip Supabase adalah dua langkah terpisah. Jika upload gagal, retry hanya mengirim ulang gambar yang belum tersimpan; gambar tidak dibuat ulang.</small>
         </section>
         <section className="director-framework-grid">
           <article><span>01 · FORMAT</span><h3>{project.visualMoodBoard.aspectRatio}</h3><p>{project.visualMoodBoard.visualConsistencyRule}</p></article>
