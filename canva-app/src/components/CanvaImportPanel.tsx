@@ -23,6 +23,7 @@ export type CanvaImportSceneStatus = {
   pageStatus: "pending" | "creating" | "created" | "unknown";
   error?: string;
   canResolvePageUncertain: boolean;
+  uploadUncertain: boolean;
 };
 
 export interface CanvaImportPanelProps {
@@ -60,7 +61,7 @@ export function CanvaImportPanel({
 }: CanvaImportPanelProps) {
   const failedOrUncertain = scenes.some(scene =>
     scene.pageStatus === "unknown" || scene.pageStatus === "creating" ||
-    Boolean(scene.error)
+    Boolean(scene.error) || scene.uploadUncertain
   ) || audioUploadStatus === "unknown" || audioUploadStatus === "uploading" ||
     audioAddStatus === "unknown" || audioAddStatus === "adding";
 
@@ -123,7 +124,7 @@ export function CanvaImportPanel({
         <Text size="small" weight="bold">Rincian Status Shot</Text>
         {scenes.map(scene => {
           const isDone = scene.pageStatus === "created";
-          const isUncertain = scene.pageStatus === "unknown" || scene.pageStatus === "creating";
+          const isUncertain = scene.pageStatus === "unknown" || scene.pageStatus === "creating" || scene.uploadUncertain;
           const isUploaded = !isDone && !isUncertain &&
             (scene.imageUploaded || scene.vfxUploaded > 0);
           return (
