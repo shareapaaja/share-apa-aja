@@ -28,6 +28,7 @@ type VisualState = {
   imageUpload?: "pending" | "uploading" | "uploaded" | "unknown";
   videoUpload?: "pending" | "uploading" | "uploaded" | "unknown";
   vfxImageUpload?: "pending" | "uploading" | "uploaded" | "unknown";
+  vfxAssets?: Record<string, { ref: string; mediaType: "image" | "video"; status: "uploading" | "uploaded" | "unknown" }>;
   pageStatus?: "pending" | "creating" | "created" | "unknown";
 };
 type ImportLedger = {
@@ -38,7 +39,7 @@ type ImportLedger = {
   audioAdd?: "pending" | "adding" | "added" | "unknown" | "unsupported";
   updatedAt: string;
 };
-type ShotGroup = { key: string; sceneId: string; shotId: string; image?: SignedAsset; vfx?: SignedAsset };
+type ShotGroup = { key: string; sceneId: string; shotId: string; image?: SignedAsset; vfx: SignedAsset[] };
 
 const API_BASE = "https://feat-canva-app-sdk-connectio.share-apa-aja.pages.dev";
 const LEDGER_PREFIX = "sas.canva.production-import.v1:";
@@ -116,9 +117,9 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
     for (const asset of assets) {
       if (!asset.sceneId || !["image", "visual_effect", "vfx"].includes(asset.assetType)) continue;
       const key = sceneKey(asset.sceneId, asset.shotId || "scene");
-      const group = map.get(key) || { key, sceneId: asset.sceneId, shotId: asset.shotId || "scene" };
+      const group = map.get(key) || { key, sceneId: asset.sceneId, shotId: asset.shotId || "scene", vfx: [] };
       if (asset.assetType === "image" && !group.image) group.image = asset;
-      if ((asset.assetType === "visual_effect" || asset.assetType === "vfx") && !group.vfx) group.vfx = asset;
+      if (asset.assetType === "visual_effect" || asset.assetType === "vfx") group.vfx.push(asset);
       map.set(key, group);
     }
     return [...map.values()].sort((a, b) =>
@@ -211,11 +212,12 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
       for (const group of groups) {
         await refreshSignedAssetsIfNeeded();
         const freshImage = group.image ? workingAssets.find(item => item.id === group.image!.id) : undefined;
-        const freshVfx = group.vfx ? workingAssets.find(item => item.id === group.vfx!.id) : undefined;
+        const freshVfx = group.vfx.map(asset => workingAssets.find(item => item.id === asset.id)).filter((item): item is SignedAsset => Boolean(item));
         const key = group.key;
         const state = next.visual[key] || {};
+        const vfxImportUncertain = Object.values(state.vfxAssets || {}).some(item => item.status === "unknown" || item.status === "uploading");
         if (state.pageStatus === "unknown" || state.imageUpload === "unknown" || state.videoUpload === "unknown" || state.vfxImageUpload === "unknown" ||
-            state.imageUpload === "uploading" || state.videoUpload === "uploading" || state.vfxImageUpload === "uploading" || state.pageStatus === "creating") {
+            state.imageUpload === "uploading" || state.videoUpload === "uploading" || state.vfxImageUpload === "uploading" || state.pageStatus === "creating" || vfxImportUncertain) {
           throw new Error("Status import " + key + " belum pasti setelah gangguan sebelumnya. Periksa halaman/aset di Canva terlebih dahulu; sistem menghentikan retry otomatis agar tidak membuat duplikat.");
         }
 
@@ -238,40 +240,40 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
           }
         }
 
-        if (freshVfx && freshVfx.mimeType.startsWith("image/") && !state.vfxImageRef) {
-          next.visual[key] = { ...state, vfxImageUpload: "uploading" }; save(next);
-          try {
-            const result = await upload({
-              type: "image",
-              mimeType: freshVfx.mimeType as "image/png" | "image/jpeg" | "image/webp",
-              url: freshVfx.signedUrl,
-              thumbnailUrl: freshVfx.signedUrl,
-              aiDisclosure: "app_generated",
-            });
-            state.vfxImageRef = result.ref as ImageRef as unknown as string;
-            state.vfxImageUpload = "uploaded";
-            next.visual[key] = { ...state }; save(next);
-          } catch (reason) {
-            state.vfxImageUpload = "unknown"; next.visual[key] = { ...state }; save(next);
-            throw reason;
+        for (const asset of freshVfx) {
+          const existing = state.vfxAssets?.[asset.id];
+          if (existing?.status === "uploaded") continue;
+          if (existing?.status === "unknown" || existing?.status === "uploading") {
+            throw new Error("Status upload VFX " + asset.originalFilename + " belum pasti. Periksa Canva sebelum retry agar tidak membuat duplikat.");
           }
-        }
-
-        if (freshVfx && freshVfx.mimeType.startsWith("video/") && !state.videoRef) {
-          next.visual[key] = { ...state, videoUpload: "uploading" }; save(next);
+          const mediaType = asset.mimeType.startsWith("image/") ? "image" : "video";
+          state.vfxAssets = { ...(state.vfxAssets || {}), [asset.id]: { ref: "", mediaType, status: "uploading" } };
+          next.visual[key] = { ...state }; save(next);
           try {
-            const result = await upload({
-              type: "video",
-              mimeType: freshVfx.mimeType as "video/mp4" | "video/webm" | "video/quicktime",
-              url: freshVfx.signedUrl,
-              thumbnailImageUrl: freshImage?.signedUrl || "",
-              aiDisclosure: "app_generated",
-            });
-            state.videoRef = result.ref as VideoRef as unknown as string;
-            state.videoUpload = "uploaded";
+            const result = mediaType === "image"
+              ? await upload({
+                  type: "image",
+                  mimeType: asset.mimeType as "image/png" | "image/jpeg" | "image/webp",
+                  url: asset.signedUrl,
+                  thumbnailUrl: asset.signedUrl,
+                  aiDisclosure: "app_generated",
+                })
+              : await upload({
+                  type: "video",
+                  mimeType: asset.mimeType as "video/mp4" | "video/webm" | "video/quicktime",
+                  url: asset.signedUrl,
+                  thumbnailImageUrl: freshImage?.signedUrl || "",
+                  aiDisclosure: "app_generated",
+                });
+            state.vfxAssets[asset.id] = {
+              ref: result.ref as ImageRef as unknown as string,
+              mediaType,
+              status: "uploaded",
+            };
             next.visual[key] = { ...state }; save(next);
           } catch (reason) {
-            state.videoUpload = "unknown"; next.visual[key] = { ...state }; save(next);
+            state.vfxAssets[asset.id] = { ref: "", mediaType, status: "unknown" };
+            next.visual[key] = { ...state }; save(next);
             throw reason;
           }
         }
@@ -283,16 +285,32 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
             altText: { text: "Share Apa Aja — Scene " + group.sceneId + " Shot " + group.shotId, decorative: false },
             top: 0, left: 0, width, height,
           });
-          if (state.vfxImageRef) elements.push({
-            type: "image", ref: state.vfxImageRef as ImageRef,
-            altText: { text: "Visual Effect — Scene " + group.sceneId + " Shot " + group.shotId, decorative: false },
-            top: 0, left: 0, width, height,
-          });
-          if (state.videoRef) elements.push({
-            type: "video", ref: state.videoRef as VideoRef,
-            altText: { text: "Visual Effect — Scene " + group.sceneId + " Shot " + group.shotId, decorative: false },
-            top: 0, left: 0, width, height,
-          });
+          const savedVfx = Object.values(state.vfxAssets || {}).filter(item => item.status === "uploaded");
+          if (savedVfx.length) {
+            for (const effect of savedVfx) {
+              if (effect.mediaType === "image") elements.push({
+                type: "image", ref: effect.ref as ImageRef,
+                altText: { text: "Visual Effect — Scene " + group.sceneId + " Shot " + group.shotId, decorative: false },
+                top: 0, left: 0, width, height,
+              });
+              else elements.push({
+                type: "video", ref: effect.ref as VideoRef,
+                altText: { text: "Visual Effect — Scene " + group.sceneId + " Shot " + group.shotId, decorative: false },
+                top: 0, left: 0, width, height,
+              });
+            }
+          } else {
+            if (state.vfxImageRef) elements.push({
+              type: "image", ref: state.vfxImageRef as ImageRef,
+              altText: { text: "Visual Effect — Scene " + group.sceneId + " Shot " + group.shotId, decorative: false },
+              top: 0, left: 0, width, height,
+            });
+            if (state.videoRef) elements.push({
+              type: "video", ref: state.videoRef as VideoRef,
+              altText: { text: "Visual Effect — Scene " + group.sceneId + " Shot " + group.shotId, decorative: false },
+              top: 0, left: 0, width, height,
+            });
+          }
           if (elements.length) {
             state.pageStatus = "creating"; next.visual[key] = { ...state }; save(next);
             try {
@@ -345,7 +363,7 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
         next.audioAdd = "unsupported"; save(next);
       }
 
-      const pagesExpected = groups.filter(group => group.image || group.vfx).length;
+      const pagesExpected = groups.filter(group => group.image || group.vfx.length > 0).length;
       const pagesCreated = groups.filter(group => next.visual[group.key]?.pageStatus === "created").length;
       const audioRequired = Boolean(fullMix);
       const audioDone = !audioRequired || next.audioAdd === "added";
