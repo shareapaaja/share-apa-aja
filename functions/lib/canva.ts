@@ -60,9 +60,25 @@ export async function readCanvaSession(request: Request, env: CanvaEnv): Promise
   return cookie ? unseal<CanvaSession>(cookie, env.CANVA_SESSION_SECRET) : null;
 }
 export async function writeCanvaSession(session: CanvaSession, env: CanvaEnv): Promise<string> {
-  if (!env.CANVA_SESSION_SECRET) throw new Error("CANVA_SESSION_SECRET belum dikonfigurasi.");
-  const value = await seal(session, env.CANVA_SESSION_SECRET);
-  if (value.length > 3500) throw new Error("Sesi Canva terlalu besar untuk penyimpanan cookie aman.");
+  if (!env.CANVA_SESSION_SECRET) {
+    const error = new Error("CANVA_SESSION_SECRET belum dikonfigurasi.");
+    error.name = "CanvaSessionSecretMissingError";
+    throw error;
+  }
+  let value: string;
+  try {
+    value = await seal(session, env.CANVA_SESSION_SECRET);
+  } catch {
+    const error = new Error("Enkripsi sesi Canva gagal.");
+    error.name = "CanvaSessionEncryptionError";
+    throw error;
+  }
+  if (value.length > 3500) {
+    const error = new Error("Sesi Canva terlalu besar untuk penyimpanan cookie aman.") as Error & { cookieLength?: number };
+    error.name = "CanvaSessionCookieTooLargeError";
+    error.cookieLength = value.length;
+    throw error;
+  }
   return setCookie(SESSION_COOKIE, value, COOKIE_MAX_AGE);
 }
 export async function refreshCanvaSession(session: CanvaSession, env: CanvaEnv): Promise<CanvaSession> {
