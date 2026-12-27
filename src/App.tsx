@@ -556,6 +556,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
   const [batchProgress, setBatchProgress] = useState({ completed: 0, total: 0, failed: 0 });
   const [isStoringAllVo, setIsStoringAllVo] = useState(false);
   const [isLinkingStoredVo, setIsLinkingStoredVo] = useState(false);
+  const [ownershipProductionId, setOwnershipProductionId] = useState(() => idea.id.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 100) || "share-apa-aja");
   const [storageProgress, setStorageProgress] = useState({ completed: 0, total: 0, failed: 0 });
   const [batchWaitSeconds, setBatchWaitSeconds] = useState(0);
   const [batchWaitReason, setBatchWaitReason] = useState("");
@@ -751,7 +752,8 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
     setError("");
     setHandoffStatus("");
     try {
-      const productionId = idea.id.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 100) || "share-apa-aja";
+      const productionId = ownershipProductionId.trim();
+      if (!/^[A-Za-z0-9_-]{1,100}$/.test(productionId)) throw new Error("Production ID tidak valid. Gunakan ID produksi yang sama dengan aset VO di Supabase.");
       const response = await fetch("/api/production-assets/link-canva-ownership", {
         method: "POST",
         headers: { "content-type": "application/json", "X-Studio-Upload-Key": uploadKey.trim() },
@@ -790,7 +792,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
       <section className="voice-intro"><div><span className="eyebrow">FASE 3 · AUDIO PRODUCTION</span><h1>Suara memberi tempo.<br /><em>Visual mengikuti.</em></h1><p>Ubah manuskrip menjadi potongan VO yang dinamis. Setiap scene berisi maksimal dua kalimat utuh, arahan emosi, dan audio dengan durasi aktual.</p></div><div className="voice-mark">03<span>AUDIO</span></div></section>
       <section className="voice-source-panel"><div><span className="eyebrow">NASKAH TERKUNCI DARI FASE 2</span><h2>{idea.title}</h2><p>{script.trim().split(/\s+/).filter(Boolean).length} kata · Target awal {duration} detik · Teks asli tidak boleh diubah.</p></div><details><summary>Lihat naskah sumber</summary><p>{script}</p></details></section>
       <section className="voice-action-panel voice-canva-link-panel">
-        <div><span className="eyebrow">PEMULIHAN ASET CANVA</span><h2>Tautkan VO yang sudah tersimpan</h2><p>Production ID: <strong>{idea.id.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 100) || "share-apa-aja"}</strong>. Sistem memeriksa file VO lama di Supabase, tidak membutuhkan audio yang masih terbuka di browser, dan tidak membuat ulang VO.</p></div>
+        <div><span className="eyebrow">PEMULIHAN ASET CANVA</span><h2>Tautkan VO yang sudah tersimpan</h2><p>Masukkan Production ID yang berisi VO lama di Supabase. Default mengikuti produksi yang sedang dibuka; bisa diganti bila VO tersimpan pada produksi lain. Sistem tidak membuat ulang VO.</p><input aria-label="Production ID VO tersimpan" value={ownershipProductionId} onChange={event => setOwnershipProductionId(event.target.value)} disabled={isBusy} style={{ width: "100%", maxWidth: 420, marginTop: 8, padding: "10px 12px", border: "1px solid #d8d2e2", borderRadius: 8, background: "#fff", color: "inherit" }} /></div>
         <button className="button-primary" onClick={linkStoredVoToCanva} disabled={isBusy}>{isLinkingStoredVo ? "Memverifikasi akun Canva..." : "Tautkan VO tersimpan ke Canva"}</button>
       </section>
       <section className="voice-steps"><article><b>3A</b><strong>AI Audio Director</strong><span>Pemecahan 1–2 kalimat dan arahan baca per scene.</span></article><article><b>3B</b><strong>ElevenLabs TTS</strong><span>Render scene satu per satu secara otomatis setelah scene sebelumnya selesai.</span></article><article><b>3C</b><strong>Precision Duration</strong><span>Ukur durasi dari data MP3 aktual.</span></article></section>
