@@ -311,14 +311,14 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
                   mimeType: asset.mimeType as "image/png" | "image/jpeg" | "image/webp",
                   url: asset.signedUrl,
                   thumbnailUrl: asset.signedUrl,
-                  aiDisclosure: "app_generated",
+                  aiDisclosure: asset.metadata?.aiGenerated === true ? "app_generated" : "none",
                 })
               : await upload({
                   type: "video",
                   mimeType: asset.mimeType as "video/mp4" | "video/webm" | "video/quicktime",
                   url: asset.signedUrl,
                   thumbnailImageUrl: freshImage?.signedUrl || "",
-                  aiDisclosure: "app_generated",
+                  aiDisclosure: asset.metadata?.aiGenerated === true ? "app_generated" : "none",
                 });
             state.vfxAssets = { ...(state.vfxAssets || {}), [asset.id]: {
               ref: result.ref as ImageRef as unknown as string,
