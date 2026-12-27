@@ -908,6 +908,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
   const [phase5LibraryUploadSlug, setPhase5LibraryUploadSlug] = useState("");
   const [phase5LibraryUploadTags, setPhase5LibraryUploadTags] = useState("");
   const [phase5LibraryUploadLicense, setPhase5LibraryUploadLicense] = useState("");
+  const [phase5LibraryUploadAiGenerated, setPhase5LibraryUploadAiGenerated] = useState(false);
   const [phase5LibraryUploadDuration, setPhase5LibraryUploadDuration] = useState("0");
   const [phase5LibraryUploadGain, setPhase5LibraryUploadGain] = useState("0.85");
   const [isUploadingPhase5LibraryAsset, setIsUploadingPhase5LibraryAsset] = useState(false);
@@ -1313,6 +1314,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
       form.append("slug", phase5LibraryUploadSlug.trim());
       form.append("tags", phase5LibraryUploadTags);
       form.append("license", phase5LibraryUploadLicense.trim());
+      form.append("aiGenerated", String(phase5LibraryUploadAiGenerated));
       form.append("durationMs", phase5LibraryUploadDuration);
       form.append("defaultGain", phase5LibraryUploadGain);
       const response = await fetch("/api/asset-library/upload", {
@@ -1742,6 +1744,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
               <label className="field-label">Lisensi / sumber aset (wajib)
                 <input value={phase5LibraryUploadLicense} onChange={event => setPhase5LibraryUploadLicense(event.target.value)} placeholder="Contoh: dibuat sendiri / CC0 / lisensi pembelian..." disabled={isUploadingPhase5LibraryAsset} />
               </label>
+              <label className="field-label"><span><input type="checkbox" checked={phase5LibraryUploadAiGenerated} onChange={event => setPhase5LibraryUploadAiGenerated(event.target.checked)} disabled={isUploadingPhase5LibraryAsset} /> Aset ini dibuat menggunakan AI</span></label>
               <button className="button-primary" type="button" onClick={() => void uploadPhase5LibraryAsset()} disabled={isUploadingPhase5LibraryAsset || !phase5LibraryUploadFile || !phase5LibraryUploadTitle.trim() || !phase5LibraryUploadSlug.trim() || !phase5LibraryUploadLicense.trim()}>{isUploadingPhase5LibraryAsset ? "Mengunggah aset master..." : "Simpan ke Pustaka Supabase"}</button>
               <small>File privat maksimal 25 MB. Isi lisensi/sumber agar aset tidak tercatat tanpa asal-usul yang jelas.</small>
             </div>
