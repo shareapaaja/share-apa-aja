@@ -1495,8 +1495,8 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
     if (!project || !allBlueprintsReady || isGeneratingPhase5) return;
     setIsGeneratingPhase5(true);
     setPhase5Error("");
-    if (phase5Blueprint && !(await invalidatePhase5Mix("phase5_blueprint_regenerated"))) {
-      setPhase5Error("Blueprint tidak diubah karena derived_mix lama belum berhasil diamankan sebagai stale.");
+    if (!(await invalidatePhase5Mix("phase5_blueprint_generated_or_regenerated"))) {
+      setPhase5Error("Blueprint tidak dibuat karena derived_mix lama belum berhasil diamankan sebagai stale.");
       return;
     }
     setPhase5Blueprint(null);
