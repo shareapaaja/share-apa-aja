@@ -2225,7 +2225,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         setPage(snapshot.page === "director" && !snapshot.directorSource ? "home" : snapshot.page);
       })
       .catch(() => {})
-      .finally(() => { if (active) setWorkspaceReady(true); });
+      .finally(() => { if (active) { if (new URLSearchParams(window.location.search).get("resume") === "1") window.history.replaceState({}, "", window.location.pathname); setWorkspaceReady(true); } });
     return () => { active = false; };
   }, []);
   useEffect(() => {
