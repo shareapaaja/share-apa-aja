@@ -57,7 +57,7 @@ function sceneKey(sceneId: string, shotId: string) { return sceneId + "::" + sho
 
 export function ProductionImportPanel({ connected }: { connected: boolean }) {
   const isSupported = useFeatureSupport();
-  const pageSupported = isSupported(addPage, getCurrentPageMetadata);
+  const pageSupported = isSupported(addPage);
   const audioSupported = isSupported(addAudioTrack);
   const [productions, setProductions] = useState<ProductionSummary[]>([]);
   const [productionId, setProductionId] = useState("");
@@ -94,12 +94,13 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
       });
       const payload = await response.json() as AssetPayload;
       if (!response.ok) throw new Error(payload.error || "Daftar produksi tidak dapat dimuat.");
-      setProductions(payload.productions || []);
-      if (payload.productions?.length && !payload.productions.some(item => item.productionId === productionId)) {
-        setProductionId(payload.productions[0].productionId);
+      const availableProductions = payload.productions ?? [];
+      setProductions(availableProductions);
+      if (availableProductions.length && !availableProductions.some(item => item.productionId === productionId)) {
+        setProductionId(availableProductions[0].productionId);
       }
-      setProgress((payload.productions || []).length
-        ? (payload.productions || []).length + " produksi tersedia."
+      setProgress(availableProductions.length
+        ? availableProductions.length + " produksi tersedia."
         : "Belum ada aset yang terhubung ke akun Canva ini. Pastikan VO diarsipkan saat Canva OAuth Studio terhubung.");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Daftar produksi gagal dimuat.");
@@ -211,7 +212,6 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
         }
 
         if (freshVfx && freshVfx.mimeType.startsWith("video/") && !state.videoRef) {
-          if (state.videoUpload === "unknown") throw new Error("Upload VFX " + key + " belum pasti. Periksa Media Library Canva sebelum mencoba lagi.");
           next.visual[key] = { ...state, videoUpload: "uploading" }; save(next);
           try {
             const result = await upload({
@@ -231,9 +231,6 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
         }
 
         if (state.pageStatus !== "created") {
-          if (state.pageStatus === "unknown" || state.pageStatus === "creating") {
-            throw new Error("Pembuatan halaman " + key + " belum pasti. Periksa Canva sebelum melanjutkan agar halaman tidak terduplikasi.");
-          }
           const elements: NonNullable<NonNullable<Parameters<typeof addPage>[0]>["elements"]> = [];
           if (state.imageRef) elements.push({
             type: "image", ref: state.imageRef as ImageRef,
