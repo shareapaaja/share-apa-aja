@@ -551,7 +551,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
   const estimatedVideoDuration = totalAudio + transitionBuffer + closingBuffer;
   const isBusy = isGeneratingAll || isDirecting || isStoringAllVo || renderingSceneIds.length > 0;
 
-  async function persistVoiceScene(scene: VoiceScene): Promise<string> {
+  async function persistVoiceScene(scene: VoiceScene, uploadKey: string): Promise<string> {
     if (!scene.audioDataUrl) throw new Error("Data audio VO tidak tersedia di browser.");
     const audioBlob = await (await fetch(scene.audioDataUrl)).blob();
     const productionId = idea.id.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 100) || "share-apa-aja";
@@ -566,7 +566,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
     });
     const response = await fetch(`/api/production-assets/upload?${query.toString()}`, {
       method: "POST",
-      headers: { "Content-Type": audioBlob.type || "audio/mpeg" },
+      headers: { "Content-Type": audioBlob.type || "audio/mpeg", "X-Studio-Upload-Key": uploadKey },
       body: audioBlob
     });
     const payload = await response.json() as { stored?: boolean; assetId?: string; error?: string };
@@ -691,6 +691,8 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
     if (!audioGeneratedReady || isStoringAllVo || isBusy) return;
     const pending = scenes.filter(scene => scene.audioDataUrl && !scene.storageAssetId);
     if (!pending.length) return;
+    const uploadKey = window.prompt("Masukkan kunci akses penyimpanan Studio (STUDIO_UPLOAD_PASSWORD Cloudflare Preview):")?.trim();
+    if (!uploadKey) return;
     setIsStoringAllVo(true);
     setStorageProgress({ completed: 0, total: pending.length, failed: 0 });
     setError("");
@@ -699,7 +701,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
     try {
       for (const scene of pending) {
         try {
-          const assetId = await persistVoiceScene(scene);
+          const assetId = await persistVoiceScene(scene, uploadKey);
           setScenes(current => current.map(item => item.sceneId === scene.sceneId
             ? { ...item, storageAssetId: assetId, errorMessage: undefined }
             : item));
