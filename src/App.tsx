@@ -1752,23 +1752,17 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
     setIsGeneratingPhase5(true);
     setPhase5Error("");
     try {
-      if (!(await invalidatePhase5Mix("phase5_blueprint_generated_or_regenerated"))) {
-        setPhase5Error("Blueprint tidak dibuat karena derived_mix lama belum berhasil diamankan sebagai stale.");
-        return;
+      // Only require the Studio upload password when an existing derived_mix actually needs invalidation.
+      // A first-time Phase 5 blueprint generation must not be blocked by an unrelated storage credential.
+      if (phase5MixAssetId && !phase5MixInvalidatedRef.current) {
+        if (!(await invalidatePhase5Mix("phase5_blueprint_generated_or_regenerated"))) {
+          setPhase5Error("Blueprint tidak dibuat karena derived_mix lama belum berhasil diamankan sebagai stale.");
+          return;
+        }
+        phase5MixInvalidatedRef.current = true;
       }
-      phase5MixInvalidatedRef.current = true;
       phase5DirtyRef.current = true;
       setPhase5EditorDirty(true);
-      setPhase5RenderedBlob(null);
-      setPhase5PreviewDurationMs(0);
-      setPhase5PreviewSceneStarts([]);
-      setPhase5PreviewUrl(null);
-      setPhase5CueEdits({});
-      setPhase5AssetSelection({});
-      setPhase5BgmEdit({ volume: 0.25, duckingVolume: 0.12 });
-      setPhase5Blueprint(null);
-      setPhase5MixAssetId("");
-      setPhase5MixDurationMs(0);
       setPhase5MixStatus("");
       let voiceCursor = 0;
       const sceneStarts = new Map<number, number>();
@@ -1806,6 +1800,15 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
       });
       const normalizedBlueprint = { ...payload, bgm: payload.bgm.slice(0, 1), sfx: cappedSfx, visualEffects: cappedVfx };
       setPhase5Blueprint(normalizedBlueprint);
+      setPhase5RenderedBlob(null);
+      setPhase5PreviewDurationMs(0);
+      setPhase5PreviewSceneStarts([]);
+      setPhase5PreviewUrl(null);
+      setPhase5CueEdits({});
+      setPhase5AssetSelection({});
+      setPhase5BgmEdit({ volume: 0.25, duckingVolume: 0.12 });
+      setPhase5MixAssetId("");
+      setPhase5MixDurationMs(0);
       if (phase5LibraryAssets.length) applyPhase5AutoMatches(normalizedBlueprint, phase5LibraryAssets, true);
       setPhase5MixStatus("Blueprint siap. Pencocokan leksikal memilih maksimal 2 SFX dan 1 VFX per scene jika tag katalog cocok.");
     } catch(reason) {
@@ -1995,6 +1998,8 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
             {phase5Error && <div className="director-error" role="alert">{phase5Error}</div>}
           </div>
           <div><button className="button-primary" onClick={generatePhase5Blueprint} disabled={!allBlueprintsReady || isGeneratingPhase5}>{isGeneratingPhase5 ? "Gemma sedang menyusun timeline..." : phase5Blueprint ? "Buat Ulang Blueprint Fase 5" : "Generate Blueprint SFX · BGM · VFX"}</button>
+            {!allBlueprintsReady && <small className="phase5-prerequisite-note">Belum siap: selesaikan Generate Blueprint Visual untuk setiap scene di Fase 4. Setiap scene harus berstatus Ready dan memiliki shot.</small>}
+            {allBlueprintsReady && !phase5Blueprint && <small className="phase5-prerequisite-note">Semua blueprint scene siap. Kamu bisa generate SFX, BGM, dan VFX tanpa password Studio pada proses pertama.</small>}
             {phase5Blueprint && <button className="back-home" onClick={() => { setPhase5Blueprint(null); setPhase5Error(""); }}>Hapus Blueprint Fase 5</button>}
           </div>
           {phase5Blueprint && <div className="director-phase5-mixer">
