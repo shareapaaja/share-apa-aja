@@ -48,10 +48,8 @@ export type Phase4Project = {
 type Props = {
   project: Phase4Project;
   busy?: boolean;
-  canvaConnected: boolean;
   onPatchShot: (sceneId: number, shotId: string, patch: Partial<Phase4Shot>) => void;
   onApproveShot: (sceneId: number, shot: Phase4Shot, manualFile?: File) => Promise<boolean>;
-  onOpenCanva: () => void;
   onGenerateScene: (sceneId: number) => void;
   generatingSceneIds: number[];
 };
@@ -68,7 +66,7 @@ function writeNextAllowedAt(value: number) {
 }
 function shotKey(sceneId: number, shotId: string) { return String(sceneId) + ":" + shotId; }
 
-export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, canvaConnected, onPatchShot, onApproveShot, onOpenCanva, onGenerateScene, generatingSceneIds }) => {
+export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onPatchShot, onApproveShot, onGenerateScene, generatingSceneIds }) => {
   const [activeSceneId, setActiveSceneId] = useState(project.scenes[0]?.sceneId || 1);
   const [activeShotId, setActiveShotId] = useState(project.scenes[0]?.shots?.[0]?.shotId || "");
   const [editingKey, setEditingKey] = useState<string | null>(null);
@@ -294,8 +292,6 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, can
     for (const item of pending) await approveOne(item.scene, item.shot);
   }
 
-  const canApproveAll = allShots.length > 0 && allShots.every(item => Boolean(item.shot.imageUrl && (item.shot.storageAssetId || item.shot.approvalStatus === "approved")));
-
   return <section className="phase4-studio">
     <header className="phase4-studio-header">
       <div><span className="phase4-kicker">FASE 4 · GALERI & KURASI VISUAL · 0 NEURONS</span>
@@ -364,9 +360,7 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, can
     <footer className="phase4-approval-bar">
       <div><strong>{approvedCount}/{allShots.length} shot disetujui & tersimpan</strong><small>{readyCount} gambar tersedia untuk kurasi. Upload manual juga menunggu persetujuan sebelum diarsipkan.</small></div>
       <button type="button" className="phase4-approve-all" onClick={() => void approveAll()} disabled={busy || queueRunning || !allShots.some(item => item.shot.imageUrl && !item.shot.storageAssetId) || savingKeys.length > 0}>Setujui & Simpan Semua Gambar Siap</button>
-      <button type="button" className="phase4-canva" onClick={onOpenCanva} disabled={!canvaConnected || !canApproveAll}>Buka Canva · lanjutkan di panel Studio</button>
     </footer>
     {notice && <div className="phase4-notice" role="status">{notice}</div>}
-    {!canvaConnected && <p className="phase4-note">Gambar dapat dibuat dan disimpan tanpa Canva. Untuk impor aset, hubungkan akun Canva di Studio dan pastikan aplikasi Share Apa Aja Studio juga sudah tersambung dari panel Canva.</p>}
   </section>;
 };
