@@ -2041,6 +2041,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
                   sceneId: scene.sceneId,
                   narrationText: scene.displayText,
                   voDurationMs: Math.round((scene.audioDurationSec || 0) * 1000),
+                  imagePreviewUrl: project.scenes.find(item => item.sceneId === scene.sceneId)?.shots?.find(shot => Boolean(shot.imageUrl))?.imageUrl,
                   sfx: phase5Blueprint.sfx.map((cue, index) => ({ cue, index })).filter(item => item.cue.sceneId === scene.sceneId).map(({ cue, index }) => {
                     const key = "sfx-" + index;
                     const selected = phase5LibraryAssets.find(asset => asset.id === phase5AssetSelection[key]);
