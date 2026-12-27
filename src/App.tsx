@@ -97,8 +97,7 @@ function CanvaOAuthDiagnostic() {
 function CanvaHomeConnect() {
   const [status, setStatus] = useState<CanvaConnectionStatus>({ configured: false, connected: false, canGenerate: false, message: "Memeriksa koneksi Canva..." });
   const [busy, setBusy] = useState(false);
-  async function refreshStatus() {    try {
-      const response = await fetch("/api/canva/status", { cache: "no-store" });
+  async function refreshStatus() {    try {      const response = await fetch("/api/canva/status", { cache: "no-store" });
       const payload = await response.json() as CanvaConnectionStatus;
       setStatus(payload);
     } catch {
@@ -197,8 +196,7 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
   const [topicQuery, setTopicQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);  const [ideas, setIdeas] = useState<Idea[]>([]);
   const [newsIdeas, setNewsIdeas] = useState<Idea[]>([]);  const [newsError, setNewsError] = useState("");
-  const [newsSourceStatus, setNewsSourceStatus] = useState("");
-  const [isSearching, setIsSearching] = useState(false);
+  const [newsSourceStatus, setNewsSourceStatus] = useState("");  const [isSearching, setIsSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [lastUpdated, setLastUpdated] = useState("");
   const [sourceError, setSourceError] = useState("");
@@ -297,8 +295,7 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
   }
   return <div className="workspace-page">
     <header className="workspace-topbar"><div className="wrap workspace-topbar-inner"><Brand onClick={onHome} /><div className="workspace-top-actions"><span className="preview-pill"><i /> PREVIEW MODE</span><button className="back-home" onClick={onLibrary}>Riwayat Naskah</button><button className="back-home" onClick={onHome}>← Beranda</button></div></div></header>
-    <main className="wrap discovery-main">
-      <div className="breadcrumb"><button onClick={onHome}>Beranda</button><span>/</span><strong>01 · Pencari Ide</strong></div>
+    <main className="wrap discovery-main">      <div className="breadcrumb"><button onClick={onHome}>Beranda</button><span>/</span><strong>01 · Pencari Ide</strong></div>
       <section className="discovery-intro"><div><span className="eyebrow">FASE 1 · PENCARI IDE</span><h1>Mulai dari ide<br /><em>yang punya cerita.</em></h1><p>Pilih kategori konten, tentukan fokus topik, lalu temukan beberapa arah cerita untuk dikembangkan menjadi konten video pendek.</p></div><div className="intro-mark">01<span>IDEA</span></div></section>
 
       <section className="discovery-panel">
@@ -397,8 +394,7 @@ function buildPreviewDraft(idea: Idea, totalSeconds: number): StoryDraft {  cons
   let elapsed = 0;  const sections = previewSectionWeights.map((weight, index) => {
     const duration = index === previewSectionWeights.length - 1
       ? safeDuration - elapsed
-      : Math.max(1, Math.round(safeDuration * weight / totalWeight));
-    elapsed += duration;
+      : Math.max(1, Math.round(safeDuration * weight / totalWeight));    elapsed += duration;
     const subject = idea.title;
     const hook = idea.hook || subject;
     const summary = idea.summary || subject;
@@ -497,8 +493,7 @@ function StoryEngine({ idea, initialRecord, onBack, onHome, onLibrary, onVoice }
       setDraft((current) => ({ ...current, sections: payload.sections!, totalSeconds: payload.totalSeconds || current.totalSeconds, warnings: payload.warnings || [], isAutoRewritten: payload.isAutoRewritten || false })); setScriptOverride(null); setRevisionInstruction(""); setIsEditing(false);
     } catch (error) { setAiError(error instanceof Error ? error.message : "Tidak dapat menghubungi Penulis Narasi."); }
     finally { setIsGenerating(false); }
-  }
-  function startManualEdit() { setRevisionText(fullScript); setIsEditing(true); setRevisionInstruction(""); }
+  }  function startManualEdit() { setRevisionText(fullScript); setIsEditing(true); setRevisionInstruction(""); }
   function saveManualEdit() {
     if (!revisionText.trim()) return;
     setScriptOverride(revisionText.trim()); setDraft((current) => ({ ...current, isAutoRewritten: false })); setApproved(false); setIsEditing(false);
@@ -597,8 +592,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
       if (!response.ok || !Array.isArray(payload.scenes) || !payload.scenes.length || !payload.integrityVerified) throw new Error(payload.error || "AI Audio Director belum menghasilkan pemecahan scene yang valid.");
       setScenes(payload.scenes.map(scene => ({ ...scene, status: "pending", reviewAcknowledged: false })));
       setBatchProgress({ completed: 0, total: payload.scenes.length, failed: 0 });
-    } catch (reason) { setError(reason instanceof Error ? reason.message : "Gagal menganalisis naskah."); }    finally { setIsDirecting(false); }
-  }
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Gagal menganalisis naskah."); }    finally { setIsDirecting(false); }  }
 
   async function waitWithCountdown(seconds: number, reason: string): Promise<void> {
     const total = Math.max(1, Math.min(180, Math.ceil(seconds)));
@@ -697,8 +691,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
   }
 
   async function generateAllVo() {
-    if (isGeneratingAll || isBusy || !scenes.length) return;
-    const pendingIds = scenes.filter(scene => !scene.audioDataUrl).map(scene => scene.sceneId);
+    if (isGeneratingAll || isBusy || !scenes.length) return;    const pendingIds = scenes.filter(scene => !scene.audioDataUrl).map(scene => scene.sceneId);
     if (!pendingIds.length) return;
     setIsGeneratingAll(true); setApproved(false); setError("");
     setBatchProgress({ completed: 0, total: pendingIds.length, failed: 0 });
@@ -797,8 +790,7 @@ type CanvaConnectionStatus = { configured: boolean; connected: boolean; canGener
   visualConsistencyRule: string;
   categoryDirection: string;
   narrativeStyleDirection: string;
-};
-type VisualScene = {
+};type VisualScene = {
   sceneId: number;
   displayText: string;
   totalSceneDurationSec: number;
@@ -857,6 +849,39 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
     await refreshCanvaStatus();
   }
 
+  async function storeExistingShotImage(sceneId: number, shot: VisualShot) {
+    if (!project || !shot.imageUrl || !shot.canvaAssetId || !shot.imageJobId || isGeneratingImage) return;
+    setGeneratingShotIds([shot.shotId]);
+    setImageHandoffStatus("");
+    try {
+      const response = await fetch("/api/canva-app/register-image", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          productionId: idea.id.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 100) || "share-apa-aja",
+          sceneId,
+          shotId: shot.shotId,
+          jobId: shot.imageJobId,
+          assetId: shot.canvaAssetId,
+          imageUrl: shot.imageUrl
+        })
+      });
+      const payload = await response.json() as { registered?: boolean; storedInSupabase?: boolean; assetId?: string; error?: string };
+      if (!response.ok || !payload.registered || !payload.assetId) throw new Error(payload.error || "Gambar belum berhasil disimpan ke Supabase.");
+      setProject(current => current ? {
+        ...current,
+        scenes: current.scenes.map(scene => scene.sceneId === sceneId
+          ? { ...scene, shots: scene.shots?.map(item => item.shotId === shot.shotId ? { ...item, storageAssetId: payload.assetId } : item) }
+          : scene)
+      } : current);
+      setImageHandoffStatus("Salinan gambar " + shot.shotId + " berhasil disimpan ke Supabase Storage.");
+    } catch (reason) {
+      setImageHandoffStatus(reason instanceof Error ? reason.message : "Gambar gagal disimpan ke Supabase.");
+    } finally {
+      setGeneratingShotIds([]);
+    }
+  }
+
   async function generateShotImage(sceneId: number, shot: VisualShot) {
     if (!project || !canvaStatus.connected || !canvaStatus.canGenerate || isGeneratingImage) return;
     const scene = project.scenes.find(item => item.sceneId === sceneId);
@@ -897,8 +922,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         await new Promise(resolve => window.setTimeout(resolve, 2000));
         const poll = await fetch("/api/canva/generation-status?jobId=" + encodeURIComponent(jobId), { cache: "no-store" });
         const result: CanvaJobResult & { error?: string } = await poll.json();
-        if (!poll.ok) throw new Error(result?.error || "Tidak dapat memeriksa hasil Canva.");
-        completed = result;
+        if (!poll.ok) throw new Error(result?.error || "Tidak dapat memeriksa hasil Canva.");        completed = result;
         if (completed?.status === "success" && completed.imageUrl) break;
         if (completed?.status === "failed") { jobId = undefined; throw new Error(completed.error || completed.errorCode || "Canva gagal membuat gambar."); }
       }
@@ -997,8 +1021,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
     setCopyStatus("");
     setGeneratingSceneIds([sceneId]);
     setProject(current => current ? {
-      ...current,
-      scenes: current.scenes.map(item => item.sceneId === sceneId
+      ...current,      scenes: current.scenes.map(item => item.sceneId === sceneId
         ? { ...item, status: "generating", errorMessage: undefined, shots: undefined, transitionToNext: undefined }
         : item)
     } : current);
@@ -1097,8 +1120,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
       return {
         sceneId: scene.sceneId,
         fileName: `VO_SCENE_${String(scene.sceneId).padStart(2, "0")}.mp3`,
-        startSec,
-        endSec,
+        startSec,        endSec,
         durationSec,
         text: scene.displayText,
         emotion: scene.emotion,
@@ -1197,8 +1219,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
     setCopyStatus("Master Timeline JSON berhasil disiapkan untuk diunduh. VO tetap dibagikan satu per satu; JSON ini belum menjadi draft CapCut.");
   }
 
-  const readyCount = project?.scenes.filter(scene => scene.status === "ready").length || 0;
-  const totalAudio = project?.scenes.reduce((sum, scene) => sum + scene.totalSceneDurationSec, 0) || 0;
+  const readyCount = project?.scenes.filter(scene => scene.status === "ready").length || 0;  const totalAudio = project?.scenes.reduce((sum, scene) => sum + scene.totalSceneDurationSec, 0) || 0;
   return <div className="workspace-page director-engine-page">
     <header className="workspace-topbar"><div className="wrap workspace-topbar-inner"><Brand onClick={onHome} /><div className="workspace-top-actions"><span className={"canva-connection " + (canvaStatus.connected && canvaStatus.canGenerate ? "is-connected" : "is-disconnected")} title={canvaStatus.message}><i /> CANVA {canvaStatus.connected ? (canvaStatus.canGenerate ? "TERHUBUNG" : "IZIN TERBATAS") : "BELUM TERHUBUNG"}</span>{canvaStatus.connected ? <button className="back-home" onClick={disconnectCanva}>Putuskan Koneksi</button> : <a className="back-home" href="/api/canva/connect" aria-disabled={!canvaStatus.configured} onClick={event => { if (!canvaStatus.configured) event.preventDefault(); }}>{canvaStatus.configured ? "Hubungkan Canva" : "Canva belum dikonfigurasi"}</a>}<span className="preview-pill"><i /> PREVIEW MODE</span><button className="back-home" onClick={onBack}>← Kembali ke Fase 3</button><button className="back-home" onClick={onHome}>Beranda</button></div></div></header>
     <main className="wrap director-main">
@@ -1261,7 +1282,9 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
               </div>
               {activeVisualShot.shot.imageUrl && <div className="director-image-meta"><strong>Gambar siap · Canva</strong><span>{activeVisualShot.shot.canvaAssetId ? "Tersimpan di akun Canva" : "Tautan sementara Canva"}</span></div>}
               {activeVisualShot.shot.imageError && <div className="director-error">{activeVisualShot.shot.imageError}</div>}
-              {activeVisualShot.shot.imageUrl && <><a className="button-primary" href="https://www.canva.com/" target="_blank" rel="noreferrer">↗ Buka Canva</a><small className="director-image-canva-note">Gambar ini sudah tersimpan di akun Canva. Temukan di Uploads.</small></>}
+              {activeVisualShot.shot.imageUrl && (activeVisualShot.shot.storageAssetId
+                ? <><span className="director-image-meta">✓ Arsip asli tersimpan di Supabase</span><a className="button-primary" href="https://www.canva.com/" target="_blank" rel="noreferrer">↗ Buka Canva</a><small className="director-image-canva-note">Gambar dapat diambil melalui panel Share Apa Aja Studio di Canva.</small></>
+                : <button className="button-primary" onClick={() => storeExistingShotImage(activeVisualShot.scene.sceneId, activeVisualShot.shot)} disabled={isGeneratingImage}>{generatingShotIds.includes(activeVisualShot.shot.shotId) ? "Menyimpan ke Supabase..." : "Simpan Gambar ke Supabase"}</button>)}
               {canvaStatus.canGenerate && <button className="button-primary director-image-generate" onClick={() => generateShotImage(activeVisualShot.scene.sceneId, activeVisualShot.shot)} disabled={isGeneratingImage}>{activeVisualShot.shot.imageStatus === "generating" && activeVisualShot.shot.imageJobId ? "Periksa Hasil Canva · tanpa kredit baru" : activeVisualShot.shot.imageStatus === "generating" ? "Membuat gambar di Canva..." : activeVisualShot.shot.imageStatus === "ready" ? "Buat Ulang Gambar · gunakan kredit Canva" : "Buat Gambar di Canva · gunakan kredit Canva"}</button>}
               <details className="voice-json-details"><summary>Image Prompt · English</summary><pre>{activeVisualShot.shot.imagePrompt}</pre><button className="back-home" onClick={() => copyPrompt(activeVisualShot.shot.imagePrompt, "Image prompt Shot " + activeVisualShot.shot.shotId)}>Salin Image Prompt</button></details>
               <details className="voice-json-details"><summary>Video Prompt · English</summary><pre>{activeVisualShot.shot.videoPrompt}</pre><button className="back-home" onClick={() => copyPrompt(activeVisualShot.shot.videoPrompt, "Video prompt Shot " + activeVisualShot.shot.shotId)}>Salin Video Prompt</button></details>
