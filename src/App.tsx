@@ -536,6 +536,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
   const [handoffStatus, setHandoffStatus] = useState("");
   const [batchProgress, setBatchProgress] = useState({ completed: 0, total: 0, failed: 0 });
   const [isStoringAllVo, setIsStoringAllVo] = useState(false);
+  const [isLinkingStoredVo, setIsLinkingStoredVo] = useState(false);
   const [storageProgress, setStorageProgress] = useState({ completed: 0, total: 0, failed: 0 });
   const [batchWaitSeconds, setBatchWaitSeconds] = useState(0);
   const [batchWaitReason, setBatchWaitReason] = useState("");
@@ -549,7 +550,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
   const transitionBuffer = transitionCount * 0.5;
   const closingBuffer = scenes.length > 0 ? 1.0 : 0;
   const estimatedVideoDuration = totalAudio + transitionBuffer + closingBuffer;
-  const isBusy = isGeneratingAll || isDirecting || isStoringAllVo || renderingSceneIds.length > 0;
+  const isBusy = isGeneratingAll || isDirecting || isStoringAllVo || isLinkingStoredVo || renderingSceneIds.length > 0;
 
   async function persistVoiceScene(scene: VoiceScene, uploadKey: string): Promise<string> {
     if (!scene.audioDataUrl) throw new Error("Data audio VO tidak tersedia di browser.");
@@ -723,6 +724,30 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
     }
   }
 
+  async function linkStoredVoToCanva() {
+    if (!audioStoredReady || isLinkingStoredVo || isBusy) return;
+    const uploadKey = window.prompt("Masukkan kunci akses Studio (STUDIO_UPLOAD_PASSWORD) untuk menautkan metadata VO:");
+    if (!uploadKey?.trim()) return;
+    setIsLinkingStoredVo(true);
+    setError("");
+    setHandoffStatus("");
+    try {
+      const productionId = idea.id.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 100) || "share-apa-aja";
+      const response = await fetch("/api/production-assets/link-canva-ownership", {
+        method: "POST",
+        headers: { "content-type": "application/json", "X-Studio-Upload-Key": uploadKey.trim() },
+        body: JSON.stringify({ productionId })
+      });
+      const payload = await response.json() as { linked?: boolean; linkedCount?: number; message?: string; error?: string };
+      if (!response.ok || !payload.linked) throw new Error(payload.error || "Metadata kepemilikan VO belum berhasil ditautkan.");
+      setHandoffStatus(payload.message || `${payload.linkedCount || 0} aset VO berhasil ditautkan ke Canva.`);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Gagal menautkan VO ke Canva.");
+    } finally {
+      setIsLinkingStoredVo(false);
+    }
+  }
+
   function approveVo() {
     if (!audioReady || !reviewReady || isBusy) return;
     setApproved(true);
@@ -756,6 +781,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
           {audioGeneratedReady && <div className="voice-storage-batch">
             <div><strong>{audioStoredReady ? "Semua VO sudah tersimpan di Supabase" : "Semua VO selesai dibuat · Siap dikirim sekaligus"}</strong><p>{audioStoredReady ? "Seluruh file VO dan metadata sudah tersimpan." : "Satu klik akan mengirim semua file VO dari seluruh scene. Audio tidak akan di-generate ulang."}</p></div>
             <button className="button-primary" onClick={storeAllVo} disabled={isBusy || audioStoredReady}>{isStoringAllVo ? "Mengirim semua VO..." : audioStoredReady ? "Semua VO Tersimpan ✓" : storageRetryNeeded ? "Ulangi Simpan VO yang Gagal" : "Simpan Semua VO ke Supabase"}</button>
+            {audioStoredReady && <button className="back-home" onClick={linkStoredVoToCanva} disabled={isBusy}>{isLinkingStoredVo ? "Memverifikasi akun Canva..." : "Tautkan VO tersimpan ke Canva"}</button>}
             {isStoringAllVo && <div className="voice-batch-progress"><div className="voice-batch-progress-copy"><strong>Upload {storageProgress.completed}/{storageProgress.total}</strong><span>{storageProgress.failed} gagal</span></div><progress value={storageProgress.completed} max={Math.max(1, storageProgress.total)} /></div>}
           </div>}
           {isGeneratingAll && <div className="voice-batch-progress"><div className="voice-batch-progress-copy"><strong>Progres {batchProgress.completed}/{batchProgress.total}</strong><span>{batchProgress.failed} gagal</span></div><progress value={batchProgress.completed} max={Math.max(1, batchProgress.total)} /></div>}
