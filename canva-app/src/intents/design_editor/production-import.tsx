@@ -1,0 +1,309 @@
+import { useEffect, useMemo, useState } from "react";
+import { auth } from "@canva/user";
+import { upload, type ImageRef, type VideoRef, type AudioRef } from "@canva/asset";
+import { addPage, addAudioTrack, getCurrentPageMetadata } from "@canva/design";
+import { useFeatureSupport } from "@canva/app-hooks";
+
+type ProductionSummary = { productionId: string; assetCount: number; latestAssetAt: string };
+type SignedAsset = {
+  id: string;
+  productionId: string;
+  sceneId: string | null;
+  shotId: string | null;
+  assetType: string;
+  originalFilename: string;
+  mimeType: string;
+  durationMs: number | null;
+  signedUrl: string;
+  expiresAt: string;
+};
+type AssetPayload = { productions?: ProductionSummary[]; assets?: SignedAsset[]; error?: string };
+type VisualState = {
+  imageRef?: string;
+  videoRef?: string;
+  imageUpload?: "pending" | "uploading" | "uploaded" | "unknown";
+  videoUpload?: "pending" | "uploading" | "uploaded" | "unknown";
+  pageStatus?: "pending" | "creating" | "created" | "unknown";
+};
+type ImportLedger = {
+  productionId: string;
+  visual: Record<string, VisualState>;
+  audioRef?: string;
+  audioUpload?: "pending" | "uploading" | "uploaded" | "unknown";
+  audioAdd?: "pending" | "adding" | "added" | "unknown" | "unsupported";
+  updatedAt: string;
+};
+type ShotGroup = { key: string; sceneId: string; shotId: string; image?: SignedAsset; vfx?: SignedAsset };
+
+const API_BASE = "https://feat-canva-app-sdk-connectio.share-apa-aja.pages.dev";
+const LEDGER_PREFIX = "sas.canva.production-import.v1:";
+
+function ledgerKey(id: string) { return LEDGER_PREFIX + id; }
+function readLedger(id: string): ImportLedger {
+  try {
+    const value = localStorage.getItem(ledgerKey(id));
+    const parsed = value ? JSON.parse(value) as ImportLedger : null;
+    if (parsed?.productionId === id && parsed.visual) return parsed;
+  } catch { /* start with a clean ledger if stored JSON is unreadable */ }
+  return { productionId: id, visual: {}, audioAdd: "pending", updatedAt: new Date().toISOString() };
+}
+function writeLedger(value: ImportLedger) {
+  value.updatedAt = new Date().toISOString();
+  localStorage.setItem(ledgerKey(value.productionId), JSON.stringify(value));
+}
+function sceneKey(sceneId: string, shotId: string) { return sceneId + "::" + shotId; }
+
+export function ProductionImportPanel({ connected }: { connected: boolean }) {
+  const isSupported = useFeatureSupport();
+  const pageSupported = isSupported(addPage, getCurrentPageMetadata);
+  const audioSupported = isSupported(addAudioTrack);
+  const [productions, setProductions] = useState<ProductionSummary[]>([]);
+  const [productionId, setProductionId] = useState("");
+  const [assets, setAssets] = useState<SignedAsset[]>([]);
+  const [ledger, setLedger] = useState<ImportLedger | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState("");
+  const [error, setError] = useState("");
+
+  const groups = useMemo<ShotGroup[]>(() => {
+    const map = new Map<string, ShotGroup>();
+    for (const asset of assets) {
+      if (!asset.sceneId || !["image", "visual_effect"].includes(asset.assetType)) continue;
+      const key = sceneKey(asset.sceneId, asset.shotId || "scene");
+      const group = map.get(key) || { key, sceneId: asset.sceneId, shotId: asset.shotId || "scene" };
+      if (asset.assetType === "image" && !group.image) group.image = asset;
+      if (asset.assetType === "visual_effect" && !group.vfx) group.vfx = asset;
+      map.set(key, group);
+    }
+    return [...map.values()].sort((a, b) =>
+      a.sceneId.localeCompare(b.sceneId, undefined, { numeric: true }) ||
+      a.shotId.localeCompare(b.shotId, undefined, { numeric: true }));
+  }, [assets]);
+
+  async function token() { return auth.getCanvaUserToken(); }
+
+  async function loadProductions() {
+    if (!connected) return;
+    setBusy(true); setError(""); setProgress("Memuat daftar produksi yang terhubung dengan akun Canva ini...");
+    try {
+      const bearer = await token();
+      const response = await fetch(API_BASE + "/api/canva-app/assets", {
+        headers: { Authorization: "Bearer " + bearer }, cache: "no-store",
+      });
+      const payload = await response.json() as AssetPayload;
+      if (!response.ok) throw new Error(payload.error || "Daftar produksi tidak dapat dimuat.");
+      setProductions(payload.productions || []);
+      if (payload.productions?.length && !payload.productions.some(item => item.productionId === productionId)) {
+        setProductionId(payload.productions[0].productionId);
+      }
+      setProgress((payload.productions || []).length
+        ? (payload.productions || []).length + " produksi tersedia."
+        : "Belum ada aset yang terhubung ke akun Canva ini. Pastikan VO diarsipkan saat Canva OAuth Studio terhubung.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Daftar produksi gagal dimuat.");
+    } finally { setBusy(false); }
+  }
+
+  async function loadAssets(id = productionId) {
+    if (!id) return;
+    setBusy(true); setError(""); setProgress("Memuat aset privat dan membuat signed URL sementara...");
+    try {
+      const bearer = await token();
+      const response = await fetch(API_BASE + "/api/canva-app/assets?productionId=" + encodeURIComponent(id), {
+        headers: { Authorization: "Bearer " + bearer }, cache: "no-store",
+      });
+      const payload = await response.json() as AssetPayload;
+      if (!response.ok) throw new Error(payload.error || "Aset produksi tidak dapat dimuat.");
+      setAssets(payload.assets || []);
+      const next = readLedger(id);
+      setLedger(next);
+      setProgress((payload.assets || []).length + " aset siap diperiksa untuk import.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Aset produksi gagal dimuat.");
+    } finally { setBusy(false); }
+  }
+
+  function save(next: ImportLedger) {
+    writeLedger(next);
+    setLedger({ ...next, visual: { ...next.visual } });
+  }
+
+  async function runImport() {
+    if (!ledger || !productionId || busy) return;
+    if (!pageSupported) {
+      setError("Jenis desain Canva ini tidak mendukung pembuatan halaman tetap. Gunakan desain video/presentasi dengan halaman berdimensi tetap.");
+      return;
+    }
+    setBusy(true); setError("");
+    try {
+      const pageMeta = await getCurrentPageMetadata();
+      if (pageMeta.type !== "absolute" || !pageMeta.dimensions) {
+        throw new Error("Canva tidak memberikan dimensi halaman tetap untuk desain ini.");
+      }
+      const { width, height } = pageMeta.dimensions;
+      let next = readLedger(productionId);
+      const total = groups.length;
+      let count = 0;
+
+      for (const group of groups) {
+        const key = group.key;
+        const state = next.visual[key] || {};
+        if (state.pageStatus === "unknown" || state.imageUpload === "unknown" || state.videoUpload === "unknown" ||
+            state.imageUpload === "uploading" || state.videoUpload === "uploading" || state.pageStatus === "creating") {
+          throw new Error("Status import " + key + " belum pasti setelah gangguan sebelumnya. Periksa halaman/aset di Canva terlebih dahulu; sistem menghentikan retry otomatis agar tidak membuat duplikat.");
+        }
+
+        if (group.image && !state.imageRef) {
+          next.visual[key] = { ...state, imageUpload: "uploading" }; save(next);
+          try {
+            const result = await upload({
+              type: "image",
+              mimeType: group.image.mimeType as "image/png" | "image/jpeg" | "image/webp",
+              url: group.image.signedUrl,
+              thumbnailUrl: group.image.signedUrl,
+              aiDisclosure: "app_generated",
+            });
+            state.imageRef = result.ref as ImageRef as unknown as string;
+            state.imageUpload = "uploaded";
+            next.visual[key] = { ...state }; save(next);
+          } catch (reason) {
+            state.imageUpload = "unknown"; next.visual[key] = { ...state }; save(next);
+            throw reason;
+          }
+        }
+
+        if (group.vfx && group.vfx.mimeType.startsWith("video/") && !state.videoRef) {
+          if (state.videoUpload === "unknown") throw new Error("Upload VFX " + key + " belum pasti. Periksa Media Library Canva sebelum mencoba lagi.");
+          next.visual[key] = { ...state, videoUpload: "uploading" }; save(next);
+          try {
+            const result = await upload({
+              type: "video",
+              mimeType: group.vfx.mimeType as "video/mp4" | "video/webm" | "video/quicktime",
+              url: group.vfx.signedUrl,
+              thumbnailImageUrl: group.image?.signedUrl || "",
+              aiDisclosure: "app_generated",
+            });
+            state.videoRef = result.ref as VideoRef as unknown as string;
+            state.videoUpload = "uploaded";
+            next.visual[key] = { ...state }; save(next);
+          } catch (reason) {
+            state.videoUpload = "unknown"; next.visual[key] = { ...state }; save(next);
+            throw reason;
+          }
+        }
+
+        if (state.pageStatus !== "created") {
+          if (state.pageStatus === "unknown" || state.pageStatus === "creating") {
+            throw new Error("Pembuatan halaman " + key + " belum pasti. Periksa Canva sebelum melanjutkan agar halaman tidak terduplikasi.");
+          }
+          const elements: NonNullable<NonNullable<Parameters<typeof addPage>[0]>["elements"]> = [];
+          if (state.imageRef) elements.push({
+            type: "image", ref: state.imageRef as ImageRef,
+            altText: { text: "Share Apa Aja — Scene " + group.sceneId + " Shot " + group.shotId, decorative: false },
+            top: 0, left: 0, width, height,
+          });
+          if (state.videoRef) elements.push({
+            type: "video", ref: state.videoRef as VideoRef,
+            altText: { text: "Visual Effect — Scene " + group.sceneId + " Shot " + group.shotId, decorative: false },
+            top: 0, left: 0, width, height,
+          });
+          if (elements.length) {
+            state.pageStatus = "creating"; next.visual[key] = { ...state }; save(next);
+            try {
+              await addPage({ title: "SAS " + productionId + " · Scene " + group.sceneId + " · Shot " + group.shotId, elements });
+              state.pageStatus = "created"; next.visual[key] = { ...state }; save(next);
+              await new Promise(resolve => window.setTimeout(resolve, 1100));
+            } catch (reason) {
+              state.pageStatus = "unknown"; next.visual[key] = { ...state }; save(next);
+              throw reason;
+            }
+          }
+        }
+        count += 1;
+        setProgress("Visual " + count + "/" + total + " selesai atau sudah tercatat.");
+      }
+
+      const fullMix = assets.find(item => item.assetType === "audio_mix" && !item.sceneId && item.durationMs && item.signedUrl);
+      if (fullMix && audioSupported) {
+        if (next.audioAdd === "unknown" || next.audioAdd === "adding" || next.audioUpload === "unknown" || next.audioUpload === "uploading") {
+          throw new Error("Status import audio mix belum pasti. Periksa timeline Canva sebelum mencoba lagi agar track tidak terduplikasi.");
+        }
+        if (!next.audioRef) {
+          next.audioUpload = "uploading"; save(next);
+          try {
+            const result = await upload({
+              type: "audio",
+              title: fullMix.originalFilename,
+              url: fullMix.signedUrl,
+              mimeType: fullMix.mimeType as "audio/mpeg" | "audio/mp3" | "audio/wav" | "audio/mp4",
+              durationMs: fullMix.durationMs as number,
+              aiDisclosure: "app_generated",
+            });
+            next.audioRef = result.ref as AudioRef as unknown as string;
+            next.audioUpload = "uploaded"; save(next);
+          } catch (reason) {
+            next.audioUpload = "unknown"; save(next); throw reason;
+          }
+        }
+        if (next.audioAdd !== "added") {
+          next.audioAdd = "adding"; save(next);
+          try {
+            await addAudioTrack({ ref: next.audioRef as AudioRef });
+            next.audioAdd = "added"; save(next);
+          } catch (reason) {
+            next.audioAdd = "unknown"; save(next); throw reason;
+          }
+        }
+      } else if (fullMix && !audioSupported) {
+        next.audioAdd = "unsupported"; save(next);
+      }
+
+      const pagesExpected = groups.filter(group => group.image || group.vfx).length;
+      const pagesCreated = Object.values(next.visual).filter(item => item.pageStatus === "created").length;
+      const audioRequired = Boolean(fullMix);
+      const audioDone = !audioRequired || next.audioAdd === "added";
+      const complete = pagesCreated >= pagesExpected && audioDone;
+      setProgress(complete
+        ? "Import selesai: " + pagesCreated + " halaman visual" + (audioRequired ? " dan audio mix" : "") + " sudah tercatat."
+        : "Import parsial. Periksa status audio atau aset yang belum tersedia; aset master tetap aman di Supabase.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Import Canva gagal.");
+      setProgress("Import dihentikan dengan aman. Progres yang sudah terkonfirmasi tetap tersimpan.");
+    } finally { setBusy(false); }
+  }
+
+  useEffect(() => { if (connected) void loadProductions(); }, [connected]);
+
+  if (!connected) return null;
+
+  return (
+    <section style={{ marginTop: 16, padding: 14, border: "1px solid #e5e1ed", borderRadius: 14, background: "#fff" }}>
+      <h2 style={{ margin: "0 0 8px", fontSize: 16 }}>Import Produksi dari Supabase</h2>
+      <p style={{ margin: "0 0 12px", color: "#655f6d", fontSize: 12, lineHeight: 1.5 }}>
+        Hanya aset yang metadata kepemilikannya cocok dengan akun Canva ini yang akan ditampilkan. File master tetap privat di Supabase.
+      </p>
+      <div style={{ display: "grid", gap: 8 }}>
+        <select value={productionId} onChange={event => setProductionId(event.target.value)} disabled={busy} style={{ minHeight: 40, padding: 8, border: "1px solid #ddd6e8", borderRadius: 8 }}>
+          <option value="">Pilih produksi...</option>
+          {productions.map(item => <option key={item.productionId} value={item.productionId}>{item.productionId} · {item.assetCount} aset</option>)}
+        </select>
+        <button type="button" onClick={() => void loadProductions()} disabled={busy} style={buttonStyle}>Perbarui daftar produksi</button>
+        <button type="button" onClick={() => void loadAssets()} disabled={busy || !productionId} style={buttonStyle}>Muat aset produksi</button>
+        <p style={{ margin: 0, fontSize: 12, color: "#655f6d" }}>{assets.length} aset · {groups.length} kelompok scene/shot</p>
+        <p style={{ margin: 0, fontSize: 12, color: "#655f6d" }}>Halaman Canva: {pageSupported ? "didukung" : "tidak didukung"} · Audio track: {audioSupported ? "didukung" : "tidak didukung"}</p>
+        <button type="button" onClick={() => void runImport()} disabled={busy || !ledger || !assets.length || !pageSupported} style={buttonStyle}>
+          {busy ? "Mengimpor..." : "Import Semua Scene & Audio Mix ke Canva"}
+        </button>
+        {busy && <progress max={100} value={undefined} style={{ width: "100%" }} />}
+        {progress && <p role="status" style={{ margin: 0, fontSize: 12 }}>{progress}</p>}
+        {error && <p role="alert" style={{ margin: 0, color: "#a12622", fontSize: 12 }}>{error}</p>}
+        {ledger && <small style={{ color: "#77717f" }}>Ledger tersimpan lokal · terakhir diperbarui {new Date(ledger.updatedAt).toLocaleString()}</small>}
+      </div>
+    </section>
+  );
+}
+
+const buttonStyle: React.CSSProperties = {
+  minHeight: 42, padding: "10px 12px", border: 0, borderRadius: 9,
+  color: "#fff", background: "#6b45c6", fontSize: 12, fontWeight: 700, cursor: "pointer",
+};
