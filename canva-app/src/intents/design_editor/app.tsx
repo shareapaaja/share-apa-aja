@@ -23,6 +23,17 @@ type ApiPayload = {
   error?: string;
 };
 
+type DiagnosticPayload = {
+  endpointReachable: boolean;
+  appIdConfigured: boolean;
+  imageStoreConfigured: boolean;
+  requestOriginRecognizedAsCanva: boolean;
+  originMatchesConfiguredApp: boolean;
+  expectedOrigin: string | null;
+  observedOrigin: string | null;
+  nextCheck: string;
+};
+
 const CONNECTION_KEY = "sas.canva.backend.connected.v1";
 
 async function getUserToken(): Promise<string> {
@@ -37,6 +48,7 @@ export function App() {
   const [busy, setBusy] = useState(false);
   const [images, setImages] = useState<RenderedImage[]>([]);
   const [message, setMessage] = useState("Hubungkan Canva ke Share Apa Aja Studio untuk melihat hasil render Fase 4.");
+  const [diagnostic, setDiagnostic] = useState<DiagnosticPayload | null>(null);
 
   async function requestImages(token: string) {
     const response = await fetch("https://feat-canva-app-sdk-connectio.share-apa-aja.pages.dev/api/canva-app/images", {
@@ -47,6 +59,23 @@ export function App() {
     if (!response.ok && response.status !== 503) throw new Error(payload.error || payload.message || "Daftar gambar tidak dapat dimuat.");
     setImages(Array.isArray(payload.images) ? payload.images : []);
     setMessage(payload.message || "Daftar gambar berhasil diperbarui.");
+  }
+
+  async function runDiagnostics() {
+    setBusy(true);
+    setDiagnostic(null);
+    setMessage("Memeriksa jalur koneksi Canva tanpa mengirim token...");
+    try {
+      const response = await fetch("https://feat-canva-app-sdk-connectio.share-apa-aja.pages.dev/api/canva-app/diagnostics", { method: "GET", cache: "no-store" });
+      if (!response.ok) throw new Error(`Endpoint diagnostik merespons HTTP ${response.status}.`);
+      const result = await response.json() as DiagnosticPayload;
+      setDiagnostic(result);
+      setMessage(result.nextCheck);
+    } catch (error) {
+      setMessage(error instanceof Error ? `Diagnostik gagal dijangkau: ${error.message}` : "Diagnostik gagal dijangkau. Browser mungkin memblokir CORS atau endpoint tidak dapat diakses.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function connect() {
@@ -198,6 +227,26 @@ export function App() {
         )}
       </section>
 
+      <section style={styles.diagnosticPanel}>
+        <h2 style={styles.heading}>Pemeriksaan koneksi</h2>
+        <p style={styles.body}>Pemeriksaan aman untuk memisahkan masalah jangkauan endpoint dan kecocokan origin. Tidak mengirim token Canva.</p>
+        <button type="button" onClick={runDiagnostics} disabled={busy} style={styles.secondaryButton}>
+          {busy ? "Memeriksa..." : "Periksa koneksi"}
+        </button>
+        {diagnostic && (
+          <div style={styles.diagnosticResults}>
+            <p style={styles.diagnosticLine}>Endpoint backend: <strong>{diagnostic.endpointReachable ? "TERJANGKAU" : "GAGAL"}</strong></p>
+            <p style={styles.diagnosticLine}>CANVA_APP_ID Preview: <strong>{diagnostic.appIdConfigured ? "TERPASANG" : "BELUM TERPASANG"}</strong></p>
+            <p style={styles.diagnosticLine}>KV gambar: <strong>{diagnostic.imageStoreConfigured ? "TERPASANG" : "BELUM TERPASANG"}</strong></p>
+            <p style={styles.diagnosticLine}>Origin Canva dikenali: <strong>{diagnostic.requestOriginRecognizedAsCanva ? "YA" : "TIDAK"}</strong></p>
+            <p style={styles.diagnosticLine}>Origin cocok dengan App ID: <strong>{diagnostic.originMatchesConfiguredApp ? "YA" : "TIDAK"}</strong></p>
+            <p style={styles.diagnosticLine}>Origin terdeteksi: <code>{diagnostic.observedOrigin || "tidak terbaca"}</code></p>
+            <p style={styles.diagnosticLine}>Origin yang diharapkan: <code>{diagnostic.expectedOrigin || "belum tersedia"}</code></p>
+            <p style={styles.diagnosticHint}>{diagnostic.nextCheck}</p>
+          </div>
+        )}
+      </section>
+
       {connected && (
         <section style={styles.imagesPanel}>
           <div style={styles.imagesHeader}>
@@ -248,6 +297,10 @@ const styles: Record<string, React.CSSProperties> = {
   body: { margin: "0 0 14px", color: "#55515d", fontSize: 13, lineHeight: 1.55 },
   button: { width: "100%", minHeight: 44, padding: "11px 14px", border: 0, borderRadius: 10, color: "#ffffff", background: "#6b45c6", fontSize: 13, fontWeight: 700, cursor: "pointer" },
   secondaryButton: { width: "100%", minHeight: 44, padding: "11px 14px", border: "1px solid #d9d4e3", borderRadius: 10, color: "#45385d", background: "#ffffff", fontSize: 13, fontWeight: 700, cursor: "pointer" },
+  diagnosticPanel: { marginTop: 14, padding: 14, border: "1px solid #ece9f1", borderRadius: 14, background: "#fbfaff" },
+  diagnosticResults: { marginTop: 12, padding: 10, borderRadius: 10, background: "#ffffff" },
+  diagnosticLine: { margin: "5px 0", fontSize: 12, lineHeight: 1.45, overflowWrap: "anywhere" },
+  diagnosticHint: { margin: "10px 0 0", paddingTop: 9, borderTop: "1px solid #ece9f1", fontSize: 12, lineHeight: 1.5, color: "#55446f" },
   imagesPanel: { marginTop: 16, padding: 14, border: "1px solid #ece9f1", borderRadius: 14, background: "#ffffff" },
   imagesHeader: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 },
   small: { display: "block", color: "#77717f", fontSize: 11, lineHeight: 1.4 },
