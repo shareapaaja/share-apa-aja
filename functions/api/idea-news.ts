@@ -476,7 +476,7 @@ function json(data:unknown,status=200):Response {
  return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store, max-age=0","CDN-Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 }
 export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
- const url=new URL(request.url),category=(url.searchParams.get("category")||"").toLowerCase(),focus=normalizeText(url.searchParams.get("q")||""),trendContext=(url.searchParams.get("trend")||"").slice(0,1200),trendTopics:string[]=[];
+ const url=new URL(request.url),category=(url.searchParams.get("category")||"").toLowerCase(),focus=normalizeText(url.searchParams.get("q")||""),trendContext=(url.searchParams.get("trend")||"").slice(0,6000),trendTopics:string[]=[];
  let trendItems: TokConnectTrendItem[] = [];
  try {
   const parsed = JSON.parse(trendContext);
@@ -540,10 +540,11 @@ export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
  if (usableCategoryItems < 3 || hasTrendQuery) {
   googleNewsFallbackUsed = true;
   try {
-   const sevenDayItems = await runGoogleNewsFallback("7d");
-   const sevenDayMatches = hasTrendQuery
-    ? sevenDayItems.filter(item => isTrendNewsMatch(item.title + " " + item.summary, smartNewsQuery)).length
-    : sevenDayItems.filter(item => relevance(item, category).relevant).length;
+   await runGoogleNewsFallback("7d");
+   const sevenDayMatches = allItems.filter(item => {
+    const ageHours = (Date.now() - Date.parse(item.publishedAt)) / 3600000;
+    return Number.isFinite(ageHours) && ageHours >= -3 && ageHours <= 168 && (hasTrendQuery ? isTrendNewsMatch(item.title + " " + item.summary, smartNewsQuery) : relevance(item, category).relevant);
+   }).length;
    if (sevenDayMatches < 3 && evergreenCategories.has(category)) {
     allow30DayArchive = true;
     await runGoogleNewsFallback("30d");
