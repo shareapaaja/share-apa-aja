@@ -3,6 +3,7 @@ import { auth } from "@canva/user";
 import { upload, type ImageRef, type VideoRef, type AudioRef } from "@canva/asset";
 import { addPage, addAudioTrack, getCurrentPageMetadata } from "@canva/design";
 import { useFeatureSupport } from "@canva/app-hooks";
+import { CanvaImportPanel } from "../../components/CanvaImportPanel";
 
 type ProductionSummary = { productionId: string; assetCount: number; latestAssetAt: string };
 type SignedAsset = {
@@ -30,6 +31,7 @@ type VisualState = {
   vfxImageUpload?: "pending" | "uploading" | "uploaded" | "unknown";
   vfxAssets?: Record<string, { ref: string; mediaType: "image" | "video"; status: "uploading" | "uploaded" | "unknown" }>;
   pageStatus?: "pending" | "creating" | "created" | "unknown";
+  error?: string;
 };
 type ImportLedger = {
   productionId: string;
@@ -51,7 +53,7 @@ function readLedger(id: string, mixAssetId: string, visualFingerprint: string): 
   try {
     const value = localStorage.getItem(ledgerKey(id));
     const parsed = value ? JSON.parse(value) as ImportLedger : null;
-    if (parsed?.productionId === id && parsed.visual) {
+    if (parsed?.productionId === id && parsed.visual && typeof parsed.visual === "object" && !Array.isArray(parsed.visual)) {
       const sameVisualAssets = parsed.visualFingerprint === visualFingerprint;
       const sameMix = parsed.mixAssetId === mixAssetId;
       return {
@@ -70,7 +72,11 @@ function readLedger(id: string, mixAssetId: string, visualFingerprint: string): 
 }
 function writeLedger(value: ImportLedger) {
   value.updatedAt = new Date().toISOString();
-  localStorage.setItem(ledgerKey(value.productionId), JSON.stringify(value));
+  try {
+    localStorage.setItem(ledgerKey(value.productionId), JSON.stringify(value));
+  } catch {
+    throw new Error("Canva tidak dapat menyimpan ledger pemulihan di penyimpanan lokal. Import dihentikan agar progres tidak hilang atau aset terduplikasi.");
+  }
 }
 function sceneKey(sceneId: string, shotId: string) { return sceneId + "::" + shotId; }
 function visualAssetFingerprint(items: SignedAsset[]): string {
@@ -233,7 +239,7 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
 
   async function runImport() {
     if (!ledger || !productionId || busy) return;
-    if (!audioPreflightReady) { setError(audioPreflightMessage); return; }
+    if (audioSupported && !audioPreflightReady) { setError(audioPreflightMessage); return; }
     if (!pageSupported) {
       setError("Jenis desain Canva ini tidak mendukung pembuatan halaman tetap. Gunakan desain video/presentasi dengan halaman berdimensi tetap.");
       return;
@@ -288,9 +294,12 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
             });
             state.imageRef = result.ref as ImageRef as unknown as string;
             state.imageUpload = "uploaded";
+            state.error = undefined;
             next.visual[key] = { ...state }; save(next);
           } catch (reason) {
-            state.imageUpload = "unknown"; next.visual[key] = { ...state }; save(next);
+            state.imageUpload = "unknown";
+            state.error = reason instanceof Error ? reason.message : "Status upload gambar belum dapat dipastikan.";
+            next.visual[key] = { ...state }; save(next);
             throw reason;
           }
         }
@@ -325,9 +334,11 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
               mediaType,
               status: "uploaded",
             } };
+            state.error = undefined;
             next.visual[key] = { ...state }; save(next);
           } catch (reason) {
             state.vfxAssets = { ...(state.vfxAssets || {}), [asset.id]: { ref: "", mediaType, status: "unknown" } };
+            state.error = reason instanceof Error ? reason.message : "Status upload VFX belum dapat dipastikan.";
             next.visual[key] = { ...state }; save(next);
             throw reason;
           }
@@ -370,10 +381,12 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
             state.pageStatus = "creating"; next.visual[key] = { ...state }; save(next);
             try {
               await addPage({ title: "SAS " + productionId + " · Scene " + group.sceneId + " · Shot " + group.shotId, elements });
-              state.pageStatus = "created"; next.visual[key] = { ...state }; save(next);
+              state.pageStatus = "created"; state.error = undefined; next.visual[key] = { ...state }; save(next);
               await new Promise(resolve => window.setTimeout(resolve, 1100));
             } catch (reason) {
-              state.pageStatus = "unknown"; next.visual[key] = { ...state }; save(next);
+              state.pageStatus = "unknown";
+              state.error = reason instanceof Error ? reason.message : "Status pembuatan halaman belum dapat dipastikan.";
+              next.visual[key] = { ...state }; save(next);
               throw reason;
             }
           }
@@ -421,7 +434,7 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
       const pagesExpected = groups.filter(group => group.image || group.vfx.length > 0).length;
       const pagesCreated = groups.filter(group => next.visual[group.key]?.pageStatus === "created").length;
       const audioRequired = Boolean(fullMix);
-      const audioDone = !audioRequired || next.audioAdd === "added";
+      const audioDone = !audioRequired || !audioSupported || next.audioAdd === "added" || next.audioAdd === "unsupported";
       const complete = pagesCreated >= pagesExpected && audioDone;
       setProgress(complete
         ? "Import selesai: " + pagesCreated + " halaman visual" + (audioRequired ? " dan audio mix" : "") + " sudah tercatat."
@@ -453,12 +466,48 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
         <p style={{ margin: 0, fontSize: 12, color: "#655f6d" }}>Halaman Canva: {pageSupported ? "didukung" : "tidak didukung"} · Audio track: {audioSupported ? "didukung" : "tidak didukung"}</p>
         <p role="status" style={{ margin: 0, fontSize: 12, color: audioPreflightReady ? "#267447" : "#a12622" }}>Preflight Audio: {audioPreflightReady ? "LULUS" : "BELUM LULUS"} · {audioPreflightMessage}</p>
         <p style={{ margin: 0, fontSize: 12, color: "#655f6d" }}>VO: {voiceAssets.length} scene · derived_mix: {fullMixAsset ? (fullMixAsset.durationMs || 0) + " ms" : "belum tersedia"} · Desain: {audioSupported ? "Visual & Audio" : "Visual saja (jenis desain tidak mendukung audio track)"}</p>
-        <button type="button" onClick={() => void runImport()} disabled={busy || !ledger || !assets.length || !pageSupported || !audioPreflightReady} style={buttonStyle}>
-          {busy ? "Mengimpor..." : "Import Semua Scene & Audio Mix ke Canva"}
-        </button>
-        {busy && <progress max={100} value={undefined} style={{ width: "100%" }} />}
-        {progress && <p role="status" style={{ margin: 0, fontSize: 12 }}>{progress}</p>}
-        {error && <p role="alert" style={{ margin: 0, color: "#a12622", fontSize: 12 }}>{error}</p>}
+        {ledger && (
+          <CanvaImportPanel
+            productionTitle={productionId}
+            scenes={groups.map(group => {
+              const state = ledger.visual[group.key] || {};
+              return {
+                key: group.key,
+                sceneId: group.sceneId,
+                shotId: group.shotId,
+                hasImage: Boolean(group.image),
+                imageUploaded: state.imageUpload === "uploaded" && Boolean(state.imageRef),
+                vfxCount: group.vfx.length,
+                vfxUploaded: Object.values(state.vfxAssets || {}).filter(item => item.status === "uploaded").length,
+                pageStatus: state.pageStatus || "pending",
+                error: state.error,
+              };
+            })}
+            progressPercent={(() => {
+              const visualTasks = groups.reduce((sum, group) => sum + (group.image ? 1 : 0) + group.vfx.length + ((group.image || group.vfx.length) ? 1 : 0), 0);
+              const audioTasks = fullMixAsset && audioSupported ? 2 : 0;
+              const total = visualTasks + audioTasks;
+              const doneVisual = groups.reduce((sum, group) => {
+                const state = ledger.visual[group.key] || {};
+                return sum + (state.imageUpload === "uploaded" && state.imageRef ? 1 : 0) +
+                  Object.values(state.vfxAssets || {}).filter(item => item.status === "uploaded").length +
+                  (state.pageStatus === "created" ? 1 : 0);
+              }, 0);
+              const doneAudio = (ledger.audioUpload === "uploaded" ? 1 : 0) + (ledger.audioAdd === "added" ? 1 : 0);
+              return total > 0 ? Math.round(((doneVisual + doneAudio) / total) * 100) : 0;
+            })()}
+            progressLabel={progress || "Siap melanjutkan import dari progres tersimpan."}
+            busy={busy}
+            globalError={error || null}
+            isCompleted={Boolean(ledger && groups.filter(group => group.image || group.vfx.length).every(group => ledger.visual[group.key]?.pageStatus === "created") && (!fullMixAsset || !audioSupported || ledger.audioAdd === "added" || ledger.audioAdd === "unsupported"))}
+            canStart={Boolean(ledger && assets.length && pageSupported && (!audioSupported || audioPreflightReady))}
+            audioSupported={audioSupported}
+            hasDerivedMix={Boolean(fullMixAsset)}
+            audioUploadStatus={ledger.audioUpload || "pending"}
+            audioAddStatus={ledger.audioAdd || "pending"}
+            onStart={() => void runImport()}
+          />
+        )}
         {ledger && <small style={{ color: "#77717f" }}>Ledger tersimpan lokal · terakhir diperbarui {new Date(ledger.updatedAt).toLocaleString()}</small>}
       </div>
     </section>
