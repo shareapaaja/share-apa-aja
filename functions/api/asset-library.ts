@@ -31,7 +31,7 @@ function validStudioKey(request: Request, env: ProductionAssetEnv): boolean {
 }
 
 export const onRequestGet: PagesFunction<ProductionAssetEnv> = async ({ request, env }) => {
-  const origin = request.headers.get("Origin");
+  const origin = request.headers.get("Origin") || request.headers.get("Referer");
   if (!origin || new URL(origin).host !== new URL(request.url).host) {
     return productionAssetJson({ error: "Origin tidak diizinkan." }, 403);
   }
