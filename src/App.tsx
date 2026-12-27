@@ -94,13 +94,16 @@ function CanvaOAuthDiagnostic() {
   </section>;
 }
 
-function CanvaHomeConnect() {
+function CanvaHomeConnect({ onStatusChange }: { onStatusChange: (status: CanvaConnectionStatus) => void }) {
   const [status, setStatus] = useState<CanvaConnectionStatus>({ configured: false, connected: false, canGenerate: false, message: "Memeriksa koneksi Canva..." });
   const [busy, setBusy] = useState(false);
   async function refreshStatus() {    try {      const response = await fetch("/api/canva/status", { cache: "no-store" });      const payload = await response.json() as CanvaConnectionStatus;
       setStatus(payload);
+      onStatusChange(payload);
     } catch {
-      setStatus({ configured: false, connected: false, canGenerate: false, message: "Status Canva tidak dapat diperiksa." });
+      const failedStatus = { configured: false, connected: false, canGenerate: false, message: "Status Canva tidak dapat diperiksa." };
+      setStatus(failedStatus);
+      onStatusChange(failedStatus);
     }
   }
 
@@ -131,7 +134,7 @@ function CanvaHomeConnect() {
   </section>;
 }
 
-function HomePage({ onStart, onLibrary }: { onStart: () => void; onLibrary: () => void }) {
+function HomePage({ onStart, onLibrary, onCanvaStatusChange, canvaStatus, canvaStatusChecked, showCanvaGate, onCloseCanvaGate }: { onStart: () => void; onLibrary: () => void; onCanvaStatusChange: (status: CanvaConnectionStatus) => void; canvaStatus: CanvaConnectionStatus; canvaStatusChecked: boolean; showCanvaGate: boolean; onCloseCanvaGate: () => void }) {
   return <main className="home-page">
     <header className="home-nav wrap">
       <Brand onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} />
@@ -141,8 +144,21 @@ function HomePage({ onStart, onLibrary }: { onStart: () => void; onLibrary: () =
       <div className="home-nav-actions"><button className="back-home" onClick={onLibrary}>Riwayat Naskah</button><button className="nav-cta" onClick={onStart}>Mulai Cari Ide <span>↗</span></button></div>
     </header>
 
-    <CanvaHomeConnect />
+    <CanvaHomeConnect onStatusChange={onCanvaStatusChange} />
     <CanvaOAuthDiagnostic />
+    {showCanvaGate && <div className="canva-gate-backdrop" role="presentation" onMouseDown={onCloseCanvaGate}>
+      <section className="canva-gate-modal" role="dialog" aria-modal="true" aria-labelledby="canva-gate-title" onMouseDown={event => event.stopPropagation()}>
+        <div className="canva-gate-icon">C</div>
+        <span className="eyebrow">KONEKSI WAJIB SEBELUM PRODUKSI</span>
+        <h2 id="canva-gate-title">Hubungkan Canva terlebih dahulu</h2>
+        <p>{!canvaStatusChecked ? "Sedang memeriksa koneksi Canva..." : canvaStatus.message}</p>
+        <p className="canva-gate-note">Fase 1 sampai proses visual membutuhkan koneksi Canva dengan izin image generation aktif. Fase 1 tetap terkunci sampai status ini berhasil diverifikasi.</p>
+        {canvaStatusChecked && canvaStatus.configured
+          ? <a className="button-primary canva-gate-connect" href="/api/canva/connect">{canvaStatus.connected ? "Hubungkan ulang Canva ↗" : "Hubungkan Canva ↗"}</a>
+          : <button className="button-primary canva-gate-connect" disabled>{canvaStatusChecked ? "Canva belum dikonfigurasi" : "Memeriksa koneksi..."}</button>}
+        <button className="back-home canva-gate-close" onClick={onCloseCanvaGate}>Tutup</button>
+      </section>
+    </div>}
 
     <section className="hero wrap" id="beranda">
       <div className="hero-copy">
@@ -1431,19 +1447,47 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
   </div>;
 }export default function App() {
   const [page, setPage] = useState<Page>("home");
+  const [canvaStatus, setCanvaStatus] = useState<CanvaConnectionStatus>({ configured: false, connected: false, canGenerate: false, message: "Memeriksa koneksi Canva..." });
+  const [canvaStatusChecked, setCanvaStatusChecked] = useState(false);
+  const [showCanvaGate, setShowCanvaGate] = useState(false);
   const [voiceSource, setVoiceSource] = useState<{ script: string; duration: number; idea: Idea; category: string; narrativeStyle: string; audioTimeline: VoiceScene[] } | null>(null);
   const [savedIdea, setSavedIdea] = useState<Idea | null>(null);
   const [selectedScript, setSelectedScript] = useState<ScriptRecord | null>(null);
   const [directorSource, setDirectorSource] = useState<{ script: string; duration: number; idea: Idea; audioTimeline: VoiceScene[]; category: string; narrativeStyle: string } | null>(null);
-  function startDiscovery() { setPage("ideas"); window.scrollTo({ top: 0, behavior: "smooth" }); }
+  async function refreshCanvaStatus() {
+    try {
+      const response = await fetch("/api/canva/status", { cache: "no-store" });
+      if (!response.ok) throw new Error("Status Canva tidak dapat diverifikasi.");
+      const payload = await response.json() as CanvaConnectionStatus;
+      setCanvaStatus(payload);
+      setCanvaStatusChecked(true);
+      return payload;
+    } catch {
+      const failedStatus = { configured: false, connected: false, canGenerate: false, message: "Status Canva tidak dapat diverifikasi. Periksa koneksi internet lalu coba lagi." };
+      setCanvaStatus(failedStatus);
+      setCanvaStatusChecked(true);
+      return failedStatus;
+    }
+  }
+  useEffect(() => { void refreshCanvaStatus(); }, []);
+  async function startDiscovery() {
+    setShowCanvaGate(true);
+    setCanvaStatusChecked(false);
+    const status = await refreshCanvaStatus();
+    if (status.connected && status.canGenerate) {
+      setShowCanvaGate(false);
+      setPage("ideas");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
   function openLibrary() { setPage("library"); window.scrollTo({ top: 0, behavior: "smooth" }); }
   function chooseIdea(idea: Idea) { setSavedIdea(idea); setSelectedScript(null); }
   function continueToStory() { if (savedIdea) { setSelectedScript(null); setPage("story"); window.scrollTo({ top: 0, behavior: "smooth" }); } }
   function openSavedScript(record: ScriptRecord) { setSelectedScript(record); setSavedIdea(record.idea as Idea); setPage("story"); window.scrollTo({ top: 0, behavior: "smooth" }); }  function goHome() { setPage("home"); window.scrollTo({ top: 0, behavior: "smooth" }); }
-  if (page === "home") return <HomePage onStart={startDiscovery} onLibrary={openLibrary} />;
+  if (page === "home") return <HomePage onStart={startDiscovery} onLibrary={openLibrary} onCanvaStatusChange={status => { setCanvaStatus(status); setCanvaStatusChecked(true); }} canvaStatus={canvaStatus} canvaStatusChecked={canvaStatusChecked} showCanvaGate={showCanvaGate} onCloseCanvaGate={() => setShowCanvaGate(false)} />;
   if (page === "library") return <ScriptLibrary onHome={goHome} onOpen={openSavedScript} />;
   if (page === "voice" && voiceSource) return <VoiceEngine script={voiceSource.script} duration={voiceSource.duration} idea={voiceSource.idea} category={voiceSource.category} narrativeStyle={voiceSource.narrativeStyle} onBack={() => setPage("story")} onHome={goHome} onDirector={(script, duration, audioTimeline) => { setDirectorSource({ script, duration, idea: voiceSource.idea, audioTimeline, category: voiceSource.category, narrativeStyle: voiceSource.narrativeStyle }); setVoiceSource(current => current ? { ...current, audioTimeline } : current); setPage("director"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />;
   if (page === "director" && directorSource) return <DirectorEngine script={directorSource.script} idea={directorSource.idea} audioTimeline={directorSource.audioTimeline} category={directorSource.category} narrativeStyle={directorSource.narrativeStyle} onBack={() => setPage("voice")} onHome={goHome} />;
-  if (page === "story" && savedIdea) return <StoryEngine key={selectedScript?.id || savedIdea.id} idea={savedIdea} initialRecord={selectedScript} onBack={() => { setPage("ideas"); window.scrollTo({ top: 0, behavior: "smooth" }); }} onHome={goHome} onLibrary={openLibrary} onVoice={(script, duration, category, narrativeStyle) => { setVoiceSource({ script, duration, idea: savedIdea, category, narrativeStyle, audioTimeline: [] }); setPage("voice"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />;
+  if (page === "story" && savedIdea) return <StoryEngine key={selectedScript?.id || savedIdea.id} idea={savedIdea} initialRecord={selectedScript} onBack={startDiscovery} onHome={goHome} onLibrary={openLibrary} onVoice={(script, duration, category, narrativeStyle) => { setVoiceSource({ script, duration, idea: savedIdea, category, narrativeStyle, audioTimeline: [] }); setPage("voice"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />;
   return <IdeaDiscovery onHome={goHome} onSaveIdea={chooseIdea} onContinue={continueToStory} onLibrary={openLibrary} savedIdea={savedIdea} />;
 }
