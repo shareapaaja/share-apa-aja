@@ -498,6 +498,7 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
                 pageStatus: state.pageStatus || "pending",
                 error: state.error,
                 canResolvePageUncertain: state.pageStatus === "unknown" || state.pageStatus === "creating",
+                uploadUncertain: state.imageUpload === "unknown" || state.imageUpload === "uploading" || state.videoUpload === "unknown" || state.videoUpload === "uploading" || state.vfxImageUpload === "unknown" || state.vfxImageUpload === "uploading" || Object.values(state.vfxAssets || {}).some(item => item.status === "unknown" || item.status === "uploading"),
               };
             })}
             progressPercent={(() => {
