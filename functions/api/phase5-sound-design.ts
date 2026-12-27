@@ -82,7 +82,7 @@ KATALOG VFX: ${JSON.stringify(VFX)}
 Aturan:
 - Timeline memakai detik absolut yang sama dengan VO/shot. Jangan mengubah durasi atau timing input.
 - SFX hanya untuk aksen/foley/ambience yang jelas didukung kejadian atau konteks. Maksimal 2 cue per shot. Hindari efek suara dekoratif berlebihan.
-- BGM maksimal 2 lapis untuk seluruh video; pilih satu mood utama. Jangan menutupi VO. Volume saat VO aktif 0.12-0.22; jeda 0.25-0.40.
+- BGM maksimal 1 track utama untuk seluruh video; pilih satu mood utama. Jangan menutupi VO. Volume saat VO aktif 0.12-0.22; jeda 0.25-0.40.
 - VFX maksimal 1-2 instruksi per shot. Pilih efek sederhana; jangan menambah glitch, smoke, flare, atau particles tanpa alasan visual yang nyata.
 - Cue yang terkait shot harus memakai sceneId dan shotId yang benar. BGM global gunakan sceneId:null dan shotId:null.
 - startSec/endSec berada dalam timeline. durationSec realistis. Volume/intensity 0..1.
@@ -95,7 +95,7 @@ ${JSON.stringify(context)}`;
     const raw=typeof response?.response==="string"?response.response:typeof response?.output_text==="string"?response.output_text:"";
     if(!raw)throw new Error("Respons Gemma kosong.");
     const parsed=parseObject(raw);
-    const bgm=normalizeCue(parsed.bgm,BGM,2,timelineEnd,cleanShots);
+    const bgm=normalizeCue(parsed.bgm,BGM,1,timelineEnd,cleanShots);
     const capPerShot=(items:any[],limit:number)=>{const counts=new Map<string,number>();return items.filter(cue=>{if(!cue.shotId)return true;const key=cue.sceneId+":"+cue.shotId;const count=counts.get(key)||0;if(count>=limit)return false;counts.set(key,count+1);return true;});};
     const sfx=capPerShot(normalizeCue(parsed.sfx,SFX,cleanShots.length*2,timelineEnd,cleanShots),2);
     const visualEffects=capPerShot(normalizeCue(parsed.visualEffects,VFX,cleanShots.length*2,timelineEnd,cleanShots),2);
