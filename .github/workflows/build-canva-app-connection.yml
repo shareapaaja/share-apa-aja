@@ -1,0 +1,62 @@
+name: Build Canva App Bundle
+
+on:
+  push:
+    branches:
+      - feat/canva-app-sdk-connection
+    paths:
+      - ".github/workflows/build-canva-app-connection.yml"
+      - "canva-app/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and verify dist/app.js
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: canva-app
+    steps:
+      - name: Checkout Canva connection Preview branch
+        uses: actions/checkout@v4
+        with:
+          ref: feat/canva-app-sdk-connection
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Type-check Canva App
+        run: npm run typecheck
+
+      - name: Build Canva JavaScript bundle
+        run: npm run build
+
+      - name: Verify single bundle and Canva size limit
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s dist/app.js
+          bytes="$(wc -c < dist/app.js | tr -d ' ')"
+          echo "app.js size: ${bytes} bytes"
+          if [ "$bytes" -gt 5242880 ]; then
+            echo "ERROR: app.js exceeds Canva's 5 MB upload limit."
+            exit 1
+          fi
+          echo "Bundle exists and is within the 5 MB limit."
+
+      - name: Upload app.js artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: share-apa-aja-canva-app-diagnostic
+          path: canva-app/dist/app.js
+          if-no-files-found: error
+          retention-days: 7
