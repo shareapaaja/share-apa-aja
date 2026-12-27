@@ -63,8 +63,6 @@ export const onRequestPost: PagesFunction<UploadEnv> = async ({ request, env }) 
       stored: true,
       assetId: stored.id,
       storagePath: stored.storagePath,
-      signedUrl: stored.signedUrl,
-      signedUrlExpiresIn: stored.expiresIn,
       checksumSha256: stored.checksumSha256
     }, 201);
     if (refreshedCookie) response.headers.set("Set-Cookie", refreshedCookie);
