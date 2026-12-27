@@ -120,6 +120,9 @@ export const onRequestPost: PagesFunction<LinkEnv> = async ({ request, env }) =>
       if (library.storage_bucket !== "saa-asset-library" || !library.storage_path || library.file_size_bytes <= 0) {
         throw new Error("Aset pustaka belum memiliki lokasi privat atau ukuran file yang valid.");
       }
+      if (typeof library.metadata?.license !== "string" || !library.metadata.license.trim()) {
+        throw new Error("Aset pustaka belum memiliki catatan lisensi/sumber yang jelas.");
+      }
       if ((item.assetType === "sfx" || item.assetType === "bgm") && !library.mime_type.startsWith("audio/")) {
         throw new Error("SFX/BGM wajib berupa file audio.");
       }
