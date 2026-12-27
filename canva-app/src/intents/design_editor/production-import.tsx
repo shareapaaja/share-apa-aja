@@ -73,6 +73,33 @@ function writeLedger(value: ImportLedger) {
   localStorage.setItem(ledgerKey(value.productionId), JSON.stringify(value));
 }
 function sceneKey(sceneId: string, shotId: string) { return sceneId + "::" + shotId; }
+function visualAssetFingerprint(items: SignedAsset[]): string {
+  return items
+    .filter(item => item.assetType === "image" || item.assetType === "vfx" || item.assetType === "visual_effect")
+    .map(item => {
+      if (item.assetType === "image") return "image:" + item.id;
+      const metadata = item.metadata || {};
+      const visualConfig = {
+        effectId: metadata.effectId,
+        startMs: metadata.startMs,
+        durationMs: metadata.durationMs,
+        opacity: metadata.opacity,
+        blendMode: metadata.blendMode,
+        loop: metadata.loop,
+        fit: metadata.fit,
+      };
+      return [
+        item.assetType,
+        item.libraryAssetId || item.id,
+        item.sceneId || "",
+        item.shotId || "",
+        item.cueIndex || 1,
+        JSON.stringify(visualConfig),
+      ].join(":");
+    })
+    .sort()
+    .join("||");
+}
 
 export function ProductionImportPanel({ connected }: { connected: boolean }) {
   const isSupported = useFeatureSupport();
@@ -181,7 +208,7 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
       const loadedAssets = payload.assets || [];
       setAssets(loadedAssets);
       const loadedMix = loadedAssets.find(item => (item.assetType === "derived_mix" || item.assetType === "audio_mix") && !item.sceneId);
-      const visualFingerprint = loadedAssets.filter(item => item.assetType === "image" || item.assetType === "vfx" || item.assetType === "visual_effect").map(item => item.id).sort().join("|");
+      const visualFingerprint = visualAssetFingerprint(loadedAssets);
       let previousLedger: ImportLedger | null = null;
       try {
         const previousLedgerRaw = localStorage.getItem(ledgerKey(id));
@@ -218,7 +245,7 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
         throw new Error("Canva tidak memberikan dimensi halaman tetap untuk desain ini.");
       }
       const { width, height } = pageMeta.dimensions;
-      const visualFingerprint = assets.filter(item => item.assetType === "image" || item.assetType === "vfx" || item.assetType === "visual_effect").map(item => item.id).sort().join("|");
+      const visualFingerprint = visualAssetFingerprint(assets);
       let next = readLedger(productionId, fullMixAsset?.id || "", visualFingerprint);
       const total = groups.length;
       let count = 0;
