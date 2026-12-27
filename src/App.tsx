@@ -233,8 +233,19 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
     if (!savedIdea || isAnalyzingIdea || savedIdea.creativeBrief) return;
     setIsAnalyzingIdea(true); setAnalysisError("");
     try {
-      const response = await fetch("/api/idea-analyze", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ idea: { ...savedIdea, evidenceUrl: savedIdea.evidenceUrl || savedIdea.articleUrl || savedIdea.url || savedIdea.link, articleUrl: savedIdea.sourceType === "trend" ? savedIdea.articleUrl || savedIdea.url || savedIdea.link : savedIdea.evidenceUrl || savedIdea.articleUrl || savedIdea.url || savedIdea.link, url: savedIdea.sourceType === "trend" ? savedIdea.articleUrl || savedIdea.url || savedIdea.link : savedIdea.evidenceUrl || savedIdea.articleUrl || savedIdea.url || savedIdea.link, sourceExcerpt: savedIdea.sourceExcerpt || savedIdea.summary, sourcePublisher: savedIdea.source }, sourceText, durationSeconds: 120 }) });
-      const payload = await response.json() as { brief?: IdeaBrief; error?: string; research?: { selectedArticleUrlProvided?: boolean; selectedIdeaSourceType?: string; selectedArticleHost?: string; searchResultsCount?: number; sourcesFound?: number; fetchableArticles?: number; sourcesReadCount?: number; failedReads?: number; searchDiagnostics?: string[]; readDiagnostics?: string[]; coreSearchQuery?: string; researchMode?: string; riskReason?: string; requiredIndependentSources?: number } };
+      const response = await fetch("/api/idea-analyze", { method: "POST", headers: { "content-type": "application/json", "accept": "application/json" }, cache: "no-store", body: JSON.stringify({ idea: { ...savedIdea, evidenceUrl: savedIdea.evidenceUrl || savedIdea.articleUrl || savedIdea.url || savedIdea.link, articleUrl: savedIdea.sourceType === "trend" ? savedIdea.articleUrl || savedIdea.url || savedIdea.link : savedIdea.evidenceUrl || savedIdea.articleUrl || savedIdea.url || savedIdea.link, url: savedIdea.sourceType === "trend" ? savedIdea.articleUrl || savedIdea.url || savedIdea.link : savedIdea.evidenceUrl || savedIdea.articleUrl || savedIdea.url || savedIdea.link, sourceExcerpt: savedIdea.sourceExcerpt || savedIdea.summary, sourcePublisher: savedIdea.source }, sourceText, durationSeconds: 120 }) });
+      const responseText = await response.text();
+      let payload: { brief?: IdeaBrief; error?: string; research?: { selectedArticleUrlProvided?: boolean; selectedIdeaSourceType?: string; selectedArticleHost?: string; searchResultsCount?: number; sourcesFound?: number; fetchableArticles?: number; sourcesReadCount?: number; failedReads?: number; searchDiagnostics?: string[]; readDiagnostics?: string[]; coreSearchQuery?: string; researchMode?: string; riskReason?: string; requiredIndependentSources?: number } };
+      try {
+        payload = JSON.parse(responseText);
+      } catch {
+        const contentType = response.headers.get("content-type") || "tidak diketahui";
+        const requestId = response.headers.get("cf-ray") || response.headers.get("x-request-id") || "tidak tersedia";
+        const htmlResponse = /^\s*(?:<!doctype\s+html|<html)/i.test(responseText);
+        throw new Error(htmlResponse
+          ? "Idea Engine menerima halaman HTML, bukan JSON (HTTP " + response.status + "; Content-Type: " + contentType + "; Ray ID: " + requestId + "). Kemungkinan endpoint API tidak terjangkau atau terjadi error di server."
+          : "Respons Idea Engine bukan JSON yang valid (HTTP " + response.status + "; Content-Type: " + contentType + "; Ray ID: " + requestId + ").");
+      }
       if (!response.ok || !payload.brief) {
         const diagnostics = payload.research;
         const detail = diagnostics ? [
