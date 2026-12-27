@@ -497,7 +497,7 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
                 vfxUploaded: Object.values(state.vfxAssets || {}).filter(item => item.status === "uploaded").length,
                 pageStatus: state.pageStatus || "pending",
                 error: state.error,
-                canResolvePageUncertain: state.pageStatus === "unknown" || state.pageStatus === "creating",
+                canResolvePageUncertain: (state.pageStatus === "unknown" || state.pageStatus === "creating") && !(state.imageUpload === "unknown" || state.imageUpload === "uploading" || Object.values(state.vfxAssets || {}).some(item => item.status === "unknown" || item.status === "uploading")),
                 uploadUncertain: state.imageUpload === "unknown" || state.imageUpload === "uploading" || state.videoUpload === "unknown" || state.videoUpload === "uploading" || state.vfxImageUpload === "unknown" || state.vfxImageUpload === "uploading" || Object.values(state.vfxAssets || {}).some(item => item.status === "unknown" || item.status === "uploading"),
               };
             })}
