@@ -1014,15 +1014,44 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
           cameraMovement: shot.cameraMovement
         })
       });
-      const response = await fetch("/api/production-assets/upload?" + query.toString(), {
-        method: "POST",
-        headers: { "Content-Type": file.type, "X-Studio-Upload-Key": uploadKey },
-        body: file
-      });
-      const payload = await response.json() as { stored?: boolean; assetId?: string; signedUrl?: string; expiresAt?: string; error?: string };
+      const endpoint = "/api/production-assets/upload";
+      let healthResponse: Response;
+      try {
+        healthResponse = await fetch(endpoint, { method: "GET", credentials: "same-origin", cache: "no-store" });
+      } catch (networkError) {
+        throw new Error("Endpoint upload tidak dapat dijangkau dari browser. Kemungkinan koneksi jaringan atau Cloudflare Access masih memblokir jalur upload. Buka ulang domain Preview terbaru lalu coba lagi.");
+      }
+      const healthText = await healthResponse.text();
+      let health: { ready?: boolean; storageConfigured?: boolean; uploadKeyConfigured?: boolean } = {};
+      try { health = JSON.parse(healthText) as typeof health; } catch { /* Access/login HTML or proxy response */ }
+      if (!healthResponse.ok || !health.ready) {
+        if (!healthResponse.ok && !healthText.trim().startsWith("{")) {
+          throw new Error("Endpoint upload menerima halaman non-JSON (HTTP " + healthResponse.status + "). Cloudflare Access mungkin masih mengalihkan permintaan.");
+        }
+        if (!health.storageConfigured) throw new Error("Konfigurasi Supabase Storage Preview belum lengkap. Periksa SUPABASE_URL dan SUPABASE_SECRET_KEY.");
+        if (!health.uploadKeyConfigured) throw new Error("Kunci upload belum dikonfigurasi di Cloudflare Pages Preview (STUDIO_UPLOAD_PASSWORD).");
+        throw new Error("Endpoint upload belum siap (HTTP " + healthResponse.status + ").");
+      }
+      let response: Response;
+      try {
+        response = await fetch(endpoint + "?" + query.toString(), {
+          method: "POST",
+          credentials: "same-origin",
+          cache: "no-store",
+          headers: { "Content-Type": file.type, "X-Studio-Upload-Key": uploadKey },
+          body: file
+        });
+      } catch {
+        throw new Error("Koneksi POST upload terputus sebelum server memberi respons. Periksa jaringan atau aturan Cloudflare Access untuk /api/production-assets/upload.");
+      }
+      const responseText = await response.text();
+      let payload: { stored?: boolean; assetId?: string; signedUrl?: string; expiresAt?: string; error?: string } = {};
+      try { payload = JSON.parse(responseText) as typeof payload; } catch {
+        throw new Error("Server upload mengirim respons non-JSON (HTTP " + response.status + "). Kemungkinan permintaan dialihkan atau diblokir sebelum mencapai Pages Function.");
+      }
       if (!response.ok || !payload.stored || !payload.assetId || !payload.signedUrl) {
         if (response.status === 401) setPhase5StudioUploadKey("");
-        throw new Error(payload.error || "Upload manual belum berhasil disimpan.");
+        throw new Error(payload.error || "Upload manual belum berhasil disimpan (HTTP " + response.status + ").");
       }
       setProject(current => current ? {
         ...current,
