@@ -1465,3 +1465,83 @@ button:focus-visible,a:focus-visible,input:focus-visible{
  .phase4-approval-bar{bottom:5px;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px}
  .phase4-approval-bar>div{grid-column:1/-1}.phase4-approval-bar button{min-height:46px;padding:10px 8px;font-size:11px}
 }
+
+
+/* Phase 4/5 separation and mobile-first studio polish */
+.director-phase-switch{position:sticky;top:6px;z-index:18;padding:8px;border:1px solid rgba(255,255,255,.16);border-radius:16px;background:rgba(31,8,18,.94);backdrop-filter:blur(18px);box-shadow:0 12px 30px rgba(0,0,0,.24)}
+.director-phase-switch button{flex:1;min-width:0;justify-content:center;min-height:46px;background:#24131b;border:1px solid #49303a;color:#e8dce2;box-shadow:none}
+.director-phase-switch button.active{background:linear-gradient(135deg,#9b3158,#5b1734);border-color:#d38aa6;color:#fff;box-shadow:0 5px 18px rgba(154,49,88,.25)}
+.director-engine-page .director-main{width:min(1160px,calc(100% - 40px));min-width:0}
+.director-engine-page .director-main>*{min-width:0}
+.director-engine-page .director-intro{margin-bottom:18px}
+.director-engine-page .director-source-panel,.director-engine-page .director-generate-panel{width:100%;min-width:0}
+.phase4-studio{width:100%;min-width:0;max-width:none;gap:14px;margin:16px 0 90px;color:#f4eaf0}
+.phase4-studio-header,.phase4-shot-editor{min-width:0;border:1px solid #49303a;background:linear-gradient(145deg,rgba(43,20,31,.98),rgba(25,13,20,.98));color:#f4eaf0;box-shadow:0 16px 36px rgba(0,0,0,.24)}
+.phase4-studio-header h2,.phase4-shot-heading h3{color:#fff}
+.phase4-studio-header p,.phase4-shot-heading span,.phase4-shot-meta,.phase4-approval-bar small,.phase4-note{color:#c7b4be}
+.phase4-kicker{color:#e6ad76}
+.phase4-stats b{background:#422033;color:#f6dbe6;border:1px solid #633149}
+.phase4-queue-controls{justify-content:flex-start}
+.phase4-countdown{background:#432a1b;color:#ffd39a}
+.phase4-scene-tabs{width:100%;padding:2px 1px 8px}
+.phase4-scene-tabs button{background:#26151e;border-color:#50303e;color:#e9dce2}
+.phase4-scene-tabs button.active{background:#742442;border-color:#d18aa5;color:#fff}
+.phase4-scene-tabs button span{color:#e3b6c7}
+.phase4-studio-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start;width:100%;min-width:0}
+.phase4-shot-list{display:flex;gap:8px;overflow-x:auto;overscroll-behavior-inline:contain;scroll-snap-type:x proximity;padding:2px 1px 8px;scrollbar-width:none}
+.phase4-shot-list::-webkit-scrollbar{display:none}
+.phase4-shot-tab{flex:0 0 auto;min-width:112px;max-width:180px;scroll-snap-align:start;padding:11px 13px;background:#21131b;border-color:#50303e;color:#f3e8ed}
+.phase4-shot-tab span{color:#cdb7c2}
+.phase4-shot-tab.active{background:#6d203d;border-color:#d28ca6;box-shadow:0 0 0 2px rgba(210,140,166,.15)}
+.phase4-shot-editor{display:grid;gap:14px;width:100%;padding:clamp(14px,2.4vw,22px);border-radius:18px}
+.phase4-preview{width:min(100%,360px);max-height:640px;background:#100a0e;border:1px solid #573344}
+.phase4-empty{color:#c8b8c1}
+.phase4-prompt-editor label{color:#e8d9e1}
+.phase4-prompt-editor p{background:#24151e;color:#f1e5eb;border:1px solid #49303a}
+.phase4-prompt-editor textarea{background:#160d12;color:#fff;border-color:#684052}
+.phase4-shot-meta{overflow-wrap:anywhere}
+.phase4-secondary,.phase4-upload{background:#30202a;color:#f3e7ed;border:1px solid #654454}
+.phase4-primary{background:linear-gradient(135deg,#a43b63,#6c1d3d);color:#fff}
+.phase4-approve,.phase4-approve-all{background:linear-gradient(135deg,#25845b,#17613f);color:#fff}
+.phase4-canva{background:#352d58;color:#eeeaff;border:1px solid #655a9d}
+.phase4-stop{background:#8e2b2b;color:#fff}
+.phase4-json{border-color:#553644;background:#1c1117;color:#f0e4ea}
+.phase4-json summary{color:#f5e8ee}
+.phase4-json pre{color:#d8c6cf}
+.phase4-approval-bar{position:sticky;bottom:8px;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:9px;border-color:#614052;background:rgba(30,12,21,.96);color:#fff;box-shadow:0 12px 32px rgba(0,0,0,.38)}
+.phase4-approval-bar>div{min-width:0}
+.phase4-approval-bar strong{color:#fff}
+.phase4-saved-note{background:#173d2d;color:#baf2d4}
+.phase4-notice{background:#32202b;color:#f4dce7;border:1px solid #614052}
+.phase4-error{background:#471d25;color:#ffd6d8}
+.director-phase5-panel{width:100%;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+.director-phase5-panel>div,.director-phase5-mixer,.director-phase5-library-upload{min-width:0}
+.director-phase5-mixer{width:100%;max-width:100%;overflow:hidden}
+.director-phase5-library-upload{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.director-phase5-library-upload>strong,.director-phase5-library-upload>button,.director-phase5-library-upload>small{grid-column:1/-1}
+.director-phase5-library-upload .field-label{min-width:0}
+.director-phase5-library-upload input,.director-phase5-library-upload select{width:100%;max-width:100%;min-width:0}
+.director-phase5-export{display:flex;justify-content:flex-end;margin:18px 0 30px}
+.director-phase5-export button{min-height:46px}
+@media(max-width:760px){
+ .director-engine-page .director-main{width:calc(100% - 22px);padding-top:12px}
+ .director-phase-switch{top:4px;margin-inline:-2px}
+ .director-phase-switch button{min-width:0;padding:9px 7px;font-size:10px;white-space:normal}
+ .phase4-studio-header{grid-template-columns:1fr;padding:14px}
+ .phase4-queue-controls{display:grid;grid-template-columns:1fr;width:100%}
+ .phase4-queue-controls>*{width:100%;min-height:42px}
+ .phase4-studio-layout{grid-template-columns:minmax(0,1fr)}
+ .phase4-shot-list{display:flex;width:100%;margin:0}
+ .phase4-shot-tab{flex:0 0 118px;min-width:118px;min-height:64px}
+ .phase4-shot-editor{padding:13px}
+ .phase4-preview{width:min(100%,330px)}
+ .phase4-main-actions{display:grid;grid-template-columns:1fr 1fr}
+ .phase4-main-actions>*{min-width:0;min-height:44px}
+ .phase4-main-actions .phase4-approve{grid-column:1/-1}
+ .phase4-approval-bar{grid-template-columns:1fr 1fr;bottom:max(6px,env(safe-area-inset-bottom));padding:9px}
+ .phase4-approval-bar>div{grid-column:1/-1}
+ .phase4-approval-bar button{min-width:0;min-height:44px;font-size:10px;padding:9px 6px}
+ .director-phase5-library-upload{grid-template-columns:minmax(0,1fr)}
+ .director-phase5-library-upload>strong,.director-phase5-library-upload>button,.director-phase5-library-upload>small{grid-column:auto}
+ .director-phase5-export button{width:100%}
+}
