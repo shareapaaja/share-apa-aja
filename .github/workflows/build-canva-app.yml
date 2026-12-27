@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/canva-app-sdk
+      - feat/canva-app-sdk-connection
     paths:
       - ".github/workflows/build-canva-app.yml"
       - "canva-app/**"
@@ -24,7 +25,7 @@ jobs:
       - name: Checkout Preview branch
         uses: actions/checkout@v4
         with:
-          ref: feat/canva-app-sdk
+          ref: feat/canva-app-sdk-connection
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
