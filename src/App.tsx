@@ -535,16 +535,20 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
   const [error, setError] = useState("");
   const [handoffStatus, setHandoffStatus] = useState("");
   const [batchProgress, setBatchProgress] = useState({ completed: 0, total: 0, failed: 0 });
+  const [isStoringAllVo, setIsStoringAllVo] = useState(false);
+  const [storageProgress, setStorageProgress] = useState({ completed: 0, total: 0, failed: 0 });
   const [batchWaitSeconds, setBatchWaitSeconds] = useState(0);
   const [batchWaitReason, setBatchWaitReason] = useState("");
-  const audioReady = scenes.length > 0 && scenes.every(scene => Boolean(scene.audioDataUrl) && Boolean(scene.storageAssetId) && scene.status === "ready");
+  const audioGeneratedReady = scenes.length > 0 && scenes.every(scene => Boolean(scene.audioDataUrl));
+  const audioStoredReady = audioGeneratedReady && scenes.every(scene => Boolean(scene.storageAssetId));
+  const audioReady = audioGeneratedReady && audioStoredReady;
   const reviewReady = scenes.every(scene => !scene.needsReview || Boolean(scene.reviewAcknowledged));
   const totalAudio = scenes.reduce((sum, scene) => sum + (scene.audioDurationSec || 0), 0);
   const transitionCount = Math.max(0, scenes.length - 1);
   const transitionBuffer = transitionCount * 0.5;
   const closingBuffer = scenes.length > 0 ? 1.0 : 0;
   const estimatedVideoDuration = totalAudio + transitionBuffer + closingBuffer;
-  const isBusy = isGeneratingAll || isDirecting || renderingSceneIds.length > 0;
+  const isBusy = isGeneratingAll || isDirecting || isStoringAllVo || renderingSceneIds.length > 0;
 
   async function persistVoiceScene(scene: VoiceScene): Promise<string> {
     if (!scene.audioDataUrl) throw new Error("Data audio VO tidak tersedia di browser.");
@@ -617,21 +621,6 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
     if (!scene) return false;
     setRenderingSceneIds(current => current.includes(sceneId) ? current : [...current, sceneId]);
     setApproved(false);
-    if (scene.audioDataUrl && !scene.storageAssetId) {
-      try {
-        const assetId = await persistVoiceScene(scene);
-        setScenes(current => current.map(item => item.sceneId === sceneId ? { ...item, storageAssetId: assetId, status: "ready", errorMessage: undefined } : item));
-        setHandoffStatus(`VO Scene ${sceneId} berhasil disimpan ke Supabase Storage.`);
-        return true;
-      } catch (reason) {
-        const message = reason instanceof Error ? reason.message : "VO gagal disimpan ke Supabase.";
-        setScenes(current => current.map(item => item.sceneId === sceneId ? { ...item, status: "error", errorMessage: message } : item));
-        setError(message);
-        return false;
-      } finally {
-        setRenderingSceneIds(current => current.filter(id => id !== sceneId));
-      }
-    }
     setScenes(current => current.map(item => item.sceneId === sceneId ? { ...item, audioDataUrl: undefined, audioDurationSec: undefined, sceneDurationSec: undefined, storageAssetId: undefined, reviewAcknowledged: false, status: "generating", errorMessage: undefined } : item));
     let lastMessage = "";
     try {
@@ -652,18 +641,8 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
             throw new Error(payload.error || `ElevenLabs TTS belum berhasil membuat audio untuk Scene ${sceneId}.`);
           }
           const rendered = payload.scenes[0];
-          setScenes(current => current.map(item => item.sceneId === sceneId ? { ...item, ...rendered, storageAssetId: undefined, status: "storing", errorMessage: undefined } : item));
-          try {
-            const assetId = await persistVoiceScene(rendered as VoiceScene);
-            setScenes(current => current.map(item => item.sceneId === sceneId ? { ...item, ...rendered, storageAssetId: assetId, status: "ready", errorMessage: undefined } : item));
-            setHandoffStatus(`VO Scene ${sceneId} tersimpan aman di Supabase Storage.`);
-            return true;
-          } catch (storageError) {
-            const message = storageError instanceof Error ? storageError.message : "VO berhasil dibuat tetapi gagal disimpan ke Supabase.";
-            setScenes(current => current.map(item => item.sceneId === sceneId ? { ...item, ...rendered, storageAssetId: undefined, status: "error", errorMessage: message } : item));
-            setError(message);
-            return false;
-          }
+          setScenes(current => current.map(item => item.sceneId === sceneId ? { ...item, ...rendered, storageAssetId: undefined, status: "ready", errorMessage: undefined } : item));
+          return true;
         } catch (reason) {
           lastMessage = reason instanceof Error ? reason.message : `Gagal membuat audio Scene ${sceneId}.`;
           if (/HTTP 429|RESOURCE_EXHAUSTED|rate limit|retry in/i.test(lastMessage) && attempt < 2) {
@@ -707,6 +686,40 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
       setIsGeneratingAll(false);
     }
   }
+  async function storeAllVo() {
+    if (!audioGeneratedReady || isStoringAllVo || isBusy) return;
+    const pending = scenes.filter(scene => scene.audioDataUrl && !scene.storageAssetId);
+    if (!pending.length) return;
+    setIsStoringAllVo(true);
+    setStorageProgress({ completed: 0, total: pending.length, failed: 0 });
+    setError("");
+    let completed = 0;
+    let failed = 0;
+    try {
+      for (const scene of pending) {
+        try {
+          const assetId = await persistVoiceScene(scene);
+          setScenes(current => current.map(item => item.sceneId === scene.sceneId
+            ? { ...item, storageAssetId: assetId, errorMessage: undefined }
+            : item));
+        } catch (reason) {
+          failed += 1;
+          const message = reason instanceof Error ? reason.message : "VO gagal disimpan ke Supabase.";
+          setScenes(current => current.map(item => item.sceneId === scene.sceneId
+            ? { ...item, errorMessage: message }
+            : item));
+        }
+        completed += 1;
+        setStorageProgress({ completed, total: pending.length, failed });
+      }
+      setHandoffStatus(failed === 0
+        ? `Semua ${pending.length} file VO berhasil dikirim ke Supabase Storage.`
+        : `${completed - failed} file tersimpan; ${failed} file gagal. Ulangi penyimpanan untuk mengirim file yang gagal saja.`);
+    } finally {
+      setIsStoringAllVo(false);
+    }
+  }
+
   function approveVo() {
     if (!audioReady || !reviewReady || isBusy) return;
     setApproved(true);
@@ -736,7 +749,12 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
         <section className="voice-action-panel voice-tts-panel"><div><span className="eyebrow">STEP 3B · ELEVENLABS TTS</span><h2>Generate seluruh voice-over</h2><p>Satu tombol menjalankan antrean otomatis satu per satu dengan jeda aman antarpermintaan. Jika ElevenLabs mengirim HTTP 429 dengan waktu tunggu, sistem membaca petunjuk retry dan mencoba ulang scene yang sama. Scene yang sudah berhasil tidak dibuat ulang. Model: eleven_multilingual_v2. Peran, arahan scene, dan arahan per kalimat dirangkum menjadi satu profil voice settings per scene; rate diterapkan melalui speed; jeda SSML dimasukkan ke file audio. Multilingual v2 tidak memberi kontrol pitch langsung, sehingga karakter pitch mengikuti Voice ID.</p></div></section>
         <section className="voice-summary"><div><strong>{scenes.length}</strong><span>SCENE</span></div><div><strong>{scenes.filter(scene => Boolean(scene.audioDataUrl)).length}/{scenes.length}</strong><span>VO BERHASIL</span></div><div><strong>{totalAudio.toFixed(2)}s</strong><span>TOTAL DURASI VO</span></div></section>
         <section className="voice-batch-actions">
-          <button className="button-primary" onClick={generateAllVo} disabled={isBusy || audioReady}>{isGeneratingAll ? "Sedang generate semua VO..." : audioReady ? "Semua VO berhasil dibuat ✓" : scenes.some(scene => scene.audioDataUrl) ? "Lanjutkan Generate VO yang belum selesai" : "Generate Semua VO ♫"}</button>
+          <button className="button-primary" onClick={generateAllVo} disabled={isBusy || audioGeneratedReady}>{isGeneratingAll ? "Sedang generate semua VO..." : audioGeneratedReady ? "Semua VO berhasil dibuat ✓" : scenes.some(scene => scene.audioDataUrl) ? "Lanjutkan Generate VO yang belum selesai" : "Generate Semua VO ♫"}</button>
+          {audioGeneratedReady && <div className="voice-storage-batch">
+            <div><strong>{audioStoredReady ? "Semua VO sudah tersimpan di Supabase" : "Semua VO selesai dibuat · Siap dikirim sekaligus"}</strong><p>{audioStoredReady ? "Seluruh file VO dan metadata sudah tersimpan." : "Satu klik akan mengirim semua file VO dari seluruh scene. Audio tidak akan di-generate ulang."}</p></div>
+            <button className="button-primary" onClick={storeAllVo} disabled={isBusy || audioStoredReady}>{isStoringAllVo ? "Mengirim semua VO..." : audioStoredReady ? "Semua VO Tersimpan ✓" : storageProgress.failed > 0 ? "Ulangi Simpan VO yang Gagal" : "Simpan Semua VO ke Supabase"}</button>
+            {isStoringAllVo && <div className="voice-batch-progress"><div className="voice-batch-progress-copy"><strong>Upload {storageProgress.completed}/{storageProgress.total}</strong><span>{storageProgress.failed} gagal</span></div><progress value={storageProgress.completed} max={Math.max(1, storageProgress.total)} /></div>}
+          </div>}
           {isGeneratingAll && <div className="voice-batch-progress"><div className="voice-batch-progress-copy"><strong>Progres {batchProgress.completed}/{batchProgress.total}</strong><span>{batchProgress.failed} gagal</span></div><progress value={batchProgress.completed} max={Math.max(1, batchProgress.total)} /></div>}
           {batchWaitSeconds > 0 && <div className="voice-rate-limit-notice" role="status"><strong>{batchWaitReason}</strong><span>Melanjutkan otomatis dalam {batchWaitSeconds} detik…</span></div>}
         </section>
@@ -747,7 +765,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
           <div className="voice-delivery"><span>PERAN: {scene.role || scene.narrativeRole || "scene"}</span><span>ARAHAN: {scene.voice_direction}</span><span>GAYA: {scene.deliveryStyle}</span><span>RATE: {scene.speakingRate.toFixed(2)}×</span><span>PITCH: mengikuti karakter Voice ID (tanpa kontrol langsung)</span>{scene.appliedVoiceSettings && <span>VOICE SETTINGS: {scene.appliedVoiceSettings.profile} · stability {scene.appliedVoiceSettings.stability.toFixed(2)} · style {scene.appliedVoiceSettings.style.toFixed(2)} · speed {scene.appliedVoiceSettings.speed.toFixed(2)}</span>}<span>VOICE: {scene.voiceName}</span><span>JEDA: {scene.pauseAfterSec.toFixed(2)}s</span></div>
           <details className="voice-json-details"><summary>Lihat JSON lengkap untuk ElevenLabs TTS</summary><pre>{JSON.stringify({ ...scene, audioDataUrl: undefined }, null, 2)}</pre></details>
           {scene.needsReview && <><div className="voice-error">Perlu pemeriksaan fonetik: {(scene.reviewNotes || []).join(" · ") || "Dengarkan hasil audio untuk memastikan pelafalan istilah."}</div><label className="voice-review-ack"><input type="checkbox" checked={Boolean(scene.reviewAcknowledged)} onChange={event => { setApproved(false); setScenes(current => current.map(item => item.sceneId === scene.sceneId ? { ...item, reviewAcknowledged: event.target.checked } : item)); }} disabled={!scene.audioDataUrl || isBusy || approved} /><span>Saya sudah mendengarkan dan memeriksa pelafalan scene ini.</span></label></>}
-          {scene.audioDataUrl ? <><audio controls preload="metadata" src={scene.audioDataUrl} onLoadedMetadata={event => syncBrowserDuration(scene.sceneId, event.currentTarget.duration)} /><small>Durasi aktual {scene.audioDurationSec?.toFixed(2)} detik</small><button className="back-home voice-revision-button" onClick={() => generateOneScene(scene.sceneId)} disabled={isBusy || approved || Boolean(scene.storageAssetId)}>{scene.storageAssetId ? "✓ VO Tersimpan di Supabase" : "Simpan VO ke Supabase"}</button><button className="back-home voice-revision-button" onClick={() => generateOneScene(scene.sceneId)} disabled={isBusy || approved}>↻ Revisi VO Scene {String(scene.sceneId).padStart(2,"0")}</button></> : <small className="voice-pending">{scene.status === "generating" ? "Sedang membuat audio..." : scene.status === "error" ? "Generate VO scene ini gagal." : "Menunggu Generate Semua VO..."}</small>}{scene.status === "error" && <><div className="voice-scene-error-detail"><strong>Pesan kegagalan:</strong><span>{scene.errorMessage || "Penyebab belum tersedia dari server."}</span></div><button className="back-home voice-retry-button" onClick={() => generateOneScene(scene.sceneId)} disabled={isBusy || approved}>↻ Ulangi Generate VO Scene {String(scene.sceneId).padStart(2,"0")}</button></>}
+          {scene.audioDataUrl ? <><audio controls preload="metadata" src={scene.audioDataUrl} onLoadedMetadata={event => syncBrowserDuration(scene.sceneId, event.currentTarget.duration)} /><small>Durasi aktual {scene.audioDurationSec?.toFixed(2)} detik · {scene.storageAssetId ? "✓ Tersimpan di Supabase" : "Menunggu pengiriman batch ke Supabase"}</small><button className="back-home voice-revision-button" onClick={() => generateOneScene(scene.sceneId)} disabled={isBusy || approved}>↻ Revisi VO Scene {String(scene.sceneId).padStart(2,"0")}</button></>} : <small className="voice-pending">{scene.status === "generating" ? "Sedang membuat audio..." : scene.status === "error" ? "Generate VO scene ini gagal." : "Menunggu Generate Semua VO..."}</small>}{scene.status === "error" && <><div className="voice-scene-error-detail"><strong>Pesan kegagalan:</strong><span>{scene.errorMessage || "Penyebab belum tersedia dari server."}</span></div><button className="back-home voice-retry-button" onClick={() => generateOneScene(scene.sceneId)} disabled={isBusy || approved}>↻ Ulangi Generate VO Scene {String(scene.sceneId).padStart(2,"0")}</button></>}
         </article>)}</section>
         {handoffStatus && <div className="director-handoff-note" role="status">{handoffStatus}</div>}
         {audioReady && <section className="voice-handoff">
