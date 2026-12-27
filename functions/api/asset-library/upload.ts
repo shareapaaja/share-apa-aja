@@ -1,7 +1,7 @@
 import {
   productionAssetJson,
   type ProductionAssetEnv,
-} from "../lib/production-assets";
+} from "../../lib/production-assets";
 
 const BUCKET = "saa-asset-library";
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
