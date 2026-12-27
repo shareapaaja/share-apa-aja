@@ -1532,6 +1532,13 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
           asset_required: true,
           instructions: phase5Blueprint?.visualEffects || []
         },
+        derivedMix: {
+          status: phase5MixAssetId ? "stored_in_supabase" : "stale_or_asset_required",
+          asset_required: !phase5MixAssetId,
+          storageAssetId: phase5MixAssetId || null,
+          durationMs: phase5MixDurationMs || null,
+          mimeType: phase5MixAssetId ? "audio/wav" : null
+        },
         phase5: phase5Blueprint ? {
           schema: phase5Blueprint.schema,
           schemaVersion: phase5Blueprint.schemaVersion,
@@ -1548,12 +1555,13 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         ...visualTracks.map(item => ({ type: "visual", fileName: item.media.fileName, status: item.media.status })),
         { type: "bgm", fileName: null, status: phase5Blueprint?.bgm.length ? "cue_ready_asset_required" : "asset_required" },
         { type: "sfx", fileName: null, status: phase5Blueprint?.sfx.length ? "cue_ready_asset_required" : "asset_required" },
-        { type: "visual_effects", fileName: null, status: phase5Blueprint?.visualEffects.length ? "cue_ready_asset_required" : "asset_required" }
+        { type: "visual_effects", fileName: null, status: phase5Blueprint?.visualEffects.length ? "cue_ready_asset_required" : "asset_required" },
+        { type: "derived_mix", fileName: phase5MixAssetId ? "DERIVED_MIX.wav" : null, status: phase5MixAssetId ? "stored_in_supabase" : "stale_or_asset_required" }
       ],      handoffInstructions: [
         "VO MP3 disimpan sebagai aset asli di private Supabase Storage; penambahan audio track ke desain Canva belum diaktifkan.",
         "Gambar Fase 4 disimpan ke Supabase dan dapat diambil melalui panel Share Apa Aja Studio di Canva.",
-        "Fase 5 menyediakan cue SFX/BGM/VFX; file asetnya tetap perlu dipilih/diarsipkan terpisah sebelum rendering.",
-        "Gunakan timestamp dalam JSON ini sebagai panduan timeline; sinkronisasi audio otomatis belum tersedia."
+        "Fase 5 menyediakan cue SFX/BGM/VFX dan browser Audio Mixer menyimpan derived_mix WAV ke private Supabase Storage.",
+        "Canva menerima satu track derived_mix; perubahan VO, SFX, atau BGM menandai mix sebelumnya sebagai stale dan wajib dirender ulang."
       ]
     };
     downloadJsonFile(timeline, `MASTER_TIMELINE_${project.projectId}.json`);
@@ -1631,7 +1639,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
               </select>
             </label>)}
             {phase5Blueprint.bgm.length > 1 && <small>Audio Mixer saat ini menggunakan satu BGM utama; cue BGM tambahan belum digabung.</small>}
-            <button className="button-primary" type="button" onClick={() => void renderAndStorePhase5Mix()} disabled={isRenderingPhase5Mix || !phase5StudioUploadKey || !phase5LibraryAssets.length || !voScenesForMixReady}>
+            <button className="button-primary" type="button" onClick={() => void renderAndStorePhase5Mix()} disabled={isRenderingPhase5Mix || !phase5StudioUploadKey || !voScenesForMixReady}>
               {isRenderingPhase5Mix ? "Merender & menyimpan WAV..." : phase5MixAssetId ? "Render Ulang derived_mix" : "Render & Simpan derived_mix"}
             </button>
             {phase5MixStatus && <p role="status">{phase5MixStatus}</p>}
