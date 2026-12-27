@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { deleteScript, listScripts, saveScript, type ScriptRecord, type ScriptVersion } from "./lib/script-storage";
+import { deleteScript, listScripts, loadWorkspace, saveScript, saveWorkspace, type ScriptRecord, type ScriptVersion } from "./lib/script-storage";
 import { downloadJsonFile } from "./lib/capcut-handoff";
 import { renderDerivedAudioMix } from "./utils/audioMixEngine";
 import { autoMatchProductionAssets, type LibraryAssetItem } from "./utils/assetTagMatcher";
@@ -892,6 +892,17 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
   onHome: () => void;
 }) {
   const [project, setProject] = useState<VisualProject | null>(null);
+  const [projectRestored, setProjectRestored] = useState(false);
+  const directorWorkspaceKey = "director:" + idea.id;
+  useEffect(() => {
+    let active = true;
+    void loadWorkspace<VisualProject>(directorWorkspaceKey).then(saved => { if (active && saved) setProject(saved); }).catch(() => {}).finally(() => { if (active) setProjectRestored(true); });
+    return () => { active = false; };
+  }, [directorWorkspaceKey]);
+  useEffect(() => {
+    if (!projectRestored || !project) return;
+    void saveWorkspace(directorWorkspaceKey, project).catch(() => setError("Pemulihan proyek lokal gagal disimpan. Jangan tutup atau muat ulang tab sebelum mencoba lagi."));
+  }, [directorWorkspaceKey, project, projectRestored]);
   const [isPreparing, setIsPreparing] = useState(false);
   const [generatingSceneIds, setGeneratingSceneIds] = useState<number[]>([]);
   const [error, setError] = useState("");
@@ -2178,6 +2189,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
   </div>;
 }export default function App() {
   const [page, setPage] = useState<Page>("home");
+  const [workspaceReady, setWorkspaceReady] = useState(false);
   const [canvaStatus, setCanvaStatus] = useState<CanvaConnectionStatus>({ configured: false, connected: false, canGenerate: false, message: "Memeriksa koneksi Canva..." });
   const [canvaStatusChecked, setCanvaStatusChecked] = useState(false);
   const [showCanvaGate, setShowCanvaGate] = useState(false);
@@ -2201,6 +2213,25 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
     }
   }
   useEffect(() => { void refreshCanvaStatus(); }, []);
+  useEffect(() => {
+    let active = true;
+    void loadWorkspace<{ page: Page; voiceSource: typeof voiceSource; savedIdea: Idea | null; selectedScript: ScriptRecord | null; directorSource: typeof directorSource }>("active-app")
+      .then(snapshot => {
+        if (!active || !snapshot) return;
+        setSavedIdea(snapshot.savedIdea ?? null);
+        setSelectedScript(snapshot.selectedScript ?? null);
+        setVoiceSource(snapshot.voiceSource ?? null);
+        setDirectorSource(snapshot.directorSource ?? null);
+        setPage(snapshot.page === "director" && !snapshot.directorSource ? "home" : snapshot.page);
+      })
+      .catch(() => {})
+      .finally(() => { if (active) setWorkspaceReady(true); });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    if (!workspaceReady) return;
+    void saveWorkspace("active-app", { page, voiceSource, savedIdea, selectedScript, directorSource }).catch(() => console.warn("[workspace-recovery] Could not persist active app state."));
+  }, [workspaceReady, page, voiceSource, savedIdea, selectedScript, directorSource]);
   async function startDiscovery() {
     setShowCanvaGate(true);
     setCanvaStatusChecked(false);
@@ -2215,6 +2246,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
   function chooseIdea(idea: Idea) { setSavedIdea(idea); setSelectedScript(null); }
   function continueToStory() { if (savedIdea) { setSelectedScript(null); setPage("story"); window.scrollTo({ top: 0, behavior: "smooth" }); } }
   function openSavedScript(record: ScriptRecord) { setSelectedScript(record); setSavedIdea(record.idea as Idea); setPage("story"); window.scrollTo({ top: 0, behavior: "smooth" }); }  function goHome() { setPage("home"); window.scrollTo({ top: 0, behavior: "smooth" }); }
+  if (!workspaceReady) return <main className="workspace-page"><div className="wrap empty-state">Memulihkan proyek terakhir...</div></main>;
   if (page === "home") return <HomePage onStart={startDiscovery} onLibrary={openLibrary} onCanvaStatusChange={status => { setCanvaStatus(status); setCanvaStatusChecked(true); }} canvaStatus={canvaStatus} canvaStatusChecked={canvaStatusChecked} showCanvaGate={showCanvaGate} onCloseCanvaGate={() => setShowCanvaGate(false)} />;
   if (page === "library") return <ScriptLibrary onHome={goHome} onOpen={openSavedScript} />;
   if (page === "voice" && voiceSource) return <VoiceEngine script={voiceSource.script} duration={voiceSource.duration} idea={voiceSource.idea} category={voiceSource.category} narrativeStyle={voiceSource.narrativeStyle} onBack={() => setPage("story")} onHome={goHome} onDirector={(script, duration, audioTimeline) => { setDirectorSource({ script, duration, idea: voiceSource.idea, audioTimeline, category: voiceSource.category, narrativeStyle: voiceSource.narrativeStyle }); setVoiceSource(current => current ? { ...current, audioTimeline } : current); setPage("director"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />;
