@@ -1,5 +1,3 @@
-import React from "react";
-
 export interface Phase5EditorAsset {
   id: string;
   category: "sfx" | "bgm" | "vfx";
