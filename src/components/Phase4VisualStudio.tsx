@@ -25,6 +25,7 @@ export type Phase4Scene = {
   emotion: string;
   role: string;
   status: "pending" | "generating" | "ready" | "error";
+  errorMessage?: string;
   transitionToNext?: { type: string; durationSec: number };
   shots?: Phase4Shot[];
 };
@@ -280,7 +281,7 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, can
     <header className="phase4-studio-header">
       <div><span className="phase4-kicker">FASE 4 · GALERI & KURASI VISUAL · 0 NEURONS</span>
         <h2>Studio Gambar per Shot</h2>
-        <p>Antrean satu gambar setiap 45 detik per IP publik. Gambar hanya masuk Supabase setelah disetujui.</p>
+        <p>Antrean satu gambar setiap 45 detik per IP publik (berbagi batas dengan perangkat lain pada IP yang sama). Gambar hanya masuk Supabase setelah disetujui. Pollinations Classic dapat menambahkan wordmark; prompt tidak bisa menghapusnya.</p>
         <div className="phase4-stats"><b>{readyCount}/{allShots.length} siap review</b><b>{approvedCount}/{allShots.length} tersimpan & disetujui</b></div>
       </div>
       <div className="phase4-queue-controls">
