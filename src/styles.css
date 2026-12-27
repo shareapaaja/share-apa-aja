@@ -1000,3 +1000,16 @@ button:focus-visible,a:focus-visible,input:focus-visible{
 .director-image-batch-progress>div{display:flex;justify-content:space-between;gap:10px}
 .director-image-batch-progress progress{width:100%;height:9px;accent-color:#236b43}
 @media(max-width:720px){.director-image-batch-toolbar{grid-template-columns:minmax(0,1fr)}.director-image-batch-toolbar>button{width:100%;max-width:none;min-width:0}.director-image-batch-progress>div{flex-wrap:wrap}}
+
+
+/* Mandatory Canva gate before entering Phase 1 */
+.canva-gate-backdrop{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:18px;background:rgba(12,27,39,.68);backdrop-filter:blur(5px)}
+.canva-gate-modal{display:grid;justify-items:center;gap:12px;width:min(100%,440px);padding:28px 24px;border:1px solid #d8e5ec;border-radius:20px;background:linear-gradient(145deg,#fff,#edf3f6);box-shadow:0 24px 80px rgba(0,0,0,.28);color:#244d68;text-align:center}
+.canva-gate-icon{display:grid;place-items:center;width:54px;height:54px;border-radius:16px;background:#e8f4fa;color:#0877b9;font:900 26px Manrope}
+.canva-gate-modal .eyebrow{margin:0;color:#39708e;font-size:9px;font-weight:900;letter-spacing:.12em}
+.canva-gate-modal h2{margin:0;color:#183e57;font:850 24px/1.2 Manrope}
+.canva-gate-modal p{margin:0;color:#536f81;font-size:12px;line-height:1.65;overflow-wrap:anywhere}
+.canva-gate-modal .canva-gate-note{padding:11px 12px;border:1px solid #dce6eb;border-radius:11px;background:#f6f9fb;font-size:11px}
+.canva-gate-connect,.canva-gate-close{width:100%;min-height:44px;display:flex;align-items:center;justify-content:center;text-decoration:none}
+.canva-gate-connect:disabled{opacity:.6;cursor:not-allowed}
+@media(max-width:480px){.canva-gate-modal{padding:24px 18px;border-radius:16px}.canva-gate-modal h2{font-size:21px}}
