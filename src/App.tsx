@@ -1560,17 +1560,17 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         bgm: {
           status: phase5Blueprint ? "blueprint_ready_asset_required" : "phase_5_pending",
           asset_required: true,
-          cues: phase5Blueprint?.bgm || []
+          cues: phase5Blueprint?.bgm.map((cue, index) => ({ ...cue, libraryAssetId: phase5AssetSelection["bgm-" + index] || null, assetRequired: !phase5AssetSelection["bgm-" + index] })) || []
         },
         sfx: {
           status: phase5Blueprint ? "blueprint_ready_asset_required" : "phase_5_pending",
           asset_required: true,
-          cues: phase5Blueprint?.sfx || []
+          cues: phase5Blueprint?.sfx.map((cue, index) => ({ ...cue, libraryAssetId: phase5AssetSelection["sfx-" + index] || null, assetRequired: !phase5AssetSelection["sfx-" + index] })) || []
         },
         visualEffects: {
           status: phase5Blueprint ? "blueprint_ready_asset_required" : "phase_5_pending",
           asset_required: true,
-          instructions: phase5Blueprint?.visualEffects || []
+          instructions: phase5Blueprint?.visualEffects.map((cue, index) => ({ ...cue, libraryAssetId: phase5AssetSelection["vfx-" + index] || null, assetRequired: !phase5AssetSelection["vfx-" + index] })) || []
         },
         derivedMix: {
           status: phase5MixAssetId ? "stored_in_supabase" : "stale_or_asset_required",
