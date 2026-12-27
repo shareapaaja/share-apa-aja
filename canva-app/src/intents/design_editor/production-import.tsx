@@ -182,8 +182,11 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
       setAssets(loadedAssets);
       const loadedMix = loadedAssets.find(item => (item.assetType === "derived_mix" || item.assetType === "audio_mix") && !item.sceneId);
       const visualFingerprint = loadedAssets.filter(item => item.assetType === "image" || item.assetType === "vfx" || item.assetType === "visual_effect").map(item => item.id).sort().join("|");
-      const previousLedgerRaw = localStorage.getItem(ledgerKey(id));
-      const previousLedger = previousLedgerRaw ? JSON.parse(previousLedgerRaw) as ImportLedger : null;
+      let previousLedger: ImportLedger | null = null;
+      try {
+        const previousLedgerRaw = localStorage.getItem(ledgerKey(id));
+        previousLedger = previousLedgerRaw ? JSON.parse(previousLedgerRaw) as ImportLedger : null;
+      } catch { /* unreadable ledger is treated as a fresh import */ }
       const visualChanged = Boolean(previousLedger?.visualFingerprint && previousLedger.visualFingerprint !== visualFingerprint);
       const mixChanged = Boolean(previousLedger?.mixAssetId && loadedMix?.id && previousLedger.mixAssetId !== loadedMix.id);
       const next = readLedger(id, loadedMix?.id || "", visualFingerprint);
