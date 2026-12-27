@@ -14,6 +14,7 @@ type LibraryRow = {
   mime_type: string;
   duration_ms: number;
   file_size_bytes: number;
+  metadata: Record<string, unknown> | null;
 };
 
 type LinkInput = {
@@ -99,7 +100,7 @@ export const onRequestPost: PagesFunction<LinkEnv> = async ({ request, env }) =>
     let libraryRows: LibraryRow[] = [];
     if (ids.length) {
       const libraryQuery = new URLSearchParams({
-        select: "id,category,slug,title,storage_bucket,storage_path,mime_type,duration_ms,file_size_bytes",
+        select: "id,category,slug,title,storage_bucket,storage_path,mime_type,duration_ms,file_size_bytes,metadata",
         id: `in.(${ids.join(",")})`,
         is_active: "eq.true",
       });
@@ -167,6 +168,7 @@ export const onRequestPost: PagesFunction<LinkEnv> = async ({ request, env }) =>
           ownershipLinkedAt: new Date().toISOString(),
           ownershipSource: "verified_canva_rest_oauth",
           librarySlug: library.slug,
+          aiGenerated: library.metadata?.aiGenerated === true,
         },
       };
     });
