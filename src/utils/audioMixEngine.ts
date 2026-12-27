@@ -26,7 +26,7 @@ export interface DerivedMixResult {
 }
 
 const SAMPLE_RATE = 44_100;
-const MAX_DURATION_MS = 20 * 60 * 1000;
+const MAX_DURATION_MS = 5 * 60 * 1000;
 const MAX_WAV_BYTES = 25 * 1024 * 1024;
 
 function clamp(value: number, min: number, max: number): number {
@@ -65,20 +65,23 @@ function scheduleBgmGain(
   const fadeInEnd = Math.min(fadeInSec, totalSec / 2);
   const fadeOutStart = Math.max(fadeInEnd, totalSec - fadeOutSec);
   const merged = mergeIntervals(intervals);
+  const voiceActiveAtFadeInEnd = merged.some(item => item.start <= fadeInEnd && item.end > fadeInEnd);
   const events: Array<{ time: number; value: number; kind: "set" | "ramp"; order: number }> = [
     { time: 0, value: 0.0001, kind: "set", order: 0 },
-    { time: fadeInEnd, value: normalVolume, kind: "ramp", order: 1 },
+    { time: fadeInEnd, value: voiceActiveAtFadeInEnd ? duckVolume : normalVolume, kind: "ramp", order: 1 },
   ];
 
   for (const interval of merged) {
-    if (interval.start >= fadeOutStart) continue;
-    const duckStart = Math.max(fadeInEnd, interval.start - 0.12);
-    const duckEnd = Math.min(interval.start, fadeOutStart);
+    if (interval.start >= fadeOutStart || interval.end <= fadeInEnd) continue;
+    if (interval.start > fadeInEnd) {
+      const duckStart = Math.max(fadeInEnd, interval.start - 0.12);
+      events.push({ time: duckStart, value: normalVolume, kind: "set", order: 2 });
+      events.push({ time: interval.start, value: duckVolume, kind: "ramp", order: 3 });
+    }
     const recoverEnd = Math.min(interval.end + 0.16, fadeOutStart);
-    events.push({ time: duckStart, value: normalVolume, kind: "set", order: 2 });
-    if (duckEnd > duckStart) events.push({ time: duckEnd, value: duckVolume, kind: "ramp", order: 3 });
-    else events.push({ time: duckEnd, value: duckVolume, kind: "set", order: 3 });
-    if (recoverEnd > duckEnd) events.push({ time: recoverEnd, value: normalVolume, kind: "ramp", order: 4 });
+    if (recoverEnd > Math.max(interval.start, fadeInEnd)) {
+      events.push({ time: recoverEnd, value: normalVolume, kind: "ramp", order: 4 });
+    }
   }
 
   const isVoActiveAtFadeOut = merged.some(item => item.start <= fadeOutStart && item.end > fadeOutStart);
