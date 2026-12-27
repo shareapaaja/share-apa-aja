@@ -33,6 +33,8 @@ type VisualState = {
 };
 type ImportLedger = {
   productionId: string;
+  mixAssetId?: string;
+  visualFingerprint?: string;
   visual: Record<string, VisualState>;
   audioRef?: string;
   audioUpload?: "pending" | "uploading" | "uploaded" | "unknown";
@@ -45,13 +47,26 @@ const API_BASE = "https://feat-canva-app-sdk-connectio.share-apa-aja.pages.dev";
 const LEDGER_PREFIX = "sas.canva.production-import.v1:";
 
 function ledgerKey(id: string) { return LEDGER_PREFIX + id; }
-function readLedger(id: string): ImportLedger {
+function readLedger(id: string, mixAssetId: string, visualFingerprint: string): ImportLedger {
   try {
     const value = localStorage.getItem(ledgerKey(id));
     const parsed = value ? JSON.parse(value) as ImportLedger : null;
-    if (parsed?.productionId === id && parsed.visual) return parsed;
+    if (parsed?.productionId === id && parsed.visual) {
+      const sameVisualAssets = parsed.visualFingerprint === visualFingerprint;
+      const sameMix = parsed.mixAssetId === mixAssetId;
+      return {
+        ...parsed,
+        productionId: id,
+        mixAssetId,
+        visualFingerprint,
+        visual: sameVisualAssets ? parsed.visual : {},
+        audioRef: sameMix ? parsed.audioRef : undefined,
+        audioUpload: sameMix ? parsed.audioUpload : "pending",
+        audioAdd: sameMix ? parsed.audioAdd : "pending",
+      };
+    }
   } catch { /* start with a clean ledger if stored JSON is unreadable */ }
-  return { productionId: id, visual: {}, audioAdd: "pending", updatedAt: new Date().toISOString() };
+  return { productionId: id, mixAssetId, visualFingerprint, visual: {}, audioAdd: "pending", updatedAt: new Date().toISOString() };
 }
 function writeLedger(value: ImportLedger) {
   value.updatedAt = new Date().toISOString();
@@ -163,10 +178,19 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
       });
       const payload = await response.json() as AssetPayload;
       if (!response.ok) throw new Error(payload.error || "Aset produksi tidak dapat dimuat.");
-      setAssets(payload.assets || []);
-      const next = readLedger(id);
+      const loadedAssets = payload.assets || [];
+      setAssets(loadedAssets);
+      const loadedMix = loadedAssets.find(item => (item.assetType === "derived_mix" || item.assetType === "audio_mix") && !item.sceneId);
+      const visualFingerprint = loadedAssets.filter(item => item.assetType === "image" || item.assetType === "vfx" || item.assetType === "visual_effect").map(item => item.id).sort().join("|");
+      const previousLedgerRaw = localStorage.getItem(ledgerKey(id));
+      const previousLedger = previousLedgerRaw ? JSON.parse(previousLedgerRaw) as ImportLedger : null;
+      const visualChanged = Boolean(previousLedger?.visualFingerprint && previousLedger.visualFingerprint !== visualFingerprint);
+      const mixChanged = Boolean(previousLedger?.mixAssetId && loadedMix?.id && previousLedger.mixAssetId !== loadedMix.id);
+      const next = readLedger(id, loadedMix?.id || "", visualFingerprint);
       setLedger(next);
-      setProgress((payload.assets || []).length + " aset siap diperiksa untuk import.");
+      setProgress((loadedAssets.length + " aset siap diperiksa untuk import.") +
+        (visualChanged ? " Aset visual berubah; Canva akan membuat halaman versi baru. Hapus halaman lama secara manual setelah memeriksa hasil." : "") +
+        (mixChanged ? " derived_mix berubah; Canva akan menambahkan track audio baru. Hapus track audio lama secara manual setelah memeriksa hasil." : ""));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Aset produksi gagal dimuat.");
     } finally { setBusy(false); }
@@ -191,7 +215,8 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
         throw new Error("Canva tidak memberikan dimensi halaman tetap untuk desain ini.");
       }
       const { width, height } = pageMeta.dimensions;
-      let next = readLedger(productionId);
+      const visualFingerprint = assets.filter(item => item.assetType === "image" || item.assetType === "vfx" || item.assetType === "visual_effect").map(item => item.id).sort().join("|");
+      let next = readLedger(productionId, fullMixAsset?.id || "", visualFingerprint);
       const total = groups.length;
       let count = 0;
       let workingAssets = assets;
