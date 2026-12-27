@@ -9,6 +9,8 @@ export interface SceneSfxCue {
   signedUrl: string;
   offsetMs: number;
   volume: number;
+  fadeInMs?: number;
+  fadeOutMs?: number;
 }
 
 export interface BgmTrackConfig {
@@ -151,6 +153,8 @@ export async function renderDerivedAudioMix(params: {
       return {
         ...cue,
         volume: clamp(cue.volume, 0, 1),
+        fadeInMs: clamp(cue.fadeInMs ?? 50, 0, 5000),
+        fadeOutMs: clamp(cue.fadeOutMs ?? 100, 0, 5000),
         startMs: sceneStartMs + cue.offsetMs,
         buffer: await fetchAndDecodeAudio(decodeCtx, cue.signedUrl)
       };
@@ -184,11 +188,22 @@ export async function renderDerivedAudioMix(params: {
     const source = offlineCtx.createBufferSource();
     const gain = offlineCtx.createGain();
     source.buffer = sfx.buffer;
-    gain.gain.setValueAtTime(sfx.volume, startSec);
+    const endSec = Math.min(totalDurationMs / 1000, startSec + sfx.buffer.duration);
+    const fadeInSec = Math.min(sfx.fadeInMs / 1000, Math.max(0, endSec - startSec));
+    const fadeOutSec = Math.min(sfx.fadeOutMs / 1000, Math.max(0, endSec - startSec));
+    gain.gain.setValueAtTime(0.0001, startSec);
+    if (fadeInSec > 0) gain.gain.linearRampToValueAtTime(sfx.volume, startSec + fadeInSec);
+    else gain.gain.setValueAtTime(sfx.volume, startSec);
+    if (fadeOutSec > 0 && endSec - fadeOutSec > startSec + fadeInSec) {
+      gain.gain.setValueAtTime(sfx.volume, endSec - fadeOutSec);
+      gain.gain.linearRampToValueAtTime(0.0001, endSec);
+    } else if (fadeOutSec > 0) {
+      gain.gain.linearRampToValueAtTime(0.0001, endSec);
+    }
     source.connect(gain);
     gain.connect(master);
     source.start(startSec);
-    source.stop(Math.min(totalDurationMs / 1000, startSec + sfx.buffer.duration));
+    source.stop(endSec);
   }
 
   if (bgm && decodedBgm) {
