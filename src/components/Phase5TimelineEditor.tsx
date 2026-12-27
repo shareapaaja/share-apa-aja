@@ -160,8 +160,8 @@ export function Phase5TimelineEditor({
                 </label>
                 <div className="phase5-editor-sliders">
                   <label>Posisi masuk · {cue.offsetMs} ms
-                    <input type="range" min="0" max={Math.max(0, scene.voDurationMs - Math.min(cue.durationMs || 500, 500))}
-                      step="10" value={Math.min(cue.offsetMs, Math.max(0, scene.voDurationMs - Math.min(cue.durationMs || 500, 500)))}
+                    <input type="range" min="0" max={Math.max(0, scene.voDurationMs - Math.max(0, cue.durationMs || 500))}
+                      step="10" value={Math.min(cue.offsetMs, Math.max(0, scene.voDurationMs - Math.max(0, cue.durationMs || 500)))}
                       onChange={event => onSfxChange(cue.key, { offsetMs: Number(event.target.value) })} />
                   </label>
                   <label>Volume · {Math.round(cue.volume * 100)}%
