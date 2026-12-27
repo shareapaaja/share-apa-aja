@@ -1002,8 +1002,13 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
     try {
       for (const item of queue) {
         let result: "stored" | "pending" | "needs_storage" | "failed";
-        if (item.shot.imageUrl && item.shot.canvaAssetId && item.shot.imageJobId) {
-          result = await storeExistingShotImage(item.sceneId, item.shot) ? "stored" : "failed";
+        if (item.shot.imageUrl) {
+          if (item.shot.canvaAssetId && item.shot.imageJobId) {
+            result = await storeExistingShotImage(item.sceneId, item.shot) ? "stored" : "failed";
+          } else {
+            result = "failed";
+            setProject(current => current ? { ...current, scenes: current.scenes.map(scene => scene.sceneId === item.sceneId ? { ...scene, shots: scene.shots?.map(shot => shot.shotId === item.shot.shotId ? { ...shot, imageError: "Gambar sudah ada, tetapi metadata job/asset Canva tidak lengkap. Tidak dibuat ulang otomatis agar kredit tidak terpakai dua kali." } : shot) } : scene) } : current);
+          }
         } else {
           result = await generateShotImage(item.sceneId, item.shot);
         }
