@@ -902,6 +902,15 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
   const [phase5MixStatus, setPhase5MixStatus] = useState("");
   const [phase5MixAssetId, setPhase5MixAssetId] = useState("");
   const [phase5MixDurationMs, setPhase5MixDurationMs] = useState(0);
+  const [phase5LibraryUploadFile, setPhase5LibraryUploadFile] = useState<File | null>(null);
+  const [phase5LibraryUploadCategory, setPhase5LibraryUploadCategory] = useState<"sfx"|"bgm"|"vfx">("sfx");
+  const [phase5LibraryUploadTitle, setPhase5LibraryUploadTitle] = useState("");
+  const [phase5LibraryUploadSlug, setPhase5LibraryUploadSlug] = useState("");
+  const [phase5LibraryUploadTags, setPhase5LibraryUploadTags] = useState("");
+  const [phase5LibraryUploadLicense, setPhase5LibraryUploadLicense] = useState("");
+  const [phase5LibraryUploadDuration, setPhase5LibraryUploadDuration] = useState("0");
+  const [phase5LibraryUploadGain, setPhase5LibraryUploadGain] = useState("0.85");
+  const [isUploadingPhase5LibraryAsset, setIsUploadingPhase5LibraryAsset] = useState(false);
   const isGenerating = generatingSceneIds.length > 0;
   const isGeneratingImage = generatingShotIds.length > 0;
   const isVisualBusy = isGeneratingImage || isBatchGeneratingImages || isStoringAllImages;
@@ -1245,8 +1254,8 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
     }
   }
 
-  async function loadPhase5Library() {
-    const uploadKey = phase5StudioUploadKey || window.prompt("Masukkan kunci akses Studio (STUDIO_UPLOAD_PASSWORD):") || "";
+  async function loadPhase5Library(uploadKeyOverride?: string) {
+    const uploadKey = uploadKeyOverride || phase5StudioUploadKey || window.prompt("Masukkan kunci akses Studio (STUDIO_UPLOAD_PASSWORD):") || "";
     if (!uploadKey.trim()) return;
     setIsLoadingPhase5Library(true);
     setPhase5Error("");
@@ -1284,6 +1293,47 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
       setPhase5Error(reason instanceof Error ? reason.message : "Gagal memuat pustaka aset.");
     } finally {
       setIsLoadingPhase5Library(false);
+    }
+  }
+
+  async function uploadPhase5LibraryAsset() {
+    if (!phase5LibraryUploadFile || !phase5LibraryUploadTitle.trim() || !phase5LibraryUploadSlug.trim() || !phase5LibraryUploadLicense.trim()) {
+      setPhase5Error("Pilih file dan lengkapi nama, slug, serta lisensi/sumber aset.");
+      return;
+    }
+    const uploadKey = phase5StudioUploadKey || window.prompt("Masukkan kunci akses Studio (STUDIO_UPLOAD_PASSWORD):") || "";
+    if (!uploadKey.trim()) return;
+    setIsUploadingPhase5LibraryAsset(true);
+    setPhase5Error("");
+    try {
+      const form = new FormData();
+      form.append("file", phase5LibraryUploadFile);
+      form.append("category", phase5LibraryUploadCategory);
+      form.append("title", phase5LibraryUploadTitle.trim());
+      form.append("slug", phase5LibraryUploadSlug.trim());
+      form.append("tags", phase5LibraryUploadTags);
+      form.append("license", phase5LibraryUploadLicense.trim());
+      form.append("durationMs", phase5LibraryUploadDuration);
+      form.append("defaultGain", phase5LibraryUploadGain);
+      const response = await fetch("/api/asset-library/upload", {
+        method: "POST",
+        headers: { "X-Studio-Upload-Key": uploadKey.trim() },
+        body: form
+      });
+      const payload = await response.json() as { stored?: boolean; assetId?: string; error?: string };
+      if (!response.ok || !payload.stored || !payload.assetId) throw new Error(payload.error || "Aset master gagal disimpan.");
+      setPhase5StudioUploadKey(uploadKey.trim());
+      setPhase5LibraryUploadFile(null);
+      setPhase5LibraryUploadTitle("");
+      setPhase5LibraryUploadSlug("");
+      setPhase5LibraryUploadTags("");
+      setPhase5LibraryUploadLicense("");
+      setPhase5MixStatus("Aset master berhasil masuk pustaka privat. Memperbarui katalog...");
+      await loadPhase5Library(uploadKey.trim());
+    } catch (reason) {
+      setPhase5Error(reason instanceof Error ? reason.message : "Upload aset pustaka gagal.");
+    } finally {
+      setIsUploadingPhase5LibraryAsset(false);
     }
   }
 
@@ -1664,6 +1714,37 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
           {phase5Blueprint && <div className="director-phase5-mixer">
             <div className="director-column-heading"><span className="eyebrow">STEP 5B · DERIVED AUDIO MIX</span><strong>{phase5MixAssetId ? "MIX TERSIMPAN" : "AUDIO MIXER"}</strong></div>
             <p>Ambil aset master dari pustaka privat, tempatkan SFX relatif terhadap awal VO scene, dan ducking BGM mengikuti aktivitas VO. Hasil akhir disimpan sebagai satu file WAV agar Canva menerima satu track audio.</p>
+            <div className="director-phase5-library-upload">
+              <strong>Tambah aset master ke pustaka privat</strong>
+              <label className="field-label">Kategori aset
+                <select value={phase5LibraryUploadCategory} onChange={event => { const category = event.target.value as "sfx"|"bgm"|"vfx"; setPhase5LibraryUploadCategory(category); setPhase5LibraryUploadGain(category === "bgm" ? "0.25" : category === "sfx" ? "0.85" : "1"); }} disabled={isUploadingPhase5LibraryAsset}>
+                  <option value="sfx">SFX · Audio pendek</option><option value="bgm">BGM · Musik latar</option><option value="vfx">VFX · Overlay gambar/video</option>
+                </select>
+              </label>
+              <label className="field-label">File master
+                <input type="file" accept={phase5LibraryUploadCategory === "vfx" ? "image/png,image/jpeg,image/webp,video/mp4,video/webm,video/quicktime" : "audio/mpeg,audio/wav,audio/mp4,audio/aac,audio/ogg"} onChange={event => setPhase5LibraryUploadFile(event.target.files?.[0] || null)} disabled={isUploadingPhase5LibraryAsset} />
+              </label>
+              <label className="field-label">Nama aset
+                <input value={phase5LibraryUploadTitle} onChange={event => { const value = event.target.value; setPhase5LibraryUploadTitle(value); if (!phase5LibraryUploadSlug) setPhase5LibraryUploadSlug(value.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")); }} placeholder="Contoh: Soft Whoosh Transition" disabled={isUploadingPhase5LibraryAsset} />
+              </label>
+              <label className="field-label">Slug unik
+                <input value={phase5LibraryUploadSlug} onChange={event => setPhase5LibraryUploadSlug(event.target.value.toLowerCase())} placeholder="sfx-soft-whoosh" disabled={isUploadingPhase5LibraryAsset} />
+              </label>
+              <label className="field-label">Tags (pisahkan dengan koma)
+                <input value={phase5LibraryUploadTags} onChange={event => setPhase5LibraryUploadTags(event.target.value)} placeholder="transisi, cepat, lembut" disabled={isUploadingPhase5LibraryAsset} />
+              </label>
+              <label className="field-label">Durasi aset (ms, opsional)
+                <input type="number" min="0" value={phase5LibraryUploadDuration} onChange={event => setPhase5LibraryUploadDuration(event.target.value)} disabled={isUploadingPhase5LibraryAsset} />
+              </label>
+              <label className="field-label">Gain bawaan (0–1)
+                <input type="number" min="0" max="1" step="0.01" value={phase5LibraryUploadGain} onChange={event => setPhase5LibraryUploadGain(event.target.value)} disabled={isUploadingPhase5LibraryAsset} />
+              </label>
+              <label className="field-label">Lisensi / sumber aset (wajib)
+                <input value={phase5LibraryUploadLicense} onChange={event => setPhase5LibraryUploadLicense(event.target.value)} placeholder="Contoh: dibuat sendiri / CC0 / lisensi pembelian..." disabled={isUploadingPhase5LibraryAsset} />
+              </label>
+              <button className="button-primary" type="button" onClick={() => void uploadPhase5LibraryAsset()} disabled={isUploadingPhase5LibraryAsset || !phase5LibraryUploadFile || !phase5LibraryUploadTitle.trim() || !phase5LibraryUploadSlug.trim() || !phase5LibraryUploadLicense.trim()}>{isUploadingPhase5LibraryAsset ? "Mengunggah aset master..." : "Simpan ke Pustaka Supabase"}</button>
+              <small>File privat maksimal 25 MB. Isi lisensi/sumber agar aset tidak tercatat tanpa asal-usul yang jelas.</small>
+            </div>
             <button className="back-home" type="button" onClick={() => void loadPhase5Library()} disabled={isLoadingPhase5Library}>{isLoadingPhase5Library ? "Memuat pustaka..." : phase5LibraryAssets.length ? "Perbarui Pustaka Aset" : "Muat Pustaka Aset"}</button>
             <small>{phase5LibraryAssets.length} aset aktif · {phase5LibraryAssets.filter(asset => asset.category === "sfx").length} SFX · {phase5LibraryAssets.filter(asset => asset.category === "bgm").length} BGM · {phase5LibraryAssets.filter(asset => asset.category === "vfx").length} VFX</small>
             {phase5Blueprint.bgm.slice(0, 1).map((cue, index) => <label className="field-label" key={"bgm-" + index}>BGM · {cue.name}
