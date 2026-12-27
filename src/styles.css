@@ -1597,3 +1597,5 @@ button:focus-visible,a:focus-visible,input:focus-visible{
  .phase5-editor-actions{display:grid;grid-template-columns:minmax(0,1fr)}
  .phase5-editor-actions>*{width:100%}
 }
+
+.phase5-prerequisite-note{display:block;margin-top:10px;padding:10px 12px;border:1px solid #654555;border-radius:10px;background:#21131b;color:#e7cbd7;line-height:1.55;font-size:12px}
