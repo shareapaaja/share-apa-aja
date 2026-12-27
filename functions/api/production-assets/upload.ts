@@ -95,7 +95,7 @@ export const onRequestPost: PagesFunction<UploadEnv> = async ({ request, env }) 
       const staleQuery = new URLSearchParams({
         production_id: `eq.${productionId}`,
         asset_type: "in.(derived_mix,audio_mix)",
-        status: "in.(stored,ready,archived,transferred)",
+        status: "in.(stored,ready,transfer_pending,transferred,transfer_failed,archived)",
         select: "id",
       });
       const staleResponse = await fetch(`${base}/rest/v1/saa_production_assets?${staleQuery.toString()}`, {
