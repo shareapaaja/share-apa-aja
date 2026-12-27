@@ -1,3 +1,4 @@
+import { getCanvaSession } from "../../lib/canva";
 import {
   isAllowedAssetType,
   MAX_PRODUCTION_ASSET_BYTES,
@@ -47,6 +48,28 @@ export const onRequestPost: PagesFunction<UploadEnv> = async ({ request, env }) 
     const durationMs = Number(url.searchParams.get("durationMs") || 0) || undefined;
     const widthPx = Number(url.searchParams.get("widthPx") || 0) || undefined;
     const heightPx = Number(url.searchParams.get("heightPx") || 0) || undefined;
+    // Optional Canva identity binding: storage remains available without OAuth,
+    // but only assets with a verified owner can later be listed by the Canva App.
+    let ownership: Record<string, string> = {};
+    let rotatedSessionCookie: string | undefined;
+    try {
+      const { session, setCookie } = await getCanvaSession(request, env);
+      rotatedSessionCookie = setCookie;
+      if (session) {
+        const identityResponse = await fetch("https://api.canva.com/rest/v1/users/me", {
+          headers: { Authorization: `Bearer ${session.accessToken}`, Accept: "application/json" },
+        });
+        const identity = await identityResponse.json() as { team_user?: { user_id?: string; team_id?: string } };
+        const ownerUserId = identity.team_user?.user_id;
+        const ownerBrandId = identity.team_user?.team_id;
+        if (identityResponse.ok && ownerUserId && ownerBrandId) {
+          ownership = { ownerUserId, ownerBrandId };
+        }
+      }
+    } catch {
+      // Do not block the Studio archive if optional Canva account lookup is unavailable.
+    }
+
     const stored = await storeProductionAsset(env, {
       productionId,
       assetType,
@@ -59,7 +82,8 @@ export const onRequestPost: PagesFunction<UploadEnv> = async ({ request, env }) 
       widthPx,
       heightPx,
       sourceProvider: url.searchParams.get("sourceProvider") || "share-apa-aja-studio",
-      sourceAssetId: url.searchParams.get("sourceAssetId") || undefined
+      sourceAssetId: url.searchParams.get("sourceAssetId") || undefined,
+      metadata: ownership
     }, bytes);
 
     const response = productionAssetJson({
@@ -68,6 +92,7 @@ export const onRequestPost: PagesFunction<UploadEnv> = async ({ request, env }) 
       storagePath: stored.storagePath,
       checksumSha256: stored.checksumSha256
     }, 201);
+    if (rotatedSessionCookie) response.headers.set("Set-Cookie", rotatedSessionCookie);
     return response;
   } catch (error) {
     const response = productionAssetJson({
