@@ -744,7 +744,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
   }
 
   async function linkStoredVoToCanva() {
-    if (!audioStoredReady || isLinkingStoredVo || isBusy) return;
+    if (isLinkingStoredVo || isBusy) return;
     const uploadKey = window.prompt("Masukkan kunci akses Studio (STUDIO_UPLOAD_PASSWORD) untuk menautkan metadata VO:");
     if (!uploadKey?.trim()) return;
     setIsLinkingStoredVo(true);
@@ -757,9 +757,9 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
         headers: { "content-type": "application/json", "X-Studio-Upload-Key": uploadKey.trim() },
         body: JSON.stringify({ productionId })
       });
-      const payload = await response.json() as { linked?: boolean; linkedCount?: number; message?: string; error?: string };
+      const payload = await response.json() as { linked?: boolean; linkedCount?: number; alreadyLinkedCount?: number; totalVoCount?: number; message?: string; error?: string };
       if (!response.ok || !payload.linked) throw new Error(payload.error || "Metadata kepemilikan VO belum berhasil ditautkan.");
-      setHandoffStatus(payload.message || `${payload.linkedCount || 0} aset VO berhasil ditautkan ke Canva.`);
+      setHandoffStatus(payload.message || `${payload.linkedCount || 0} VO baru ditautkan; total ${payload.totalVoCount || 0} VO terverifikasi untuk Canva.`);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Gagal menautkan VO ke Canva.");
     } finally {
@@ -789,6 +789,10 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
       <div className="breadcrumb"><button onClick={onHome}>Beranda</button><span>/</span><button onClick={onBack}>02 · Penulis Narasi</button><span>/</span><strong>03 · Pencetak Suara</strong></div>
       <section className="voice-intro"><div><span className="eyebrow">FASE 3 · AUDIO PRODUCTION</span><h1>Suara memberi tempo.<br /><em>Visual mengikuti.</em></h1><p>Ubah manuskrip menjadi potongan VO yang dinamis. Setiap scene berisi maksimal dua kalimat utuh, arahan emosi, dan audio dengan durasi aktual.</p></div><div className="voice-mark">03<span>AUDIO</span></div></section>
       <section className="voice-source-panel"><div><span className="eyebrow">NASKAH TERKUNCI DARI FASE 2</span><h2>{idea.title}</h2><p>{script.trim().split(/\s+/).filter(Boolean).length} kata · Target awal {duration} detik · Teks asli tidak boleh diubah.</p></div><details><summary>Lihat naskah sumber</summary><p>{script}</p></details></section>
+      <section className="voice-action-panel voice-canva-link-panel">
+        <div><span className="eyebrow">PEMULIHAN ASET CANVA</span><h2>Tautkan VO yang sudah tersimpan</h2><p>Production ID: <strong>{idea.id.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 100) || "share-apa-aja"}</strong>. Sistem memeriksa file VO lama di Supabase, tidak membutuhkan audio yang masih terbuka di browser, dan tidak membuat ulang VO.</p></div>
+        <button className="button-primary" onClick={linkStoredVoToCanva} disabled={isBusy}>{isLinkingStoredVo ? "Memverifikasi akun Canva..." : "Tautkan VO tersimpan ke Canva"}</button>
+      </section>
       <section className="voice-steps"><article><b>3A</b><strong>AI Audio Director</strong><span>Pemecahan 1–2 kalimat dan arahan baca per scene.</span></article><article><b>3B</b><strong>ElevenLabs TTS</strong><span>Render scene satu per satu secara otomatis setelah scene sebelumnya selesai.</span></article><article><b>3C</b><strong>Precision Duration</strong><span>Ukur durasi dari data MP3 aktual.</span></article></section>
       <section className="voice-action-panel"><div><span className="eyebrow">STEP 3A · SCENE & DELIVERY PLAN</span><h2>{scenes.length ? scenes.length + " scene siap diperiksa" : "Siapkan arahan suara"}</h2><p>Pemotongan hanya pada titik atau tanda tanya. Tidak memotong klausa, tidak menulis ulang naskah.</p></div><button className="button-primary" onClick={directScenes} disabled={isDirecting || isBusy}>{isDirecting ? "Gemma sedang menganalisis..." : scenes.length ? "Analisis ulang scene ↻" : "Buat pembagian scene ✦"}</button></section>
       {error && <div className="voice-error" role="alert" style={{ whiteSpace: "pre-line" }}>{error}</div>}
@@ -800,7 +804,6 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
           {audioGeneratedReady && <div className="voice-storage-batch">
             <div><strong>{audioStoredReady ? "Semua VO sudah tersimpan di Supabase" : "Semua VO selesai dibuat · Siap dikirim sekaligus"}</strong><p>{audioStoredReady ? "Seluruh file VO dan metadata sudah tersimpan." : "Satu klik akan mengirim semua file VO dari seluruh scene. Audio tidak akan di-generate ulang."}</p></div>
             <button className="button-primary" onClick={storeAllVo} disabled={isBusy || audioStoredReady}>{isStoringAllVo ? "Mengirim semua VO..." : audioStoredReady ? "Semua VO Tersimpan ✓" : storageRetryNeeded ? "Ulangi Simpan VO yang Gagal" : "Simpan Semua VO ke Supabase"}</button>
-            {audioStoredReady && <button className="back-home" onClick={linkStoredVoToCanva} disabled={isBusy}>{isLinkingStoredVo ? "Memverifikasi akun Canva..." : "Tautkan VO tersimpan ke Canva"}</button>}
             {isStoringAllVo && <div className="voice-batch-progress"><div className="voice-batch-progress-copy"><strong>Upload {storageProgress.completed}/{storageProgress.total}</strong><span>{storageProgress.failed} gagal</span></div><progress value={storageProgress.completed} max={Math.max(1, storageProgress.total)} /></div>}
           </div>}
           {isGeneratingAll && <div className="voice-batch-progress"><div className="voice-batch-progress-copy"><strong>Progres {batchProgress.completed}/{batchProgress.total}</strong><span>{batchProgress.failed} gagal</span></div><progress value={batchProgress.completed} max={Math.max(1, batchProgress.total)} /></div>}
