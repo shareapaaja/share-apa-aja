@@ -1545,3 +1545,55 @@ button:focus-visible,a:focus-visible,input:focus-visible{
  .director-phase5-library-upload>strong,.director-phase5-library-upload>button,.director-phase5-library-upload>small{grid-column:auto}
  .director-phase5-export button{width:100%}
 }
+
+/* Phase 5 sound and post-production workspace */
+.director-phase5-panel{padding:clamp(16px,2.5vw,24px);border:1px solid #50313f;border-radius:20px;background:linear-gradient(145deg,rgba(42,19,30,.98),rgba(24,12,19,.98));color:#f5eaf0;box-shadow:0 18px 40px rgba(0,0,0,.26)}
+.director-phase5-panel h2,.director-phase5-panel h3,.director-phase5-panel strong{color:#fff}
+.director-phase5-panel p,.director-phase5-panel small{color:#cdbbc4;line-height:1.65}
+.director-phase5-panel .eyebrow{color:#e5ad79}
+.director-phase5-panel .back-home{background:#30202a;color:#f2e4eb;border-color:#624253}
+.director-phase5-mixer{padding:clamp(14px,2vw,20px);border:1px solid #563747;border-radius:16px;background:#1b1017;color:#f5eaf0}
+.director-phase5-mixer>p{color:#cbb8c2}
+.director-phase5-library-upload{padding:14px;border:1px solid #4e3440;border-radius:14px;background:#261720;color:#f5eaf0}
+.director-phase5-library-upload .field-label{color:#d9c7d0;font-size:11px}
+.director-phase5-library-upload input:not([type=checkbox]),.director-phase5-library-upload select{background:#130c11!important;color:#fff!important;border:1px solid #654555!important;border-radius:9px;padding:10px}
+.director-phase5-library-upload input[type=checkbox]{accent-color:#c56d91}
+.director-framework-grid article{background:#24151e;border:1px solid #553646;color:#f4e8ee}
+.director-framework-grid article span,.director-framework-grid article p{color:#cbb6c1}
+.phase5-timeline-editor{display:grid;gap:14px;width:100%;min-width:0;padding:clamp(13px,2vw,20px);border:1px solid #573748;border-radius:18px;background:#160d12;color:#f5eaf0;overflow:hidden}
+.phase5-editor-header{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.phase5-editor-header h3{color:#fff}
+.phase5-editor-header p,.phase5-editor-header .eyebrow{color:#cfb9c4}
+.phase5-gap-control,.phase5-editor-row label{color:#d8c4ce}
+.phase5-gap-control input,.phase5-editor-row select,.phase5-editor-cue select,.phase5-editor-vfx select{max-width:100%;min-width:0;background:#0f090d;color:#fff;border:1px solid #654555;border-radius:9px;padding:9px}
+.phase5-editor-bgm,.phase5-editor-scene{min-width:0;padding:13px;border:1px solid #4d3340;border-radius:14px;background:#21131b}
+.phase5-editor-row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.phase5-editor-row strong{color:#fff}
+.phase5-editor-row .eyebrow{color:#e5ad79}
+.phase5-editor-sliders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.phase5-editor-sliders label{min-width:0;color:#d7c4cd}
+.phase5-editor-scenes{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.phase5-editor-scene-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.phase5-editor-image{width:64px;height:104px;object-fit:cover;border-radius:9px;border:1px solid #684354}
+.phase5-editor-narration{color:#d7c4cd;background:#160d12;border-left:2px solid #b65c82;padding:10px;border-radius:0 8px 8px 0;line-height:1.6}
+.phase5-editor-track{min-width:0;background:#160d12;border:1px solid #513545;border-radius:11px;padding:10px;overflow:hidden}
+.phase5-editor-track-vo{border-color:#426a5b}
+.phase5-editor-marker{background:#513047}
+.phase5-editor-cue,.phase5-editor-vfx{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:10px;border:1px solid #503646;border-radius:10px;background:#21131b}
+.phase5-editor-cue label,.phase5-editor-vfx label{min-width:0;color:#d9c6cf}
+.phase5-editor-remove{background:#4a202c;color:#ffe2e7;border:1px solid #773e50;border-radius:8px}
+.phase5-editor-muted,.phase5-editor-status{color:#cbb8c2}
+.phase5-editor-preview{width:100%;max-width:100%}
+.phase5-editor-actions{display:flex;flex-wrap:wrap;gap:9px}
+.phase5-editor-actions>*{min-width:0}
+.director-phase5-export{padding-top:6px}
+@media(max-width:700px){
+ .phase5-editor-header{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+ .phase5-editor-row{display:grid;grid-template-columns:minmax(0,1fr)}
+ .phase5-editor-row label,.phase5-gap-control{width:100%}
+ .phase5-editor-sliders{grid-template-columns:minmax(0,1fr)}
+ .phase5-editor-scene{padding:11px}
+ .phase5-editor-cue,.phase5-editor-vfx{grid-template-columns:minmax(0,1fr)}
+ .phase5-editor-actions{display:grid;grid-template-columns:minmax(0,1fr)}
+ .phase5-editor-actions>*{width:100%}
+}
