@@ -2101,7 +2101,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
           </div>}
         </section>
         </>}
-        <div className="director-phase5-export"><button className="button-primary" onClick={exportMasterTimeline} disabled={readyCount !== project.scenes.length || !phase5Blueprint}>{phase5Blueprint ? "Export Master Timeline JSON ↓" : "Selesaikan Blueprint Fase 5 dahulu"}</button></div>
+        {activeDirectorTab === "audio" && <div className="director-phase5-export"><button className="button-primary" onClick={exportMasterTimeline} disabled={readyCount !== project.scenes.length || !phase5Blueprint}>{phase5Blueprint ? "Export Master Timeline JSON ↓" : "Selesaikan Blueprint Fase 5 dahulu"}</button></div>}
       </>}
     </main>
   </div>;
