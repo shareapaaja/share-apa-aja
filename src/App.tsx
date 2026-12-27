@@ -865,6 +865,8 @@ type VisualProject = {
   visualMoodBoard: VisualMoodBoard;
   scenes: VisualScene[];
 };
+type Phase5Cue = { effectId:string; name:string; sceneId:number|null; shotId:string|null; startSec:number; endSec:number; durationSec:number; volume:number; intensity:number; reason:string };
+type Phase5Blueprint = { schema:string; schemaVersion:string; projectId:string; summary:string; timelineEndSec:number; bgm:Phase5Cue[]; sfx:Phase5Cue[]; visualEffects:Phase5Cue[]; reviewNotes:string[]; catalogNotice:string; validation:{inputScenes:number;inputShots:number;acceptedCueCount:number;rejectedUnknownEffectNames:boolean} };
 function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle, onBack, onHome }: {
   script: string;
   idea: Idea;  audioTimeline?: VoiceScene[];
@@ -887,6 +889,9 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
   const [imageStorageProgress, setImageStorageProgress] = useState({ processed: 0, total: 0, failed: 0 });
   const [imageHandoffStatus, setImageHandoffStatus] = useState("");
   const [selectedShotId, setSelectedShotId] = useState("");
+  const [phase5Blueprint, setPhase5Blueprint] = useState<Phase5Blueprint | null>(null);
+  const [isGeneratingPhase5, setIsGeneratingPhase5] = useState(false);
+  const [phase5Error, setPhase5Error] = useState("");
   const isGenerating = generatingSceneIds.length > 0;
   const isGeneratingImage = generatingShotIds.length > 0;
   const isVisualBusy = isGeneratingImage || isBatchGeneratingImages || isStoringAllImages;
@@ -1229,6 +1234,38 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
     }
   }
 
+  async function generatePhase5Blueprint() {
+    if (!project || !allBlueprintsReady || isGeneratingPhase5) return;
+    setIsGeneratingPhase5(true);
+    setPhase5Error("");
+    setPhase5Blueprint(null);
+    try {
+      let voiceCursor = 0;
+      const sceneStarts = new Map<number, number>();
+      const audioScenes = (audioTimeline || []).map((scene, index, all) => {
+        const startSec = Number(voiceCursor.toFixed(3));
+        sceneStarts.set(scene.sceneId, startSec);
+        voiceCursor += Number(scene.audioDurationSec || 0) + (index < all.length - 1 ? 0.5 : 0);
+        return { sceneId: scene.sceneId, displayText: scene.displayText, audioDurationSec: Number(scene.audioDurationSec || 0), emotion: scene.emotion };
+      });
+      const shots = project.scenes.flatMap(scene => {
+        let offset = 0;
+        const base = sceneStarts.get(scene.sceneId) || 0;
+        return (scene.shots || []).map(shot => {
+          const startSec = Number((base + offset).toFixed(3));
+          offset += shot.durationSec;
+          return { shotId: shot.shotId, sceneId: scene.sceneId, startSec, endSec: Number((startSec + shot.durationSec).toFixed(3)), durationSec: shot.durationSec, composition: shot.composition, lighting: shot.lighting, cameraMovement: shot.cameraMovement };
+        });
+      });
+      const response = await fetch("/api/phase5-sound-design", { method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({ projectId:project.projectId, category:project.category, narrativeStyle:project.narrativeStyle, ideaTitle:project.ideaTitle, audioScenes, shots }) });
+      const payload = await response.json() as Phase5Blueprint & { error?:string };
+      if(!response.ok || !payload.schema || !Array.isArray(payload.bgm) || !Array.isArray(payload.sfx) || !Array.isArray(payload.visualEffects) || !payload.validation?.rejectedUnknownEffectNames) throw new Error(payload.error || "Blueprint Fase 5 tidak lolos validasi.");
+      setPhase5Blueprint(payload);
+    } catch(reason) {
+      setPhase5Error(reason instanceof Error ? reason.message : "Generate blueprint Fase 5 gagal.");
+    } finally { setIsGeneratingPhase5(false); }
+  }
+
   function exportMasterTimeline() {    if (!project) return;
     let cursor = 0;
     const voiceTracks = (audioTimeline || []).map((scene, index, all) => {
@@ -1331,7 +1368,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
       ],      handoffInstructions: [
         "VO MP3 disimpan sebagai aset asli di private Supabase Storage; penambahan audio track ke desain Canva belum diaktifkan.",
         "Gambar Fase 4 disimpan ke Supabase dan dapat diambil melalui panel Share Apa Aja Studio di Canva.",
-        "SFX, BGM, dan visual effect akan disimpan dengan metadata yang sama setelah produksi Fase 5 tersedia.",
+        "Fase 5 menyediakan cue SFX/BGM/VFX; file asetnya tetap perlu dipilih/diarsipkan terpisah sebelum rendering.",
         "Gunakan timestamp dalam JSON ini sebagai panduan timeline; sinkronisasi audio otomatis belum tersedia."
       ]
     };
@@ -1383,6 +1420,20 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
             {generatedVisualShotCount === 0 && <small>Belum ada gambar hasil generate. Tombol aktif setelah minimal satu gambar tersedia.</small>}
           </div>
           <small>Generate dan arsip Supabase adalah dua langkah terpisah. Jika upload gagal, retry hanya mengirim ulang gambar yang belum tersimpan; gambar tidak dibuat ulang.</small>
+        </section>
+        <section className="director-generate-panel director-phase5-panel">
+          <div><span className="eyebrow">FASE 05 · SOUND DESIGN & VISUAL POST-PROCESSING</span><h2>AI Sound & Visual Director</h2><p>Gemma 4 26B mencocokkan SFX, BGM, dan VFX dengan makna narasi, durasi VO aktual, serta JSON Shot. Nama efek dibatasi pada kosakata standar; AI tidak boleh mengarang nama.</p>
+            {phase5Blueprint && <><strong>{phase5Blueprint.validation.acceptedCueCount} cue tervalidasi · {phase5Blueprint.bgm.length} BGM · {phase5Blueprint.sfx.length} SFX · {phase5Blueprint.visualEffects.length} VFX</strong><p>{phase5Blueprint.summary}</p><small>{phase5Blueprint.catalogNotice}</small></>}
+            {phase5Error && <div className="director-error" role="alert">{phase5Error}</div>}
+          </div>
+          <div><button className="button-primary" onClick={generatePhase5Blueprint} disabled={!allBlueprintsReady || isGeneratingPhase5}>{isGeneratingPhase5 ? "Gemma sedang menyusun timeline..." : phase5Blueprint ? "Buat Ulang Blueprint Fase 5" : "Generate Blueprint SFX · BGM · VFX"}</button>
+            {phase5Blueprint && <button className="back-home" onClick={() => { setPhase5Blueprint(null); setPhase5Error(""); }}>Hapus Blueprint Fase 5</button>}
+          </div>
+          {phase5Blueprint && <div className="director-framework-grid">
+            <article><span>BGM · MUSIK LATAR</span><h3>{phase5Blueprint.bgm.length} cue</h3><p>{phase5Blueprint.bgm.map(c=>c.name).join(", ") || "Tidak diperlukan"}</p></article>
+            <article><span>SFX · EFEK SUARA</span><h3>{phase5Blueprint.sfx.length} cue</h3><p>{phase5Blueprint.sfx.map(c=>c.name).join(", ") || "Tidak diperlukan"}</p></article>
+            <article><span>VFX · EFEK VISUAL</span><h3>{phase5Blueprint.visualEffects.length} cue</h3><p>{phase5Blueprint.visualEffects.map(c=>c.name).join(", ") || "Tidak diperlukan"}</p></article>
+          </div>}
         </section>
         <section className="director-framework-grid">
           <article><span>01 · FORMAT</span><h3>{project.visualMoodBoard.aspectRatio}</h3><p>{project.visualMoodBoard.visualConsistencyRule}</p></article>
