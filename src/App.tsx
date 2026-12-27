@@ -1274,6 +1274,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         };
         phase5Blueprint?.bgm.slice(0, 1).forEach((cue, index) => autoPick("bgm-" + index, "bgm", cue.effectId, cue.name));
         phase5Blueprint?.sfx.forEach((cue, index) => autoPick("sfx-" + index, "sfx", cue.effectId, cue.name));
+        phase5Blueprint?.visualEffects.forEach((cue, index) => autoPick("vfx-" + index, "vfx", cue.effectId, cue.name));
         return next;
       });
       setPhase5MixStatus(payload.assets.length
@@ -1363,12 +1364,19 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
       } : undefined;
       const rendered = await renderDerivedAudioMix({ voTracks, sfxCues, bgm, sceneGapMs: 500 });
       const productionId = idea.id.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 100) || "share-apa-aja";
+      const cueCounters = new Map<string, number>();
+      const nextCueIndex = (assetType: string, sceneId: number | null) => {
+        const key = assetType + ":" + (sceneId == null ? "production" : String(sceneId));
+        const next = (cueCounters.get(key) || 0) + 1;
+        cueCounters.set(key, next);
+        return next;
+      };
       const libraryReferences = [
         ...phase5Blueprint.sfx.map((cue, index) => {
           const asset = getSelected("sfx-" + index, "sfx")!;
           return {
             libraryAssetId: asset.id, assetType: "sfx" as const, sceneId: cue.sceneId, shotId: cue.shotId,
-            cueIndex: index + 1,
+            cueIndex: nextCueIndex("sfx", cue.sceneId),
             metadata: { effectId: cue.effectId, offsetMs: sfxCues[index].offsetMs, volume: cue.volume, fadeInMs: 50, fadeOutMs: 100, triggerKeyword: cue.reason }
           };
         }),
@@ -1380,7 +1388,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
           const asset = getSelected("vfx-" + index, "vfx")!;
           return {
             libraryAssetId: asset.id, assetType: "vfx" as const, sceneId: cue.sceneId, shotId: cue.shotId,
-            cueIndex: index + 1,
+            cueIndex: nextCueIndex("vfx", cue.sceneId),
             metadata: { effectId: cue.effectId, startMs: Math.round(cue.startSec * 1000), durationMs: Math.round(cue.durationSec * 1000), blendMode: "screen", opacity: cue.intensity, loop: true, fit: "cover" }
           };
         })
