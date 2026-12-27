@@ -97,8 +97,7 @@ function CanvaOAuthDiagnostic() {
 function CanvaHomeConnect() {
   const [status, setStatus] = useState<CanvaConnectionStatus>({ configured: false, connected: false, canGenerate: false, message: "Memeriksa koneksi Canva..." });
   const [busy, setBusy] = useState(false);
-  async function refreshStatus() {
-    try {
+  async function refreshStatus() {    try {
       const response = await fetch("/api/canva/status", { cache: "no-store" });
       const payload = await response.json() as CanvaConnectionStatus;
       setStatus(payload);
@@ -197,8 +196,7 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
   const [categoryQuery, setCategoryQuery] = useState("");
   const [topicQuery, setTopicQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);  const [ideas, setIdeas] = useState<Idea[]>([]);
-  const [newsIdeas, setNewsIdeas] = useState<Idea[]>([]);
-  const [newsError, setNewsError] = useState("");
+  const [newsIdeas, setNewsIdeas] = useState<Idea[]>([]);  const [newsError, setNewsError] = useState("");
   const [newsSourceStatus, setNewsSourceStatus] = useState("");
   const [isSearching, setIsSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
@@ -297,7 +295,6 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
       if (!articles.length && !apiIdeas.length) setNewsError("Belum ada artikel atau referensi API yang cocok pada kategori ini. Coba refresh.");
     } else { setNewsError(newsResult.reason instanceof Error ? newsResult.reason.message : "Data berita tidak dapat diakses."); setNewsSourceStatus("Status sumber tidak tersedia karena endpoint berita gagal."); }    setHasSearched(true); setIsSearching(false);
   }
-
   return <div className="workspace-page">
     <header className="workspace-topbar"><div className="wrap workspace-topbar-inner"><Brand onClick={onHome} /><div className="workspace-top-actions"><span className="preview-pill"><i /> PREVIEW MODE</span><button className="back-home" onClick={onLibrary}>Riwayat Naskah</button><button className="back-home" onClick={onHome}>← Beranda</button></div></div></header>
     <main className="wrap discovery-main">
@@ -397,8 +394,7 @@ function randomNarrativeMode(category: string, previous: string): NarrativeModeI
 function buildPreviewDraft(idea: Idea, totalSeconds: number): StoryDraft {  const safeDuration = Math.max(15, Math.min(900, Math.round(totalSeconds || 120)));
   const weights = previewSectionWeights;
   const totalWeight = weights.reduce((sum, value) => sum + value, 0);
-  let elapsed = 0;
-  const sections = previewSectionWeights.map((weight, index) => {
+  let elapsed = 0;  const sections = previewSectionWeights.map((weight, index) => {
     const duration = index === previewSectionWeights.length - 1
       ? safeDuration - elapsed
       : Math.max(1, Math.round(safeDuration * weight / totalWeight));
@@ -497,8 +493,7 @@ function StoryEngine({ idea, initialRecord, onBack, onHome, onLibrary, onVoice }
     setIsGenerating(true); setAiError(""); setApproved(false);
     try {
       const response = await fetch("/api/story-generate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode: "revise-script", idea, durationSeconds: draft.totalSeconds, targetAudience, currentDraft: draft, currentScript: fullScript, revisionInstruction }) });
-      const payload = await response.json() as { script?: string; sections?: StorySection[]; totalSeconds?: number; warnings?: string[]; isAutoRewritten?: boolean; error?: string };
-      if (!response.ok || !payload.script || !payload.sections || payload.sections.length !== 5) throw new Error(payload.error || "AI belum berhasil merevisi naskah dan struktur fasenya.");
+      const payload = await response.json() as { script?: string; sections?: StorySection[]; totalSeconds?: number; warnings?: string[]; isAutoRewritten?: boolean; error?: string };      if (!response.ok || !payload.script || !payload.sections || payload.sections.length !== 5) throw new Error(payload.error || "AI belum berhasil merevisi naskah dan struktur fasenya.");
       setDraft((current) => ({ ...current, sections: payload.sections!, totalSeconds: payload.totalSeconds || current.totalSeconds, warnings: payload.warnings || [], isAutoRewritten: payload.isAutoRewritten || false })); setScriptOverride(null); setRevisionInstruction(""); setIsEditing(false);
     } catch (error) { setAiError(error instanceof Error ? error.message : "Tidak dapat menghubungi Penulis Narasi."); }
     finally { setIsGenerating(false); }
@@ -597,8 +592,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
   async function directScenes() {
     if (isDirecting || isGeneratingAll || !script.trim()) return;
     setIsDirecting(true); setError(""); setApproved(false);
-    try {
-      const response = await fetch("/api/audio-director", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ script, ideaTitle: idea.title, category, narrativeStyle }) });
+    try {      const response = await fetch("/api/audio-director", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ script, ideaTitle: idea.title, category, narrativeStyle }) });
       const payload = await response.json() as { scenes?: VoiceScene[]; error?: string; integrityVerified?: boolean };
       if (!response.ok || !Array.isArray(payload.scenes) || !payload.scenes.length || !payload.integrityVerified) throw new Error(payload.error || "AI Audio Director belum menghasilkan pemecahan scene yang valid.");
       setScenes(payload.scenes.map(scene => ({ ...scene, status: "pending", reviewAcknowledged: false })));
@@ -697,8 +691,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
       const message = reason instanceof Error ? reason.message : `Gagal membuat audio Scene ${sceneId}.`;
       setScenes(current => current.map(item => item.sceneId === sceneId ? { ...item, status: "error", errorMessage: message } : item));
       setError(current => [current, message].filter(Boolean).join("\\n"));
-      return false;
-    } finally {
+      return false;    } finally {
       setRenderingSceneIds(current => current.filter(id => id !== sceneId));
     }
   }
@@ -776,7 +769,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
           <><strong>Rangkuman Durasi Video · VO disetujui</strong><div className="voice-duration-breakdown"><div><span>Total durasi VO</span><strong>{formatDuration(totalAudio)}</strong></div><div><span>Jumlah scene</span><strong>{scenes.length}</strong></div><div><span>Buffer perpindahan ({transitionCount} × 0,5 detik)</span><strong>+{transitionBuffer.toFixed(2)} detik</strong></div><div><span>Buffer penutup</span><strong>+1,00 detik</strong></div><div className="voice-duration-total"><span>Estimasi total durasi video</span><strong>{formatDuration(estimatedVideoDuration)} <small>({estimatedVideoDuration.toFixed(2)} detik)</small></strong></div></div><p>Estimasi dihitung dari durasi MP3 aktual, buffer 0,5 detik pada setiap perpindahan scene, dan 1 detik untuk penutup.</p><button className="back-home" onClick={() => setApproved(false)}>Kembali untuk revisi VO</button><button className="button-primary" onClick={continueToDirector}>Lanjut ke Fase 4 · AI Director →</button></>}
         </section>}
       </>}
-      <p className="voice-note">TTS menggunakan secret ELEVENLABS_API_KEY pada Cloudflare Pages Preview. Secret tidak dimasukkan ke kode dan tidak diminta melalui chat. Jeda SSML dihitung di dalam durasi MP3 aktual. Audio sementara dikirim sebagai data URL untuk preview; penyimpanan permanen ke R2 belum diaktifkan.</p>
+      <p className="voice-note">TTS menggunakan secret ELEVENLABS_API_KEY pada Cloudflare Pages Preview. Setiap VO yang selesai dibuat harus berhasil disimpan ke private Supabase Storage sebelum bisa disetujui dan diteruskan ke Fase 4. Jika penyimpanan gagal, file audio tetap tersedia sementara di sesi ini dan tombol Simpan VO ke Supabase dapat dicoba ulang tanpa membuat ulang TTS. Jangan bagikan service-role key atau token penyimpanan.</p>
     </main>
   </div>;
 }
@@ -797,8 +790,7 @@ type VisualShot = {
   imageStatus?: "ready" | "generating" | "error";
   imageError?: string;
 };
-type CanvaConnectionStatus = { configured: boolean; connected: boolean; canGenerate: boolean; message: string };
-type VisualMoodBoard = {
+type CanvaConnectionStatus = { configured: boolean; connected: boolean; canGenerate: boolean; message: string };type VisualMoodBoard = {
   aspectRatio: "9:16";
   colorPalette: string;
   lightingStyle: string;
@@ -897,8 +889,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         });
         const started = await response.json() as { jobId?: string; error?: string };
         if (!response.ok || !started.jobId) throw new Error(started.error || "Canva tidak dapat memulai pembuatan gambar.");
-        jobId = started.jobId;
-        setProject(current => current ? { ...current, scenes: current.scenes.map(item => item.sceneId === sceneId ? { ...item, shots: item.shots?.map(entry => entry.shotId === shot.shotId ? { ...entry, imageJobId: jobId, imageStatus: "generating" } : entry) } : item) } : current);
+        jobId = started.jobId;        setProject(current => current ? { ...current, scenes: current.scenes.map(item => item.sceneId === sceneId ? { ...item, shots: item.shots?.map(entry => entry.shotId === shot.shotId ? { ...entry, imageJobId: jobId, imageStatus: "generating" } : entry) } : item) } : current);
       }
       type CanvaJobResult = { status?: string; imageUrl?: string | null; assetId?: string | null; error?: string | null; errorCode?: string | null };
       let completed: CanvaJobResult | null = null;
@@ -998,7 +989,6 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
       setIsPreparing(false);
     }
   }
-
   async function generateScene(sceneId: number) {
     if (!project || isPreparing || isGenerating) return;
     const scene = project.scenes.find(item => item.sceneId === sceneId);
@@ -1097,8 +1087,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
     }
   }
 
-  function exportMasterTimeline() {
-    if (!project) return;
+  function exportMasterTimeline() {    if (!project) return;
     let cursor = 0;
     const voiceTracks = (audioTimeline || []).map((scene, index, all) => {
       const durationSec = Number(scene.audioDurationSec || 0);
@@ -1197,8 +1186,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         { type: "bgm", fileName: null, status: "asset_required" },
         { type: "sfx", fileName: null, status: "asset_required" },
         { type: "visual_effects", fileName: null, status: "phase_5_not_implemented" }
-      ],
-      handoffInstructions: [
+      ],      handoffInstructions: [
         "Bagikan setiap file VO MP3 dari kartu scene ke CapCut melalui menu berbagi Android jika CapCut tersedia.",
         "Render dan impor gambar visual setelah fitur image rendering tersedia.",
         "Impor BGM dan SFX setelah aset dipilih dan diverifikasi lisensinya.",
@@ -1297,8 +1285,7 @@ export default function App() {
   function openLibrary() { setPage("library"); window.scrollTo({ top: 0, behavior: "smooth" }); }
   function chooseIdea(idea: Idea) { setSavedIdea(idea); setSelectedScript(null); }
   function continueToStory() { if (savedIdea) { setSelectedScript(null); setPage("story"); window.scrollTo({ top: 0, behavior: "smooth" }); } }
-  function openSavedScript(record: ScriptRecord) { setSelectedScript(record); setSavedIdea(record.idea as Idea); setPage("story"); window.scrollTo({ top: 0, behavior: "smooth" }); }
-  function goHome() { setPage("home"); window.scrollTo({ top: 0, behavior: "smooth" }); }
+  function openSavedScript(record: ScriptRecord) { setSelectedScript(record); setSavedIdea(record.idea as Idea); setPage("story"); window.scrollTo({ top: 0, behavior: "smooth" }); }  function goHome() { setPage("home"); window.scrollTo({ top: 0, behavior: "smooth" }); }
   if (page === "home") return <HomePage onStart={startDiscovery} onLibrary={openLibrary} />;
   if (page === "library") return <ScriptLibrary onHome={goHome} onOpen={openSavedScript} />;
   if (page === "voice" && voiceSource) return <VoiceEngine script={voiceSource.script} duration={voiceSource.duration} idea={voiceSource.idea} category={voiceSource.category} narrativeStyle={voiceSource.narrativeStyle} onBack={() => setPage("story")} onHome={goHome} onDirector={(script, duration, audioTimeline) => { setDirectorSource({ script, duration, idea: voiceSource.idea, audioTimeline, category: voiceSource.category, narrativeStyle: voiceSource.narrativeStyle }); setVoiceSource(current => current ? { ...current, audioTimeline } : current); setPage("director"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />;
