@@ -72,7 +72,6 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, can
   const [draftPrompt, setDraftPrompt] = useState("");
   const [queueRunning, setQueueRunning] = useState(false);
   const [queueProgress, setQueueProgress] = useState({ done: 0, total: 0, failed: 0 });
-  const [nextAllowedAt, setNextAllowedAt] = useState(readNextAllowedAt);
   const [cooldownRemaining, setCooldownRemaining] = useState(0);
   const [savingKeys, setSavingKeys] = useState<string[]>([]);
   const [notice, setNotice] = useState("");
@@ -91,7 +90,6 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, can
     const timer = window.setInterval(() => {
       const remaining = Math.max(0, Math.ceil((readNextAllowedAt() - Date.now()) / 1000));
       setCooldownRemaining(remaining);
-      setNextAllowedAt(readNextAllowedAt());
     }, 500);
     return () => window.clearInterval(timer);
   }, []);
@@ -140,7 +138,6 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, can
     setShotStatus(scene.sceneId, shot.shotId, { imageStatus: "generating", imageError: undefined, approvalStatus: "pending" });
     const requestCooldownUntil = Date.now() + COOLDOWN_MS;
     writeNextAllowedAt(requestCooldownUntil);
-    setNextAllowedAt(requestCooldownUntil);
     setNotice("Meminta gambar untuk Scene " + scene.sceneId + " · Shot " + shot.shotId + " langsung dari browser…");
     const seed = Math.floor(Math.random() * 1_000_000_000);
     const url = "https://image.pollinations.ai/prompt/" + encodeURIComponent(makePrompt(scene, shot)) +
@@ -153,7 +150,6 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, can
         if (response.status === 402 || response.status === 429) {
           const until = Date.now() + retryMs;
           writeNextAllowedAt(until);
-          setNextAllowedAt(until);
           const detail = await response.text().catch(() => "");
           throw new Error("Batas gratis Pollinations tercapai. Coba lagi dalam " + Math.ceil(retryMs / 1000) + " detik. " + detail.slice(0, 140));
         }
@@ -343,7 +339,7 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, can
     <footer className="phase4-approval-bar">
       <div><strong>{approvedCount}/{allShots.length} shot disetujui & tersimpan</strong><small>{readyCount} gambar tersedia untuk kurasi. Upload manual juga menunggu persetujuan sebelum diarsipkan.</small></div>
       <button type="button" className="phase4-approve-all" onClick={() => void approveAll()} disabled={busy || queueRunning || !allShots.some(item => item.shot.imageUrl && !item.shot.storageAssetId) || savingKeys.length > 0}>Setujui & Simpan Semua Gambar Siap</button>
-      <button type="button" className="phase4-canva" onClick={onOpenCanva} disabled={!canvaConnected || !canApproveAll}>Buka Canva · Aset siap diimpor</button>
+      <button type="button" className="phase4-canva" onClick={onOpenCanva} disabled={!canvaConnected || !canApproveAll}>Import ke Canva · buka panel Studio</button>
     </footer>
     {notice && <div className="phase4-notice" role="status">{notice}</div>}
     {!canvaConnected && <p className="phase4-note">Hubungkan Canva terlebih dahulu untuk memakai panel Share Apa Aja Studio di Canva. Gambar tetap dapat dibuat dan disimpan tanpa Canva.</p>}
