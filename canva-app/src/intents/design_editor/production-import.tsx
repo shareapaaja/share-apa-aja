@@ -77,22 +77,36 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
   ), [assets]);
   const mixSourceVoCount = Number(fullMixAsset?.metadata?.sourceVoCount ?? 0);
   const mixSourceSfxCount = Number(fullMixAsset?.metadata?.sourceSfxCount ?? 0);
+  const mixSourceVfxCount = Number(fullMixAsset?.metadata?.sourceVfxCount ?? 0);
   const mixSourceLibraryIds = Array.isArray(fullMixAsset?.metadata?.sourceLibraryAssetIds)
     ? fullMixAsset.metadata.sourceLibraryAssetIds as unknown[]
     : [];
+  const mixSourceVfxIds = Array.isArray(fullMixAsset?.metadata?.sourceVfxAssetIds)
+    ? fullMixAsset.metadata.sourceVfxAssetIds as unknown[]
+    : [];
+  const productionSfxAssets = assets.filter(item => item.assetType === "sfx");
+  const productionBgmAssets = assets.filter(item => item.assetType === "bgm" && !item.sceneId);
+  const productionVfxAssets = assets.filter(item => item.assetType === "vfx" || item.assetType === "visual_effect");
   const expectedMixDurationMs = voiceAssets.reduce((sum, item) => sum + (item.durationMs || 0), 0) + Math.max(0, voiceAssets.length - 1) * 500;
   const mixDurationMatches = Boolean(fullMixAsset?.durationMs && Math.abs(fullMixAsset.durationMs - expectedMixDurationMs) <= 1500);
+  const expectedBgmCount = Number(fullMixAsset?.metadata?.bgmCueCount ?? 0);
   const mixSourcesMatch = Boolean(fullMixAsset && voiceAssets.length > 0 &&
     mixSourceVoCount === voiceAssets.length &&
-    mixSourceSfxCount >= 0 &&
-    mixSourceLibraryIds.length >= mixSourceSfxCount + Number(fullMixAsset.metadata?.bgmCueCount ?? 0));
+    mixSourceSfxCount === productionSfxAssets.length &&
+    mixSourceVfxCount === productionVfxAssets.length &&
+    expectedBgmCount === productionBgmAssets.length &&
+    productionSfxAssets.every(item => Boolean(item.libraryAssetId && item.signedUrl)) &&
+    productionBgmAssets.every(item => Boolean(item.libraryAssetId && item.signedUrl)) &&
+    productionVfxAssets.every(item => Boolean(item.libraryAssetId && item.signedUrl)) &&
+    mixSourceLibraryIds.length >= mixSourceSfxCount + expectedBgmCount &&
+    mixSourceVfxIds.length === mixSourceVfxCount);
   const audioPreflightReady = Boolean(fullMixAsset && voiceAssets.length > 0 && mixSourcesMatch && mixDurationMatches);
   const audioPreflightMessage = !voiceAssets.length
     ? "VO tersimpan belum ditemukan untuk produksi ini."
     : !fullMixAsset
       ? "derived_mix aktif belum ditemukan. Render ulang di Fase 5 sebelum import."
       : !mixSourcesMatch
-        ? "Jumlah VO atau referensi aset sumber tidak cocok dengan metadata derived_mix."
+        ? "Jumlah VO/SFX/BGM/VFX atau referensi aset pustaka tidak cocok dengan metadata derived_mix."
         : !mixDurationMatches
           ? "Durasi derived_mix tidak cocok dengan akumulasi VO dan jeda antar-scene."
           : "VO lengkap dan derived_mix lolos pemeriksaan durasi/sumber.";
