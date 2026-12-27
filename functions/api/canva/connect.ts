@@ -1,10 +1,12 @@
 import { canvaConfigured, canvaOauthCookieName, json, pkceChallenge, randomToken, seal, setCookie, type CanvaEnv } from "../../lib/canva";
 
-const CANVA_PREVIEW_ORIGIN = "https://feat-android-capcut-handoff.share-apa-aja.pages.dev";
+// Use the active integration Preview branch as the single OAuth host so the
+// authorization-start cookie and callback are served by the same deployment.
+const CANVA_PREVIEW_ORIGIN = "https://feat-canva-app-sdk-connectio.share-apa-aja.pages.dev";
 
 export const onRequestGet: PagesFunction<CanvaEnv> = async ({ request, env }) => {
-  // Keep OAuth start, callback, and encrypted cookies on one stable host.
-  // Deployment-specific URLs change on every build and are not registered in Canva.
+  // Normalize every Preview entry point to the canonical OAuth host.
+  // This keeps the PKCE cookie and callback on the same hostname.
   const requestUrl = new URL(request.url);
   if (requestUrl.origin !== CANVA_PREVIEW_ORIGIN) {
     return Response.redirect(new URL("/api/canva/connect", CANVA_PREVIEW_ORIGIN).toString(), 302);
