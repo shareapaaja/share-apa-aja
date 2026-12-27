@@ -914,7 +914,6 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
   const [manualUploadShotIds, setManualUploadShotIds] = useState<string[]>([]);
   const [imageHandoffStatus, setImageHandoffStatus] = useState("");
   const [activeDirectorTab, setActiveDirectorTab] = useState<"visual" | "audio">("visual");
-  const [activeSceneId, setActiveSceneId] = useState(1);
   const [phase5Blueprint, setPhase5Blueprint] = useState<Phase5Blueprint | null>(null);
   const [isGeneratingPhase5, setIsGeneratingPhase5] = useState(false);
   const [phase5Error, setPhase5Error] = useState("");
@@ -951,6 +950,9 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
   const isGenerating = generatingSceneIds.length > 0;
   const isGeneratingImage = generatingShotIds.length > 0;
   const isVisualBusy = isGeneratingImage || manualUploadShotIds.length > 0;
+  const allVisualShots = project?.scenes.flatMap(scene => (scene.shots || []).map(shot => ({ scene, shot }))) || [];
+  const generatedVisualShotCount = allVisualShots.filter(item => Boolean(item.shot.imageUrl)).length;
+  const allBlueprintsReady = Boolean(project && project.scenes.length > 0 && project.scenes.every(scene => scene.status === "ready" && Boolean(scene.shots?.length)));
   const voScenesForMixReady = Boolean(audioTimeline?.length && audioTimeline.every(scene => Boolean(scene.audioDataUrl && scene.storageAssetId && (scene.audioDurationSec || 0) > 0)));
   useEffect(() => {
     return () => { if (phase5PreviewUrl) URL.revokeObjectURL(phase5PreviewUrl); };
