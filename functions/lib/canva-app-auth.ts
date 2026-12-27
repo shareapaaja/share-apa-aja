@@ -92,28 +92,29 @@ export async function verifyCanvaAppUser(request: Request, env: CanvaAppEnv): Pr
   }
 }
 
-export function canvaAppJson(data: unknown, status = 200): Response {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      "content-type": "application/json; charset=utf-8",
-      "cache-control": "no-store",
-      "x-content-type-options": "nosniff",
-      "access-control-allow-origin": "*",
-      "access-control-allow-headers": "Authorization, Content-Type",
-      "access-control-allow-methods": "GET, POST, OPTIONS",
-    },
-  });
+function canvaCorsHeaders(request: Request, env: CanvaAppEnv): Headers {
+  const headers = new Headers();
+  const origin = request.headers.get("Origin");
+  const appId = env.CANVA_APP_ID?.trim().toLowerCase();
+  const expectedOrigin = appId ? `https://app-${appId}.canva-apps.com` : "";
+  if (origin && expectedOrigin && origin === expectedOrigin) {
+    headers.set("Access-Control-Allow-Origin", expectedOrigin);
+    headers.set("Vary", "Origin");
+  }
+  headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type");
+  headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  headers.set("Access-Control-Max-Age", "86400");
+  return headers;
 }
 
-export function canvaAppOptions(): Response {
-  return new Response(null, {
-    status: 204,
-    headers: {
-      "access-control-allow-origin": "*",
-      "access-control-allow-headers": "Authorization, Content-Type",
-      "access-control-allow-methods": "GET, POST, OPTIONS",
-      "access-control-max-age": "86400",
-    },
-  });
+export function canvaAppJson(data: unknown, status = 200, request?: Request, env?: CanvaAppEnv): Response {
+  const headers = request && env ? canvaCorsHeaders(request, env) : new Headers();
+  headers.set("content-type", "application/json; charset=utf-8");
+  headers.set("cache-control", "no-store");
+  headers.set("x-content-type-options", "nosniff");
+  return new Response(JSON.stringify(data), { status, headers });
+}
+
+export function canvaAppOptions(request: Request, env: CanvaAppEnv): Response {
+  return new Response(null, { status: 204, headers: canvaCorsHeaders(request, env) });
 }
