@@ -9,6 +9,7 @@ type RenderedImage = {
   sceneId: number;
   shotId: string;
   assetId: string;
+  storageAssetId?: string;
   jobId: string;
   imageUrl: string;
   createdAt: string;
@@ -147,7 +148,7 @@ export function App() {
         mimeType: "image/png",
         url: image.imageUrl,
         thumbnailUrl: image.imageUrl,
-        aiDisclosure: "none",
+        aiDisclosure: "app_generated",
       });
       const options = {
         type: "image" as const,
