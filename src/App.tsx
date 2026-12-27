@@ -1495,15 +1495,15 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
     if (!project || !allBlueprintsReady || isGeneratingPhase5) return;
     setIsGeneratingPhase5(true);
     setPhase5Error("");
-    if (!(await invalidatePhase5Mix("phase5_blueprint_generated_or_regenerated"))) {
-      setPhase5Error("Blueprint tidak dibuat karena derived_mix lama belum berhasil diamankan sebagai stale.");
-      return;
-    }
-    setPhase5Blueprint(null);
-    setPhase5MixAssetId("");
-    setPhase5MixDurationMs(0);
-    setPhase5MixStatus("");
     try {
+      if (!(await invalidatePhase5Mix("phase5_blueprint_generated_or_regenerated"))) {
+        setPhase5Error("Blueprint tidak dibuat karena derived_mix lama belum berhasil diamankan sebagai stale.");
+        return;
+      }
+      setPhase5Blueprint(null);
+      setPhase5MixAssetId("");
+      setPhase5MixDurationMs(0);
+      setPhase5MixStatus("");
       let voiceCursor = 0;
       const sceneStarts = new Map<number, number>();
       const audioScenes = (audioTimeline || []).map((scene, index, all) => {
