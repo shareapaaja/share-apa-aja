@@ -925,6 +925,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
   const [isSavingPhase5, setIsSavingPhase5] = useState(false);
   const phase5DirtyRef = useRef(true);
   const phase5MixInvalidatedRef = useRef(false);
+  const phase5InvalidatePromiseRef = useRef<Promise<boolean> | null>(null);
   const isGenerating = generatingSceneIds.length > 0;
   const isGeneratingImage = generatingShotIds.length > 0;
   const isVisualBusy = isGeneratingImage || isBatchGeneratingImages || isStoringAllImages;
@@ -1360,6 +1361,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
     setIsLoadingPhase5Library(true);
     setPhase5Error("");
     try {
+      if (phase5Blueprint && !phase5EditorDirty) await markPhase5TimelineDirty("phase5_library_refreshed");
       const response = await fetch("/api/asset-library", {
         headers: { "X-Studio-Upload-Key": uploadKey.trim() },
         cache: "no-store"
@@ -1443,14 +1445,16 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
 
   async function markPhase5TimelineDirty(reason: string) {
     if (phase5MixAssetId && !phase5MixInvalidatedRef.current) {
-      phase5MixInvalidatedRef.current = true;
-      try {
-        const invalidated = await invalidatePhase5Mix(reason);
-        if (!invalidated) throw new Error("Derived mix lama belum berhasil diamankan sebagai stale.");
-      } catch (error) {
-        phase5MixInvalidatedRef.current = false;
-        throw error;
+      if (!phase5InvalidatePromiseRef.current) {
+        phase5InvalidatePromiseRef.current = invalidatePhase5Mix(reason).then(invalidated => {
+          if (!invalidated) throw new Error("Derived mix lama belum berhasil diamankan sebagai stale.");
+          phase5MixInvalidatedRef.current = true;
+          return true;
+        }).finally(() => {
+          phase5InvalidatePromiseRef.current = null;
+        });
       }
+      await phase5InvalidatePromiseRef.current;
     }
     phase5DirtyRef.current = true;
     setPhase5EditorDirty(true);
@@ -1458,12 +1462,20 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
     setPhase5PreviewDurationMs(0);
     setPhase5PreviewSceneStarts([]);
     setPhase5MixStatus("Timeline berubah. Render ulang preview sebelum menyimpan.");
-    setPhase5PreviewUrl(current => {
-      if (current) URL.revokeObjectURL(current);
-      return null;
-    });
+    setPhase5PreviewUrl(null);
   }
 
+  async function rerunPhase5AutoMatches() {
+    if (!phase5Blueprint || !phase5LibraryAssets.length) return;
+    try {
+      await markPhase5TimelineDirty("phase5_auto_match_rerun");
+      applyPhase5AutoMatches(phase5Blueprint, phase5LibraryAssets, true);
+      setPhase5MixStatus("Auto-Matching selesai. Periksa hasil pilihan aset dan render preview kembali.");
+      setPhase5Error("");
+    } catch (reason) {
+      setPhase5Error(reason instanceof Error ? reason.message : "Auto-Matching gagal dijalankan.");
+    }
+  }
   async function updatePhase5Sfx(key: string, patch: Partial<{ offsetMs: number; volume: number; selectedAssetId: string }>) {
     if (isRenderingPhase5Mix || isSavingPhase5) return;
     try {
@@ -1580,10 +1592,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
       } : undefined;
       const rendered = await renderDerivedAudioMix({ voTracks, sfxCues, bgm, sceneGapMs: phase5SceneGapMs });
       const nextUrl = URL.createObjectURL(rendered.wavBlob);
-      setPhase5PreviewUrl(current => {
-        if (current) URL.revokeObjectURL(current);
-        return nextUrl;
-      });
+      setPhase5PreviewUrl(nextUrl);
       setPhase5RenderedBlob(rendered.wavBlob);
       setPhase5PreviewDurationMs(rendered.totalDurationMs);
       setPhase5PreviewSceneStarts(rendered.sceneStarts);
@@ -1759,7 +1768,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
       setPhase5RenderedBlob(null);
       setPhase5PreviewDurationMs(0);
       setPhase5PreviewSceneStarts([]);
-      setPhase5PreviewUrl(current => { if (current) URL.revokeObjectURL(current); return null; });
+      setPhase5PreviewUrl(null);
       setPhase5CueEdits({});
       setPhase5AssetSelection({});
       setPhase5BgmEdit({ volume: 0.25, duckingVolume: 0.12 });
@@ -2028,7 +2037,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
             </div>
             <button className="back-home" type="button" onClick={() => void loadPhase5Library()} disabled={isLoadingPhase5Library}>{isLoadingPhase5Library ? "Memuat pustaka..." : phase5LibraryAssets.length ? "Perbarui Pustaka Aset" : "Muat Pustaka Aset"}</button>
             <small>{phase5LibraryAssets.length} aset aktif · {phase5LibraryAssets.filter(asset => asset.category === "sfx").length} SFX · {phase5LibraryAssets.filter(asset => asset.category === "bgm").length} BGM · {phase5LibraryAssets.filter(asset => asset.category === "vfx").length} VFX</small>
-            <button className="back-home" type="button" onClick={() => applyPhase5AutoMatches(phase5Blueprint, phase5LibraryAssets, true)} disabled={!phase5LibraryAssets.length || isRenderingPhase5Mix || isSavingPhase5}>Cocokkan Ulang Otomatis dari Tags</button>
+            <button className="back-home" type="button" onClick={() => void rerunPhase5AutoMatches()} disabled={!phase5LibraryAssets.length || isRenderingPhase5Mix || isSavingPhase5}>Cocokkan Ulang Otomatis dari Tags</button>
             <Phase5TimelineEditor
               scenes={(audioTimeline || []).map(scene => {
                 const sceneStarts = (audioTimeline || []).reduce((map, item, index) => {
