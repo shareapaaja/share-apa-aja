@@ -40,7 +40,7 @@ const KEYWORD_TO_TAGS: Record<string, string[]> = {
   muncul: ["pop", "appear", "soft"],
   hadir: ["pop", "appear", "soft"],
   tiba: ["impact", "boom", "dramatic"],
-  tiba-tiba: ["impact", "surprise", "dramatic"],
+  "tiba-tiba": ["impact", "surprise", "dramatic"],
   jatuh: ["impact", "thud", "fall"],
   melangkah: ["footsteps", "step", "movement"],
   berjalan: ["footsteps", "step", "movement"],
