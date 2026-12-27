@@ -1344,27 +1344,37 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
           durationSec: scene.transitionToNext?.durationSec
         })),
         bgm: {
-          status: "phase_5_not_implemented",
+          status: phase5Blueprint ? "blueprint_ready_asset_required" : "phase_5_pending",
           asset_required: true,
-          cues: []
+          cues: phase5Blueprint?.bgm || []
         },
         sfx: {
-          status: "phase_5_not_implemented",
+          status: phase5Blueprint ? "blueprint_ready_asset_required" : "phase_5_pending",
           asset_required: true,
-          cues: []
+          cues: phase5Blueprint?.sfx || []
         },
         visualEffects: {
-          status: "phase_5_not_implemented",
-          asset_required: true,          instructions: []
-        }
+          status: phase5Blueprint ? "blueprint_ready_asset_required" : "phase_5_pending",
+          asset_required: true,
+          instructions: phase5Blueprint?.visualEffects || []
+        },
+        phase5: phase5Blueprint ? {
+          schema: phase5Blueprint.schema,
+          schemaVersion: phase5Blueprint.schemaVersion,
+          summary: phase5Blueprint.summary,
+          catalogPolicy: "canonical-vocabulary-only",
+          catalogNotice: phase5Blueprint.catalogNotice,
+          reviewNotes: phase5Blueprint.reviewNotes,
+          validation: phase5Blueprint.validation
+        } : null
       },
       visualMoodBoard: project.visualMoodBoard,
       assetChecklist: [
         ...voiceTracks.map(item => ({ type: "voiceover", fileName: item.fileName, status: item.assetStatus })),
         ...visualTracks.map(item => ({ type: "visual", fileName: item.media.fileName, status: item.media.status })),
-        { type: "bgm", fileName: null, status: "asset_required" },
-        { type: "sfx", fileName: null, status: "asset_required" },
-        { type: "visual_effects", fileName: null, status: "phase_5_not_implemented" }
+        { type: "bgm", fileName: null, status: phase5Blueprint?.bgm.length ? "cue_ready_asset_required" : "asset_required" },
+        { type: "sfx", fileName: null, status: phase5Blueprint?.sfx.length ? "cue_ready_asset_required" : "asset_required" },
+        { type: "visual_effects", fileName: null, status: phase5Blueprint?.visualEffects.length ? "cue_ready_asset_required" : "asset_required" }
       ],      handoffInstructions: [
         "VO MP3 disimpan sebagai aset asli di private Supabase Storage; penambahan audio track ke desain Canva belum diaktifkan.",
         "Gambar Fase 4 disimpan ke Supabase dan dapat diambil melalui panel Share Apa Aja Studio di Canva.",
