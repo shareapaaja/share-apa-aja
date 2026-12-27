@@ -545,12 +545,13 @@ export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
     ? sevenDayItems.filter(item => isTrendNewsMatch(item.title + " " + item.summary, smartNewsQuery)).length
     : sevenDayItems.filter(item => relevance(item, category).relevant).length;
    if (sevenDayMatches < 3 && evergreenCategories.has(category)) {
+    allow30DayArchive = true;
     await runGoogleNewsFallback("30d");
    }
   } catch (error) { failedSources.push("Google News RSS fallback" + (error instanceof Error ? ": " + error.message : ": gagal")); }
  }
  const now=Date.now();
- const allow30DayArchive = evergreenCategories.has(category);
+ let allow30DayArchive = false;
  const candidates=allItems.map(item=>{
   const match=relevance(item,KEYWORDS[category] ? category : legacyCategory),trust=publisherTrust(item.source),date=Date.parse(item.publishedAt);
   const ageHours=Number.isFinite(date)?(now-date)/3600000:Infinity;
