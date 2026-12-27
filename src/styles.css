@@ -1121,3 +1121,51 @@ button:focus-visible,a:focus-visible,input:focus-visible{
   .saved-idea-actions .button-primary{width:100%;font-size:10px}
   .source-info-details{font-size:8px}
 }
+
+
+/* Trend-first research + compact Phase 2/3 production controls */
+.research-result-tabs{display:flex;gap:8px;margin:18px 0 12px;padding:5px;border:1px solid #dce8ef;border-radius:12px;background:rgba(255,255,255,.72)}
+.research-result-tabs button{flex:1;padding:11px 14px;border:0;border-radius:8px;background:transparent;color:#6b8799;font-size:11px;font-weight:850}
+.research-result-tabs button.active{background:#176b9b;color:#fff;box-shadow:0 5px 13px rgba(16,76,115,.16)}
+.voice-scene-tabs{position:sticky;top:8px;z-index:9;display:flex;gap:7px;overflow-x:auto;margin:12px 0;padding:8px;border:1px solid #dce7ef;border-radius:12px;background:rgba(255,255,255,.92);backdrop-filter:blur(12px);scrollbar-width:thin}
+.voice-scene-tabs button{display:inline-flex;align-items:center;gap:7px;flex:0 0 auto;padding:9px 13px;border:1px solid #dce7ef;border-radius:9px;background:#f8fbfd;color:#54758a;font-size:10px;font-weight:850}
+.voice-scene-tabs button.active{border-color:#79b3d1;background:#eaf5fb;color:#165a82}
+.voice-scene-tabs i{width:8px;height:8px;border-radius:50%;background:#aab8c2}
+.voice-scene-tabs i.ready{background:#d6a33b;box-shadow:0 0 0 3px rgba(214,163,59,.13)}
+.voice-scene-tabs i.stored{background:#2fa879;box-shadow:0 0 0 3px rgba(47,168,121,.13)}
+.voice-scene-tabs i.failed{background:#d75d5d;box-shadow:0 0 0 3px rgba(215,93,93,.12)}
+.voice-compact-row{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin:14px 0;padding:10px 12px;border:1px solid #e1eaf0;border-radius:9px;background:#f8fbfd;color:#54758a;font-size:10px}
+.voice-compact-row>strong{color:#174a6b;font-size:11px}
+.voice-settings-drawer{margin-left:auto}
+.voice-settings-drawer>summary{cursor:pointer;padding:7px 10px;border:1px solid #cbdde8;border-radius:8px;background:white;color:#176b9b;font-size:9px;font-weight:850;list-style:none}
+.voice-settings-drawer>summary::-webkit-details-marker{display:none}
+.voice-settings-content{display:grid;gap:10px;margin-top:10px;padding:12px;border:1px solid #e1eaf0;border-radius:10px;background:#fbfdfe}
+.voice-summary{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.voice-summary>div{min-width:0;padding:12px 8px!important;border:1px solid #dfe9ef;border-radius:10px;background:rgba(255,255,255,.85);text-align:center}
+.voice-summary>div strong{display:block;font-size:clamp(16px,3vw,23px)!important;line-height:1.15}
+.voice-summary>div span{display:block;margin-top:5px;font-size:8px!important;letter-spacing:.6px}
+.voice-sticky-actions{position:sticky;bottom:8px;z-index:12;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px;border:1px solid rgba(199,219,232,.95);border-radius:14px;background:rgba(248,252,255,.94);box-shadow:0 12px 32px rgba(22,65,92,.17);backdrop-filter:blur(14px)}
+.voice-sticky-actions .button-primary{min-height:42px}
+.voice-engine-page .voice-main{padding-bottom:110px}
+.story-sticky-actions{position:sticky;bottom:8px;z-index:10;padding:14px;border:1px solid #d9e7ef;border-radius:14px;background:rgba(248,252,255,.94);box-shadow:0 12px 30px rgba(22,65,92,.15);backdrop-filter:blur(14px)}
+.story-main{padding-bottom:100px}
+@media(max-width:650px){
+ .research-result-tabs{position:sticky;top:4px;z-index:8;margin-inline:-3px}
+ .research-result-tabs button{padding:10px 7px;font-size:9px}
+ .voice-scene-tabs{top:4px;margin-inline:-2px}
+ .voice-scene-tabs button{padding:9px 11px}
+ .voice-compact-row{align-items:flex-start;font-size:9px}
+ .voice-settings-drawer{margin-left:0;width:100%}
+ .voice-settings-drawer>summary{display:inline-flex}
+ .voice-summary{gap:6px}
+ .voice-summary>div{padding:10px 4px!important}
+ .voice-summary>div span{font-size:7px!important}
+ .voice-sticky-actions{bottom:5px;padding:10px;gap:8px}
+ .voice-sticky-actions>.button-primary{flex:1 1 100%;width:100%;font-size:10px}
+ .voice-sticky-actions .voice-storage-batch{width:100%}
+ .story-sticky-actions{bottom:5px;padding:11px}
+ .story-sticky-actions .story-approval-actions{display:grid;grid-template-columns:1fr}
+ .story-sticky-actions .story-approval-actions button{width:100%;min-height:42px}
+ .voice-engine-page .voice-main{padding-bottom:150px}
+ .story-main{padding-bottom:150px}
+}
