@@ -1,5 +1,5 @@
 import { XMLValidator } from "fast-xml-parser";
-import { buildSmartNewsQuery } from "../../src/utils/trendQueryExtractor";
+import { buildSmartNewsQuery } from "../lib/trendQueryExtractor";
 interface Env {
   AI?: { run: (model: string, input: Record<string, unknown>) => Promise<{ response?: string; [key: string]: unknown }> };
 }
