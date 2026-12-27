@@ -46,6 +46,49 @@ function Brand({ onClick }: { onClick: () => void }) {
   </button>;
 }
 
+function CanvaOAuthDiagnostic() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("canva") !== "error") return null;
+
+  const reason = params.get("reason") || "unknown";
+  const stage = params.get("stage") || "unknown";
+  const http = params.get("http");
+  const messages: Record<string, { title: string; detail: string; next: string }> = {
+    access_denied: { title: "Izin Canva belum diberikan", detail: "Canva menolak atau proses izin dibatalkan.", next: "Coba hubungkan kembali dan setujui izin yang diminta." },
+    invalid_client: { title: "Client ID Canva tidak cocok", detail: "Canva tidak mengenali konfigurasi aplikasi OAuth.", next: "Periksa Client ID dan Client Secret REST API di Cloudflare Pages Preview." },
+    invalid_scope: { title: "Scope Canva belum sesuai", detail: "Izin asset:write atau profile:read mungkin belum diaktifkan pada aplikasi Canva.", next: "Periksa scope aplikasi di Canva Developer Portal." },
+    unauthorized_client: { title: "Aplikasi Canva belum diizinkan", detail: "Canva tidak mengizinkan aplikasi menggunakan alur OAuth ini.", next: "Periksa konfigurasi tipe aplikasi dan OAuth di Canva Developer Portal." },
+    invalid_grant: { title: "Kode otorisasi sudah tidak berlaku", detail: "Kode OAuth mungkin kedaluwarsa, sudah digunakan, atau tidak cocok dengan PKCE.", next: "Mulai ulang proses Hubungkan Canva dari website." },
+    authorization_response_incomplete: { title: "Balasan otorisasi tidak lengkap", detail: "Callback tidak menerima kode otorisasi dan state yang diperlukan.", next: "Periksa URL redirect dan konfigurasi OAuth Canva." },
+    pkce_cookie_missing: { title: "Cookie keamanan OAuth tidak ditemukan", detail: "Browser tidak mengirim cookie PKCE kembali ke website.", next: "Coba lewat browser Chrome biasa, bukan browser dalam aplikasi, dan izinkan cookie." },
+    pkce_cookie_unreadable: { title: "Cookie keamanan OAuth tidak dapat dibaca", detail: "Data sementara PKCE tidak dapat diverifikasi oleh backend.", next: "Mulai ulang koneksi Canva; jika berulang, periksa CANVA_SESSION_SECRET Preview." },
+    state_mismatch: { title: "Validasi state OAuth gagal", detail: "Nilai state yang dikembalikan Canva tidak cocok dengan sesi awal.", next: "Mulai ulang koneksi dan pastikan proses dibuka pada domain Preview yang sama." },
+    state_expired: { title: "Sesi OAuth kedaluwarsa", detail: "Proses otorisasi melewati batas waktu keamanan.", next: "Tekan Hubungkan Canva dan selesaikan proses tanpa jeda terlalu lama." },
+    token_endpoint_unreachable: { title: "Server Canva tidak dapat dijangkau", detail: "Backend gagal menghubungi endpoint token Canva.", next: "Coba lagi beberapa saat lagi." },
+    token_response_not_json: { title: "Balasan token Canva tidak terbaca", detail: "Canva mengirim balasan yang bukan JSON.", next: "Periksa kembali status layanan dan konfigurasi OAuth Canva." },
+    token_exchange_rejected: { title: "Canva menolak pertukaran token", detail: "Kode otorisasi tidak berhasil ditukar menjadi token akses.", next: "Periksa Client ID, Client Secret, redirect URI, dan scope di Preview." },
+    token_payload_incomplete: { title: "Data token Canva tidak lengkap", detail: "Balasan Canva tidak memuat token yang dibutuhkan.", next: "Periksa konfigurasi aplikasi Canva dan coba hubungkan kembali." },
+    session_cookie_write_failed: { title: "Sesi Canva gagal disimpan", detail: "Otorisasi diterima, tetapi sesi terenkripsi tidak berhasil dibuat.", next: "Periksa CANVA_SESSION_SECRET pada Cloudflare Pages Preview." },
+    provider_error: { title: "Canva menolak permintaan OAuth", detail: "Canva mengembalikan error sebelum proses otorisasi selesai.", next: "Periksa Client ID, redirect URI, dan scope aplikasi Canva." },
+  };
+  const item = messages[reason] || {
+    title: "Koneksi Canva gagal",
+    detail: "Backend menerima kegagalan pada proses OAuth.",
+    next: "Kirim kode diagnostik ini agar penyebabnya bisa diperiksa lebih lanjut.",
+  };
+
+  return <section className="canva-oauth-diagnostic wrap" role="alert" aria-live="assertive">
+    <div className="canva-oauth-diagnostic-heading"><strong>Diagnostik Koneksi Canva</strong><span>GAGAL · PREVIEW</span></div>
+    <h3>{item.title}</h3>
+    <p>{item.detail}</p>
+    <p><strong>Langkah berikutnya:</strong> {item.next}</p>
+    <div className="canva-oauth-diagnostic-code">
+      <span>TAHAP: {stage}</span><span>KODE: {reason}</span>{http && <span>HTTP: {http}</span>}
+    </div>
+    <small>Kode ini aman dibagikan. Jangan kirim Client Secret, authorization code, atau token Canva.</small>
+  </section>;
+}
+
 function CanvaHomeConnect() {
   const [status, setStatus] = useState<CanvaConnectionStatus>({ configured: false, connected: false, canGenerate: false, message: "Memeriksa koneksi Canva..." });
   const [busy, setBusy] = useState(false);
@@ -98,6 +141,7 @@ function HomePage({ onStart, onLibrary }: { onStart: () => void; onLibrary: () =
     </header>
 
     <CanvaHomeConnect />
+    <CanvaOAuthDiagnostic />
 
     <section className="hero wrap" id="beranda">
       <div className="hero-copy">
