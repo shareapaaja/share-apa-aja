@@ -340,7 +340,7 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
           <div className="saved-idea-actions"><button className="button-primary" onClick={onContinue} disabled={!savedIdea.selectedHook}>Lanjut ke Penulis Narasi <span>→</span></button><button className="back-home" onClick={()=>onSaveIdea({...savedIdea,creativeBrief:undefined,selectedHook:undefined})}>Riset ulang</button></div>
         </div>}
       </div><span className="saved-check">✓</span></section>}
-      <div className="discovery-footnote"><span>ⓘ</span> Sumber tren diperbarui oleh penyedia data secara berkala dan diambil saat pencarian. Indikator yang tersedia berupa peringkat hashtag, jumlah unggahan, dan tayangan TikTok—bukan volume pencarian TikTok Search Insights. Skor 60/100 adalah ambang kualitas internal, bukan probabilitas viral. Jika tidak ada data kategori yang lolos, hasil dibiarkan kosong. Wikipedia hanya memperkaya konteks topik yang lolos dari data tren TikTok; Wikipedia tidak menentukan tren.</div>
+      <div className="discovery-footnote"><span>ⓘ</span> Sumber tren diperbarui oleh penyedia data secara berkala dan diambil saat pencarian. Indikator yang tersedia berupa peringkat hashtag, jumlah unggahan, dan tayangan TikTok—bukan volume pencarian TikTok Search Insights. Skor 60/100 adalah ambang kualitas internal, bukan probabilitas viral. Jika tidak ada data kategori yang lolos, hasil dibiarkan kosong. Wikipedia tidak digunakan untuk mencari berita dari hashtag atau menentukan tren; ide tren TikTok tetap menjadi sumber utama.</div>
     </main>
   </div>;
 }
