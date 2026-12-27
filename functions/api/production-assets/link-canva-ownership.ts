@@ -68,41 +68,85 @@ export const onRequestPost: PagesFunction<LinkEnv> = async ({ request, env }) =>
       source_phase: "eq.3",
       storage_bucket: "eq.saa-production-assets",
       status: "eq.stored",
-      metadata: "eq.{}",
+      order: "created_at.asc",
     });
-    const update = await fetch(`${base}/rest/v1/saa_production_assets?${query.toString()}`, {
-      method: "PATCH",
-      headers: {
-        apikey: key,
-        "Content-Type": "application/json",
-        Prefer: "return=representation",
-      },
-      body: JSON.stringify({
-        metadata: {
-          ownerUserId,
-          ownerBrandId,
-          ownershipLinkedAt: new Date().toISOString(),
-          ownershipSource: "verified_canva_rest_oauth",
-        },
-      }),
+    const lookup = await fetch(`${base}/rest/v1/saa_production_assets?${query.toString()}`, {
+      headers: { apikey: key, Accept: "application/json" },
     });
-    const updated = await update.json().catch(() => null) as Array<{ id?: string; original_filename?: string }> | null;
-    if (!update.ok) {
-      return respond({ error: `Supabase gagal menautkan metadata VO (HTTP ${update.status}).` }, 502);
+    const rows = await lookup.json().catch(() => null) as Array<{ id?: string; original_filename?: string; metadata?: Record<string, unknown> | null }> | null;
+    if (!lookup.ok || !Array.isArray(rows)) {
+      return respond({ error: `Supabase gagal membaca VO produksi (HTTP ${lookup.status}).` }, 502);
+    }
+    const eligible = rows.filter(row => row.id);
+    if (!eligible.length) {
+      return respond({
+        linked: false,
+        linkedCount: 0,
+        error: "Belum ada file VO berstatus stored untuk produksi ini. Pastikan Production ID yang aktif sama dengan produksi tempat VO disimpan.",
+      }, 404);
     }
 
-    const linked = Array.isArray(updated) ? updated.filter(row => row.id) : [];
-    if (!linked.length) {
+    const alreadyLinked: typeof eligible = [];
+    const needsLinking: typeof eligible = [];
+    const conflicts: string[] = [];
+    for (const row of eligible) {
+      const metadata = row.metadata && typeof row.metadata === "object" ? row.metadata : {};
+      const existingUser = typeof metadata.ownerUserId === "string" ? metadata.ownerUserId : "";
+      const existingBrand = typeof metadata.ownerBrandId === "string" ? metadata.ownerBrandId : "";
+      if (!existingUser && !existingBrand) {
+        needsLinking.push(row);
+      } else if (existingUser === ownerUserId && existingBrand === ownerBrandId) {
+        alreadyLinked.push(row);
+      } else {
+        conflicts.push(row.original_filename || row.id || "VO tanpa nama");
+      }
+    }
+    if (conflicts.length) {
       return respond({
-        linked: true,
-        linkedCount: 0,
-        message: "Tidak ada VO dengan metadata kosong yang perlu ditautkan. Aset yang sudah memiliki metadata tidak diubah.",
-        ownerVerified: true,
-      }, 200);
+        linked: false,
+        code: "OWNERSHIP_CONFLICT",
+        error: "Sebagian VO sudah tertaut ke akun Canva lain atau memiliki metadata kepemilikan yang tidak lengkap. Tidak ada file yang diubah.",
+        conflictingFiles: conflicts,
+      }, 409);
+    }
+
+    const linked: typeof eligible = [];
+    for (const row of needsLinking) {
+      const metadata = row.metadata && typeof row.metadata === "object" ? row.metadata : {};
+      const patchQuery = new URLSearchParams({
+        id: `eq.${row.id}`,
+        production_id: `eq.${productionId}`,
+        asset_type: "eq.vo",
+        source_phase: "eq.3",
+        storage_bucket: "eq.saa-production-assets",
+        status: "eq.stored",
+      });
+      const update = await fetch(`${base}/rest/v1/saa_production_assets?${patchQuery.toString()}`, {
+        method: "PATCH",
+        headers: {
+          apikey: key,
+          "Content-Type": "application/json",
+          Prefer: "return=representation",
+        },
+        body: JSON.stringify({
+          metadata: {
+            ...metadata,
+            ownerUserId,
+            ownerBrandId,
+            ownershipLinkedAt: new Date().toISOString(),
+            ownershipSource: "verified_canva_rest_oauth",
+          },
+        }),
+      });
+      const updated = await update.json().catch(() => null) as Array<{ id?: string; original_filename?: string }> | null;
+      if (!update.ok || !Array.isArray(updated) || !updated.some(item => item.id === row.id)) {
+        return respond({ error: `Gagal menautkan ${row.original_filename || "salah satu VO"} ke Canva. Periksa status sebelum mengulangi.` }, 502);
+      }
+      linked.push(row);
     }
 
     const verifyQuery = new URLSearchParams({
-      select: "id",
+      select: "id,original_filename",
       production_id: `eq.${productionId}`,
       asset_type: "eq.vo",
       source_phase: "eq.3",
@@ -114,19 +158,22 @@ export const onRequestPost: PagesFunction<LinkEnv> = async ({ request, env }) =>
     const verify = await fetch(`${base}/rest/v1/saa_production_assets?${verifyQuery.toString()}`, {
       headers: { apikey: key, Accept: "application/json" },
     });
-    const verifiedRows = await verify.json().catch(() => null) as Array<{ id?: string }> | null;
-    if (!verify.ok || !Array.isArray(verifiedRows) || verifiedRows.length < linked.length) {
-      return respond({ error: "Metadata kepemilikan telah diperbarui, tetapi verifikasi ulang belum lengkap. Jalankan pemeriksaan kembali sebelum impor Canva." }, 502);
+    const verifiedRows = await verify.json().catch(() => null) as Array<{ id?: string; original_filename?: string }> | null;
+    if (!verify.ok || !Array.isArray(verifiedRows) || verifiedRows.length < eligible.length) {
+      return respond({ error: "Metadata kepemilikan telah diperbarui, tetapi verifikasi ulang belum lengkap. Jangan lanjutkan impor Canva sebelum pemeriksaan berhasil." }, 502);
     }
 
-    const response = respond({
+    return respond({
       linked: true,
       linkedCount: linked.length,
-      filenames: linked.map(row => row.original_filename).filter(Boolean),
+      alreadyLinkedCount: alreadyLinked.length,
+      totalVoCount: eligible.length,
+      filenames: verifiedRows.map(row => row.original_filename).filter(Boolean),
       ownerVerified: true,
-      message: `${linked.length} aset VO berhasil ditautkan ke akun Canva yang terverifikasi.`,
+      message: linked.length
+        ? `${linked.length} VO berhasil ditautkan; ${alreadyLinked.length} sudah tertaut. Total ${eligible.length} VO terverifikasi untuk akun Canva ini.`
+        : `Semua ${alreadyLinked.length} VO sudah tertaut ke akun Canva ini dan berhasil diverifikasi.`,
     }, 200);
-    return response;
   } catch (error) {
     return respond({ error: error instanceof Error ? error.message : "Aset VO gagal ditautkan ke Canva." }, 502);
   }
