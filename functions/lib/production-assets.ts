@@ -51,7 +51,7 @@ export async function storeProductionAsset(
   env: ProductionAssetEnv,
   input: ProductionAssetInput,
   bytes: Uint8Array
-): Promise<{ id: string; storagePath: string; signedUrl: string; expiresIn: number; checksumSha256: string }> {
+): Promise<{ id: string; storagePath: string; checksumSha256: string }> {
   if (!bytes.byteLength || bytes.byteLength > MAX_ASSET_BYTES) {
     throw new Error("Ukuran aset kosong atau melebihi batas 25 MB per file pada Preview.");
   }
@@ -126,8 +126,7 @@ export async function storeProductionAsset(
     }).catch(() => undefined);
     throw new Error(`File sudah diunggah tetapi metadata Supabase gagal disimpan (HTTP ${insert.status}).`);
   }
-  const signed = await createProductionAssetSignedUrl(env, path, 3600);
-  return { id: inserted[0].id, storagePath: path, signedUrl: signed, expiresIn: 3600, checksumSha256 };
+  return { id: inserted[0].id, storagePath: path, checksumSha256 };
 }
 
 export async function createProductionAssetSignedUrl(
