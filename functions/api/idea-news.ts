@@ -516,7 +516,7 @@ export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
   };
   try {
    const cleanParts = trendContext.split(";").map(part => part.trim()).filter(Boolean);
-   const phrase = (value: string) => value.split("||")[0].replace(/#[\\p{L}\\p{N}_]+/gu, " ").replace(/[“”"'?!.]/g, " ").replace(/\\s+/g, " ").trim().slice(0, 90);
+   const phrase = (value: string) => value.split("||")[0].replace(/#[\p{L}\p{N}_]+/gu, " ").replace(/[“”"'?!.]/g, " ").replace(/\s+/g, " ").trim().slice(0, 90);
    const trendPhrases = [...new Set(cleanParts.map(phrase).filter(value => value.length >= 3))].slice(0, 2);
    const query = trendPhrases.length ? trendPhrases.map(value => '"' + value + '"').join(" OR ") : (categoryQuery[category] || category);
    const url = "https://news.google.com/rss/search?q=" + encodeURIComponent(query + " when:7d") + "&hl=id&gl=ID&ceid=ID:id";
@@ -543,7 +543,7 @@ export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
   if(seenUrls.has(canonical)||seenTitles.has(title))return false;
   seenUrls.add(canonical);seenTitles.add(title);return true;
  });
- const apiDiscovery={ ideas: [], diagnostics: ["Wikipedia API dilewati: bukan sumber tren dan tidak digunakan untuk mencari berita dari hashtag."] };
+ const apiDiscovery=await discoverApiIdeas(category, env, fetchBudget, []);
  const fresh=unique.filter(item=>item.ageHours<=48).sort((a,b)=>a.ageHours-b.ageHours||b.publisherScore-a.publisherScore||b.relevanceScore-a.relevanceScore);
  const archive=unique.filter(item=>item.ageHours>48).sort((a,b)=>a.ageHours-b.ageHours||b.publisherScore-a.publisherScore||b.relevanceScore-a.relevanceScore);
  const selected=fresh.length>=3?fresh.slice(0,7):[...fresh,...archive.slice(0,Math.max(0,7-fresh.length))].slice(0,7);
