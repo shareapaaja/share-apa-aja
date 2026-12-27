@@ -21,8 +21,10 @@ type AssetPayload = { productions?: ProductionSummary[]; assets?: SignedAsset[];
 type VisualState = {
   imageRef?: string;
   videoRef?: string;
+  vfxImageRef?: string;
   imageUpload?: "pending" | "uploading" | "uploaded" | "unknown";
   videoUpload?: "pending" | "uploading" | "uploaded" | "unknown";
+  vfxImageUpload?: "pending" | "uploading" | "uploaded" | "unknown";
   pageStatus?: "pending" | "creating" | "created" | "unknown";
 };
 type ImportLedger = {
@@ -165,8 +167,8 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
         const freshVfx = group.vfx ? workingAssets.find(item => item.id === group.vfx!.id) : undefined;
         const key = group.key;
         const state = next.visual[key] || {};
-        if (state.pageStatus === "unknown" || state.imageUpload === "unknown" || state.videoUpload === "unknown" ||
-            state.imageUpload === "uploading" || state.videoUpload === "uploading" || state.pageStatus === "creating") {
+        if (state.pageStatus === "unknown" || state.imageUpload === "unknown" || state.videoUpload === "unknown" || state.vfxImageUpload === "unknown" ||
+            state.imageUpload === "uploading" || state.videoUpload === "uploading" || state.vfxImageUpload === "uploading" || state.pageStatus === "creating") {
           throw new Error("Status import " + key + " belum pasti setelah gangguan sebelumnya. Periksa halaman/aset di Canva terlebih dahulu; sistem menghentikan retry otomatis agar tidak membuat duplikat.");
         }
 
@@ -185,6 +187,25 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
             next.visual[key] = { ...state }; save(next);
           } catch (reason) {
             state.imageUpload = "unknown"; next.visual[key] = { ...state }; save(next);
+            throw reason;
+          }
+        }
+
+        if (freshVfx && freshVfx.mimeType.startsWith("image/") && !state.vfxImageRef) {
+          next.visual[key] = { ...state, vfxImageUpload: "uploading" }; save(next);
+          try {
+            const result = await upload({
+              type: "image",
+              mimeType: freshVfx.mimeType as "image/png" | "image/jpeg" | "image/webp",
+              url: freshVfx.signedUrl,
+              thumbnailUrl: freshVfx.signedUrl,
+              aiDisclosure: "app_generated",
+            });
+            state.vfxImageRef = result.ref as ImageRef as unknown as string;
+            state.vfxImageUpload = "uploaded";
+            next.visual[key] = { ...state }; save(next);
+          } catch (reason) {
+            state.vfxImageUpload = "unknown"; next.visual[key] = { ...state }; save(next);
             throw reason;
           }
         }
@@ -217,6 +238,11 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
           if (state.imageRef) elements.push({
             type: "image", ref: state.imageRef as ImageRef,
             altText: { text: "Share Apa Aja — Scene " + group.sceneId + " Shot " + group.shotId, decorative: false },
+            top: 0, left: 0, width, height,
+          });
+          if (state.vfxImageRef) elements.push({
+            type: "image", ref: state.vfxImageRef as ImageRef,
+            altText: { text: "Visual Effect — Scene " + group.sceneId + " Shot " + group.shotId, decorative: false },
             top: 0, left: 0, width, height,
           });
           if (state.videoRef) elements.push({
