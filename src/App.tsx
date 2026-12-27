@@ -4,7 +4,7 @@ import { downloadJsonFile } from "./lib/capcut-handoff";
 import { renderDerivedAudioMix } from "./utils/audioMixEngine";
 import { autoMatchProductionAssets, type LibraryAssetItem } from "./utils/assetTagMatcher";
 import { Phase5TimelineEditor } from "./components/Phase5TimelineEditor";
-import { Phase4VisualStudio, type Phase4Shot } from "./components/Phase4VisualStudio";
+import { Phase4VisualStudio } from "./components/Phase4VisualStudio";
 
 type Page = "home" | "ideas" | "story" | "library" | "voice" | "director";
 type Category = { slug: string; name: string; icon: string; description: string; coverage: string };
@@ -550,7 +550,6 @@ function formatDuration(seconds: number): string {
 }
 function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack, onHome, onDirector }: { script: string; duration: number; idea: Idea; category: string; narrativeStyle: string; onBack: () => void; onHome: () => void; onDirector: (script: string, duration: number, audioTimeline: VoiceScene[]) => void }) {
   const [scenes, setScenes] = useState<VoiceScene[]>([]);
-  const [activeSceneId, setActiveSceneId] = useState(1);
   const [isDirecting, setIsDirecting] = useState(false);
   const [isGeneratingAll, setIsGeneratingAll] = useState(false);
   const [renderingSceneIds, setRenderingSceneIds] = useState<number[]>([]);
@@ -616,7 +615,6 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
       const payload = await response.json() as { scenes?: VoiceScene[]; error?: string; integrityVerified?: boolean };
       if (!response.ok || !Array.isArray(payload.scenes) || !payload.scenes.length || !payload.integrityVerified) throw new Error(payload.error || "AI Audio Director belum menghasilkan pemecahan scene yang valid.");
       setScenes(payload.scenes.map(scene => ({ ...scene, status: "pending", reviewAcknowledged: false })));
-      setActiveSceneId(payload.scenes[0]?.sceneId || 1);
       setBatchProgress({ completed: 0, total: payload.scenes.length, failed: 0 });
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Gagal menganalisis naskah."); }    finally { setIsDirecting(false); }  }
 
@@ -913,16 +911,10 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
   const [integrity, setIntegrity] = useState(false);
   const [canvaStatus, setCanvaStatus] = useState<CanvaConnectionStatus>({ configured: false, connected: false, canGenerate: false, message: "Memeriksa koneksi Canva..." });
   const [generatingShotIds, setGeneratingShotIds] = useState<string[]>([]);
-  const [isBatchGeneratingImages, setIsBatchGeneratingImages] = useState(false);
-  const [imageBatchProgress, setImageBatchProgress] = useState({ processed: 0, total: 0, failed: 0 });
-  const [isStoringAllImages, setIsStoringAllImages] = useState(false);
   const [manualUploadShotIds, setManualUploadShotIds] = useState<string[]>([]);
-  const [imageStorageProgress, setImageStorageProgress] = useState({ processed: 0, total: 0, failed: 0 });
   const [imageHandoffStatus, setImageHandoffStatus] = useState("");
-  const [selectedShotId, setSelectedShotId] = useState("");
   const [activeDirectorTab, setActiveDirectorTab] = useState<"visual" | "audio">("visual");
   const [activeSceneId, setActiveSceneId] = useState(1);
-  const [visualGuideOpen, setVisualGuideOpen] = useState(false);
   const [phase5Blueprint, setPhase5Blueprint] = useState<Phase5Blueprint | null>(null);
   const [isGeneratingPhase5, setIsGeneratingPhase5] = useState(false);
   const [phase5Error, setPhase5Error] = useState("");
@@ -957,17 +949,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
   const phase5MixInvalidatedRef = useRef(false);
   const phase5InvalidatePromiseRef = useRef<Promise<boolean> | null>(null);
   const isGenerating = generatingSceneIds.length > 0;
-  const isGeneratingImage = generatingShotIds.length > 0;
-  const isVisualBusy = isGeneratingImage || isBatchGeneratingImages || isStoringAllImages || manualUploadShotIds.length > 0;
-  const allVisualShots = project?.scenes.flatMap(scene => (scene.shots || []).map(shot => ({ scene, shot }))) || [];
-  const allBlueprintsReady = Boolean(project && project.scenes.length > 0 && project.scenes.every(scene => scene.status === "ready" && Boolean(scene.shots?.length)));
-  const archivedVisualShotCount = allVisualShots.filter(item => Boolean(item.shot.storageAssetId)).length;
-  const generatedVisualShotCount = allVisualShots.filter(item => Boolean(item.shot.imageUrl)).length;
-  const archivableVisualShotCount = allVisualShots.filter(item => Boolean(item.shot.imageUrl && item.shot.canvaAssetId && item.shot.imageJobId && !item.shot.storageAssetId)).length;
-  const activeScene = project?.scenes.find(scene => scene.sceneId === activeSceneId) || project?.scenes[0] || null;
-  const activeSceneShots = activeScene?.shots || [];
-  const selectedSceneShot = activeSceneShots.find(shot => shot.shotId === selectedShotId) || activeSceneShots[0] || null;
-  const activeVisualShot = activeScene && selectedSceneShot ? { scene: activeScene, shot: selectedSceneShot } : null;
+  const isVisualBusy = generatingShotIds.length > 0 || manualUploadShotIds.length > 0;
   const voScenesForMixReady = Boolean(audioTimeline?.length && audioTimeline.every(scene => Boolean(scene.audioDataUrl && scene.storageAssetId && (scene.audioDurationSec || 0) > 0)));
   useEffect(() => {
     return () => { if (phase5PreviewUrl) URL.revokeObjectURL(phase5PreviewUrl); };
@@ -1157,138 +1139,6 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
     }
   }
 
-  async function generateShotImage(sceneId: number, shot: VisualShot): Promise<"generated" | "pending" | "failed"> {
-    if (!project || !canvaStatus.connected || !canvaStatus.canGenerate || isGeneratingImage) return "failed";
-    const scene = project.scenes.find(item => item.sceneId === sceneId);
-    if (!scene) return "failed";
-    setGeneratingShotIds([shot.shotId]);
-    setImageHandoffStatus("");
-    let jobId = shot.imageStatus === "generating" ? shot.imageJobId : undefined;
-    setProject(current => current ? { ...current, scenes: current.scenes.map(item => item.sceneId === sceneId ? { ...item, shots: item.shots?.map(entry => entry.shotId === shot.shotId ? { ...entry, imageStatus: "generating", imageError: undefined } : entry) } : item) } : current);
-    try {
-      const mood = project.visualMoodBoard;
-      const prompt = [
-        "Create one cinematic still image for a short-form educational and motivational video. This is one shot, not a collage, storyboard, contact sheet, or multi-panel layout.",
-        "PROJECT VISUAL IDENTITY: " + mood.visualConsistencyRule,
-        "COLOR PALETTE: " + mood.colorPalette,
-        "LIGHTING STYLE: " + mood.lightingStyle,
-        "CATEGORY DIRECTION: " + mood.categoryDirection,        "NARRATIVE STYLE: " + mood.narrativeStyleDirection,
-        "SCENE CONTEXT: " + scene.displayText,
-        "SHOT COMPOSITION: " + shot.composition,
-        "CAMERA DIRECTION: " + shot.cameraMovement,
-        "LIGHTING: " + shot.lighting,
-        "IMAGE INSTRUCTION: " + shot.imagePrompt,
-        "Avoid: " + shot.negativePrompt,
-        "Maintain the same character identity, wardrobe, environment, color language, and visual continuity established by the project. No captions, subtitles, typography, logos, or watermarks."
-      ].join("\n\n");
-      if (!jobId) {
-        const response = await fetch("/api/canva/generate", {
-          method: "POST", headers: { "content-type": "application/json" },
-          body: JSON.stringify({ prompt, aspectRatio: mood.aspectRatio, assetName: "SAS_" + shot.shotId })
-        });
-        const started = await response.json() as { jobId?: string; error?: string };
-        if (!response.ok || !started.jobId) throw new Error(started.error || "Canva tidak dapat memulai pembuatan gambar.");
-        jobId = started.jobId;        setProject(current => current ? { ...current, scenes: current.scenes.map(item => item.sceneId === sceneId ? { ...item, shots: item.shots?.map(entry => entry.shotId === shot.shotId ? { ...entry, imageJobId: jobId, imageStatus: "generating" } : entry) } : item) } : current);
-      }
-      type CanvaJobResult = { status?: string; imageUrl?: string | null; assetId?: string | null; error?: string | null; errorCode?: string | null };
-      let completed: CanvaJobResult | null = null;
-      for (let attempt = 0; attempt < 120; attempt++) {
-        await new Promise(resolve => window.setTimeout(resolve, 2000));
-        const poll = await fetch("/api/canva/generation-status?jobId=" + encodeURIComponent(jobId), { cache: "no-store" });
-        const result: CanvaJobResult & { error?: string } = await poll.json();
-        if (!poll.ok) throw new Error(result?.error || "Tidak dapat memeriksa hasil Canva.");        completed = result;
-        if (completed?.status === "success" && completed.imageUrl) break;
-        if (completed?.status === "failed") { jobId = undefined; throw new Error(completed.error || completed.errorCode || "Canva gagal membuat gambar."); }
-      }
-      if (!completed?.imageUrl || completed.status !== "success") {
-        setProject(current => current ? { ...current, scenes: current.scenes.map(item => item.sceneId === sceneId ? { ...item, shots: item.shots?.map(entry => entry.shotId === shot.shotId ? { ...entry, imageJobId: jobId, imageStatus: "generating", imageError: "Canva masih memproses. Tekan Periksa Hasil untuk melanjutkan tanpa membuat job baru." } : entry) } : item) } : current);
-        setImageHandoffStatus("Canva masih memproses gambar. Job disimpan; pemeriksaan berikutnya tidak membuat gambar baru dan tidak mengirim permintaan kredit baru.");
-        return "pending";
-      }
-      setProject(current => current ? { ...current, scenes: current.scenes.map(item => item.sceneId === sceneId ? { ...item, shots: item.shots?.map(entry => entry.shotId === shot.shotId ? { ...entry, imageJobId: jobId, imageUrl: completed!.imageUrl || undefined, canvaAssetId: completed!.assetId || undefined, imageStatus: "ready", imageError: undefined } : entry) } : item) } : current);
-      setImageHandoffStatus("Gambar " + shot.shotId + " selesai dibuat di Canva. Belum diarsipkan ke Supabase; gunakan tombol Simpan Semua Gambar ke Supabase setelah proses generate selesai.");
-      return "generated";
-    } catch (reason) {
-      const message = reason instanceof Error ? reason.message : "Gagal membuat gambar Canva.";
-      setProject(current => current ? { ...current, scenes: current.scenes.map(item => item.sceneId === sceneId ? { ...item, shots: item.shots?.map(entry => entry.shotId === shot.shotId ? { ...entry, imageJobId: jobId, imageStatus: jobId ? "generating" : "error", imageError: message } : entry) } : item) } : current);
-      setImageHandoffStatus(message);
-      return "failed";
-    } finally {
-      setGeneratingShotIds([]);
-      void refreshCanvaStatus();
-    }
-  }
-
-  async function generateAllShotImages() {
-    if (!project || !allBlueprintsReady || !canvaStatus.connected || !canvaStatus.canGenerate || isVisualBusy) return;
-    const queue = project.scenes.flatMap(scene => (scene.shots || []).map(shot => ({ sceneId: scene.sceneId, shot }))).filter(item => !item.shot.imageUrl);
-    if (!queue.length) {
-      setImageHandoffStatus(generatedVisualShotCount > 0 ? "Semua gambar yang diperlukan sudah tersedia. Lanjutkan dengan tombol Simpan Semua Gambar ke Supabase." : "Belum ada shot yang perlu dibuat gambarnya.");
-      return;
-    }
-    setIsBatchGeneratingImages(true);
-    setImageBatchProgress({ processed: 0, total: queue.length, failed: 0 });
-    setImageHandoffStatus("Memulai antrean " + queue.length + " gambar. Setiap shot diproses satu per satu.");
-    let processed = 0;
-    let failed = 0;
-    let pausedForPendingJob = false;
-    try {
-      for (const item of queue) {
-        const result = await generateShotImage(item.sceneId, item.shot);
-        processed += 1;
-        if (result === "failed") failed += 1;
-        setImageBatchProgress({ processed, total: queue.length, failed });
-        if (result === "pending") {
-          pausedForPendingJob = true;
-          break;
-        }
-      }
-      const remaining = queue.length - processed;
-      setImageHandoffStatus(pausedForPendingJob
-        ? "Antrean dijeda karena Canva masih memproses satu job. Tekan Lanjutkan untuk memeriksa job yang sama, lalu lanjut ke shot berikutnya tanpa membuat job duplikat."
-        : failed > 0
-          ? processed + " dari " + queue.length + " shot selesai diproses; " + failed + " gagal dibuat. Gambar yang berhasil siap disimpan melalui tombol batch Supabase."
-          : remaining === 0
-            ? "Semua " + queue.length + " gambar berhasil dibuat. Berikutnya tekan Simpan Semua Gambar ke Supabase."
-            : processed + " dari " + queue.length + " shot diproses. Tekan Lanjutkan untuk meneruskan antrean.");
-    } finally {
-      setIsBatchGeneratingImages(false);
-    }
-  }
-
-  async function storeAllShotImages() {
-    if (!project || !canvaStatus.connected || isVisualBusy) return;
-    const queue = project.scenes.flatMap(scene => (scene.shots || []).map(shot => ({ sceneId: scene.sceneId, shot })))
-      .filter(item => item.shot.imageUrl && item.shot.canvaAssetId && item.shot.imageJobId && !item.shot.storageAssetId);
-    const imagesMissingMetadata = project.scenes.flatMap(scene => (scene.shots || []).map(shot => shot))
-      .filter(shot => Boolean(shot.imageUrl) && (!shot.canvaAssetId || !shot.imageJobId)).length;
-    if (!queue.length) {
-      setImageHandoffStatus(imagesMissingMetadata > 0
-        ? imagesMissingMetadata + " gambar belum bisa diarsipkan karena metadata job/asset Canva tidak lengkap. Tidak ada gambar yang dibuat ulang."
-        : "Belum ada gambar yang perlu disimpan. Generate gambar terlebih dahulu.");
-      return;
-    }
-    setIsStoringAllImages(true);
-    setImageStorageProgress({ processed: 0, total: queue.length, failed: 0 });
-    setImageHandoffStatus("Menyimpan " + queue.length + " gambar yang belum tersimpan ke Supabase. Tidak ada proses generate atau penggunaan kredit Canva.");
-    let processed = 0;
-    let failed = 0;
-    try {
-      for (const item of queue) {
-        const saved = await storeExistingShotImage(item.sceneId, item.shot);
-        if (!saved) failed += 1;
-        processed += 1;
-        setImageStorageProgress({ processed, total: queue.length, failed });
-      }
-      const notEligible = imagesMissingMetadata > 0 ? " " + imagesMissingMetadata + " gambar perlu diperiksa karena metadata Canva tidak lengkap." : "";
-      setImageHandoffStatus(failed === 0
-        ? "Berhasil menyimpan " + processed + " gambar ke Supabase Storage." + notEligible
-        : (processed - failed) + " gambar tersimpan; " + failed + " gagal. Tekan tombol ini lagi untuk retry gambar yang belum tersimpan." + notEligible);
-    } finally {
-      setIsStoringAllImages(false);
-    }
-  }
-
   function makeProjectId() {
     const date = new Date().toISOString().slice(0, 10).replace(/-/g, "");
     return "sas_" + date + "_" + Math.random().toString(36).slice(2, 8);
@@ -1333,7 +1183,6 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
       }
       setProject(payload);
       setActiveSceneId(payload.scenes[0]?.sceneId || 1);
-      setSelectedShotId(payload.scenes[0]?.shots?.[0]?.shotId || "");
       setActiveDirectorTab("visual");
       setIntegrity(Boolean(payload.integrityVerified));
     } catch (reason) {
@@ -1409,68 +1258,6 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
       setError(message);
     } finally {
       setGeneratingSceneIds([]);
-    }
-  }
-
-  async function copyShotJson(scene: VisualScene, shot: VisualShot) {
-    if (!project) return;
-    const value = {
-      schema: "share-apa-aja.visual-shot.v1",
-      task: "Generate one vertical cinematic still image for the specified shot.",
-      project: {
-        projectId: project.projectId,
-        ideaTitle: project.ideaTitle,
-        category: project.category,
-        narrativeStyle: project.narrativeStyle,
-        visualIdentity: project.visualMoodBoard,
-      },
-      scene: {
-        sceneId: scene.sceneId,
-        displayText: scene.displayText,
-        totalSceneDurationSec: scene.totalSceneDurationSec,
-        emotion: scene.emotion,
-        role: scene.role,
-        status: scene.status,
-        transitionToNext: scene.transitionToNext || null,
-      },
-      shot: {
-        shotId: shot.shotId,
-        durationSec: shot.durationSec,
-        cameraMovement: shot.cameraMovement,
-        composition: shot.composition,
-        lighting: shot.lighting,
-        imagePrompt: shot.imagePrompt,
-        videoPrompt: shot.videoPrompt,
-        negativePrompt: shot.negativePrompt,
-        imageStatus: shot.imageStatus || "pending",
-        imageSource: shot.imageSource || null,
-        storageAssetId: shot.storageAssetId || null,
-      },
-      renderInstructions: {
-        aspectRatio: project.visualMoodBoard.aspectRatio,
-        format: "single image, not a collage or storyboard",
-        maintainVisualContinuity: project.visualMoodBoard.visualConsistencyRule,
-        colorPalette: project.visualMoodBoard.colorPalette,
-        lightingStyle: project.visualMoodBoard.lightingStyle,
-        categoryDirection: project.visualMoodBoard.categoryDirection,
-        narrativeStyleDirection: project.visualMoodBoard.narrativeStyleDirection,
-        includeTextOrWatermark: false,
-      },
-    };
-    try {
-      await navigator.clipboard.writeText(JSON.stringify(value, null, 2));
-      setCopyStatus("JSON lengkap Shot " + shot.shotId + " berhasil disalin.");
-    } catch {
-      setCopyStatus("Clipboard tidak tersedia. Buka panel JSON Shot " + shot.shotId + " untuk menyalin manual.");
-    }
-  }
-
-  async function copyPrompt(value: string, label: string) {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopyStatus(label + " berhasil disalin.");
-    } catch {
-      setCopyStatus("Clipboard tidak tersedia pada browser ini. Salin teks prompt secara manual.");
     }
   }
 
