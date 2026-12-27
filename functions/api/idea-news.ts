@@ -504,7 +504,7 @@ export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
   const ageHours = (fallbackCheckNow - date) / 3600000;
   return relevance(item, category).relevant && Number.isFinite(date) && ageHours >= -3 && ageHours <= 168;
  }).length;
- if (usableCategoryItems < 3) {
+ if (usableCategoryItems < 3 || Boolean(trendContext.trim())) {
   googleNewsFallbackUsed = true;
   const categoryQuery: Record<string,string> = {
    "alam":"alam lingkungan iklim fenomena alam", "fesyen-kecantikan":"fesyen kecantikan fashion beauty",
