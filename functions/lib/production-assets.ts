@@ -3,6 +3,7 @@ import type { CanvaEnv } from "./canva";
 export type ProductionAssetType = "vo" | "image" | "sfx" | "bgm" | "visual_effect" | "audio_mix" | "master_timeline";
 export type ProductionAssetEnv = CanvaEnv & {
   SUPABASE_URL?: string;
+  STUDIO_UPLOAD_PASSWORD?: string;
   SUPABASE_SECRET_KEY?: string;
   SUPABASE_SERVICE_ROLE_KEY?: string; // Legacy fallback during key migration.
 };
