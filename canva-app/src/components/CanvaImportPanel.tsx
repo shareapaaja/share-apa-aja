@@ -92,12 +92,12 @@ export function CanvaImportPanel({
 
       <Box padding="1.5u" border="standard" borderRadius="standard">
         <Rows spacing="1u">
-          <Columns align="center">
+          <Columns align="center" spacing="1u">
             <Column>
-              <Text size="small" weight="bold">Progres Import</Text>
+              <Text size="small">Progres Import</Text>
             </Column>
             <Column width="content">
-              <Text size="small" weight="bold">{progressPercent}%</Text>
+              <Text size="small">{progressPercent}%</Text>
             </Column>
           </Columns>
           <ProgressBar value={progressPercent} ariaLabel="Progres import ke Canva" />
@@ -121,7 +121,7 @@ export function CanvaImportPanel({
       </Button>
 
       <Rows spacing="1u">
-        <Text size="small" weight="bold">Rincian Status Shot</Text>
+        <Text size="small">Rincian Status Shot</Text>
         {scenes.map(scene => {
           const isDone = scene.pageStatus === "created";
           const isUncertain = scene.pageStatus === "unknown" || scene.pageStatus === "creating" || scene.uploadUncertain;
@@ -130,15 +130,15 @@ export function CanvaImportPanel({
           return (
             <Box key={scene.key} padding="1u" border="standard" borderRadius="standard">
               <Rows spacing="0.5u">
-                <Columns align="center">
+                <Columns align="center" spacing="1u">
                   <Column>
-                    <Text size="small" weight="medium">Scene {scene.sceneId} · Shot {scene.shotId}</Text>
+                    <Text size="small">Scene {scene.sceneId} · Shot {scene.shotId}</Text>
                   </Column>
                   <Column width="content">
                     {isDone ? <Badge tone="positive" text="Selesai" /> :
                       isUncertain ? <Badge tone="critical" text="Perlu pemeriksaan" /> :
                       isUploaded ? <Badge tone="info" text="Aset terunggah" /> :
-                      <Badge tone="neutral" text="Menunggu" />}
+                      <Badge tone="contrast" text="Menunggu" />}
                   </Column>
                 </Columns>
                 <Text size="xsmall" tone="tertiary">
@@ -163,13 +163,13 @@ export function CanvaImportPanel({
       {hasDerivedMix && (
         <Box padding="1u" border="standard" borderRadius="standard">
           <Rows spacing="0.5u">
-            <Columns align="center">
-              <Column><Text size="small" weight="medium">Master Audio · Derived Mix</Text></Column>
+            <Columns align="center" spacing="1u">
+              <Column><Text size="small">Master Audio · Derived Mix</Text></Column>
               <Column width="content">
                 {audioAddStatus === "added" ? <Badge tone="positive" text="Terpasang" /> :
-                  audioAddStatus === "unsupported" ? <Badge tone="neutral" text="Tidak didukung" /> :
+                  audioAddStatus === "unsupported" ? <Badge tone="contrast" text="Tidak didukung" /> :
                   audioUploadStatus === "uploaded" ? <Badge tone="info" text="Terunggah" /> :
-                  <Badge tone="neutral" text="Menunggu" />}
+                  <Badge tone="contrast" text="Menunggu" />}
               </Column>
             </Columns>
             <Text size="xsmall" tone="tertiary">Upload: {audioUploadStatus || "pending"} · Penempatan: {audioAddStatus || "pending"}</Text>
