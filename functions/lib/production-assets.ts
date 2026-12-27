@@ -1,6 +1,6 @@
 import type { CanvaEnv } from "./canva";
 
-export type ProductionAssetType = "vo" | "image" | "sfx" | "bgm" | "visual_effect" | "audio_mix" | "master_timeline";
+export type ProductionAssetType = "vo" | "image" | "sfx" | "bgm" | "vfx" | "derived_mix" | "visual_effect" | "audio_mix" | "master_timeline";
 export type ProductionAssetEnv = CanvaEnv & {
   SUPABASE_URL?: string;
   STUDIO_UPLOAD_PASSWORD?: string;
@@ -129,22 +129,36 @@ export async function storeProductionAsset(
   return { id: inserted[0].id, storagePath: path, checksumSha256 };
 }
 
-export async function createProductionAssetSignedUrl(
+export async function createStorageAssetSignedUrl(
   env: ProductionAssetEnv,
+  bucket: string,
   storagePath: string,
   expiresIn = 3600
 ): Promise<string> {
+  const allowedBuckets = new Set([PRODUCTION_ASSET_BUCKET, "saa-asset-library"]);
+  if (!allowedBuckets.has(bucket)) throw new Error("Bucket aset tidak diizinkan.");
+  if (!storagePath || storagePath.startsWith("/") || storagePath.split("/").some(part => !part || part === "." || part === "..")) {
+    throw new Error("Storage path aset tidak valid.");
+  }
   const { base, key } = supabaseConfig(env);
   const encoded = storagePath.split("/").map(encodeURIComponent).join("/");
-  const response = await fetch(`${base}/storage/v1/object/sign/${PRODUCTION_ASSET_BUCKET}/${encoded}`, {
+  const response = await fetch(`${base}/storage/v1/object/sign/${bucket}/${encoded}`, {
     method: "POST",
     headers: { apikey: key, "Content-Type": "application/json" },
     body: JSON.stringify({ expiresIn: Math.max(60, Math.min(86400, expiresIn)) })
   });
   const payload = await response.json().catch(() => null) as { signedURL?: string; signedUrl?: string; message?: string } | null;
   const value = payload?.signedURL || payload?.signedUrl;
-  if (!response.ok || !value) throw new Error(`Supabase gagal membuat signed URL (HTTP ${response.status}).`);
+  if (!response.ok || !value) throw new Error(`Supabase gagal membuat signed URL untuk bucket ${bucket} (HTTP ${response.status}).`);
   return signedObjectUrl(base, value);
+}
+
+export async function createProductionAssetSignedUrl(
+  env: ProductionAssetEnv,
+  storagePath: string,
+  expiresIn = 3600
+): Promise<string> {
+  return createStorageAssetSignedUrl(env, PRODUCTION_ASSET_BUCKET, storagePath, expiresIn);
 }
 
 export function productionAssetJson(data: unknown, status = 200): Response {
@@ -159,7 +173,7 @@ export function productionAssetJson(data: unknown, status = 200): Response {
 }
 
 export function isAllowedAssetType(value: string): value is ProductionAssetType {
-  return ["vo", "image", "sfx", "bgm", "visual_effect", "audio_mix", "master_timeline"].includes(value);
+  return ["vo", "image", "sfx", "bgm", "vfx", "derived_mix", "visual_effect", "audio_mix", "master_timeline"].includes(value);
 }
 
 export const MAX_PRODUCTION_ASSET_BYTES = MAX_ASSET_BYTES;
