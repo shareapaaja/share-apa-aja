@@ -51,6 +51,8 @@ type Props = {
   onPatchShot: (sceneId: number, shotId: string, patch: Partial<Phase4Shot>) => void;
   onApproveShot: (sceneId: number, shot: Phase4Shot, manualFile?: File) => Promise<boolean>;
   onOpenCanva: () => void;
+  onGenerateScene: (sceneId: number) => void;
+  generatingSceneIds: number[];
 };
 
 const COOLDOWN_MS = 45_000;
@@ -65,7 +67,7 @@ function writeNextAllowedAt(value: number) {
 }
 function shotKey(sceneId: number, shotId: string) { return String(sceneId) + ":" + shotId; }
 
-export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, canvaConnected, onPatchShot, onApproveShot, onOpenCanva }) => {
+export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, canvaConnected, onPatchShot, onApproveShot, onOpenCanva, onGenerateScene, generatingSceneIds }) => {
   const [activeSceneId, setActiveSceneId] = useState(project.scenes[0]?.sceneId || 1);
   const [activeShotId, setActiveShotId] = useState(project.scenes[0]?.shots?.[0]?.shotId || "");
   const [editingKey, setEditingKey] = useState<string | null>(null);
@@ -301,7 +303,14 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, can
           <strong>SHOT {shot.shotId}</strong><span>{shot.storageAssetId ? "✓ Disetujui" : shot.imageUrl ? "Siap review" : shot.imageStatus === "queued" ? "Antrean" : shot.imageStatus === "generating" ? "Membuat…" : shot.imageStatus === "error" ? "Gagal" : "Kosong"}</span>
         </button>)}
       </div>
-      {activeScene && activeShot ? <article className="phase4-shot-editor">
+      {activeScene && !activeShot ? <article className="phase4-shot-editor">
+        <div className="phase4-shot-heading"><div><span>SCENE {activeScene.sceneId} · {activeScene.emotion}</span><h3>Blueprint Visual</h3></div><span>{activeScene.totalSceneDurationSec.toFixed(2)} detik audio</span></div>
+        <p className="phase4-shot-meta">Scene ini belum memiliki JSON shot. Buat blueprint terlebih dahulu agar daftar shot dan generator gambar tersedia.</p>
+        {activeScene.errorMessage && <div className="phase4-error">{activeScene.errorMessage}</div>}
+        <button type="button" className="phase4-primary" onClick={() => onGenerateScene(activeScene.sceneId)} disabled={busy || generatingSceneIds.includes(activeScene.sceneId)}>
+          {generatingSceneIds.includes(activeScene.sceneId) ? "Menyusun blueprint scene…" : activeScene.status === "error" ? "Coba Ulang Blueprint Scene " + activeScene.sceneId : "Generate Blueprint Scene " + activeScene.sceneId}
+        </button>
+      </article> : activeScene && activeShot ? <article className="phase4-shot-editor">
         <div className="phase4-shot-heading"><div><span>SCENE {activeScene.sceneId} · {activeScene.emotion}</span><h3>SHOT {activeShot.shotId}</h3></div><span>{activeShot.durationSec.toFixed(2)} detik · {activeShot.cameraMovement}</span></div>
         <div className="phase4-preview">
           {activeShot.imageUrl ? <img src={activeShot.imageUrl} alt={"Preview Shot " + activeShot.shotId} /> :
@@ -342,6 +351,6 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, can
       <button type="button" className="phase4-canva" onClick={onOpenCanva} disabled={!canvaConnected || !canApproveAll}>Import ke Canva · buka panel Studio</button>
     </footer>
     {notice && <div className="phase4-notice" role="status">{notice}</div>}
-    {!canvaConnected && <p className="phase4-note">Hubungkan Canva terlebih dahulu untuk memakai panel Share Apa Aja Studio di Canva. Gambar tetap dapat dibuat dan disimpan tanpa Canva.</p>}
+    {!canvaConnected && <p className="phase4-note">Gambar dapat dibuat dan disimpan tanpa Canva. Untuk impor aset, hubungkan akun Canva di Studio dan pastikan aplikasi Share Apa Aja Studio juga sudah tersambung dari panel Canva.</p>}
   </section>;
 };
