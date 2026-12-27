@@ -37,6 +37,33 @@ function parseObject(raw: string): any {
   for(let i=start;i<raw.length;i++){const c=raw[i];if(quoted){if(escaped)escaped=false;else if(c==="\\")escaped=true;else if(c==='"')quoted=false;continue;}if(c==='"')quoted=true;else if(c==="{")depth++;else if(c==="}"&&--depth===0)return JSON.parse(raw.slice(start,i+1));}
   throw new Error("JSON Fase 5 terpotong atau tidak valid.");
 }
+function extractModelText(result: any): string {
+  const candidates = [
+    result?.response,
+    result?.output_text,
+    result?.generated_text,
+    result?.choices?.[0]?.message?.content,
+    result?.result?.response,
+    result?.result?.output_text,
+    result?.result?.choices?.[0]?.message?.content,
+    result?.content
+  ];
+  for (const candidate of candidates) {
+    if (typeof candidate === "string" && candidate.trim()) return candidate.trim();
+    if (Array.isArray(candidate)) {
+      const text = candidate.map((part: any) => typeof part === "string" ? part : typeof part?.text === "string" ? part.text : "").filter(Boolean).join("\\n").trim();
+      if (text) return text;
+    }
+    if (candidate && typeof candidate === "object" && !Array.isArray(candidate)) {
+      if (Array.isArray(candidate.content)) {
+        const text = candidate.content.map((part: any) => typeof part?.text === "string" ? part.text : "").filter(Boolean).join("\\n").trim();
+        if (text) return text;
+      }
+      if (candidate.scenes || candidate.bgm || candidate.sfx || candidate.visualEffects) return JSON.stringify(candidate);
+    }
+  }
+  return "";
+}
 function num(value: unknown, fallback=0): number { const n=Number(value); return Number.isFinite(n)?n:fallback; }
 function clamp(value:number,min:number,max:number):number{return Math.max(min,Math.min(max,value));}
 function normalizeCue<T extends Record<string,string>>(items:unknown, catalog:T, max:number, timelineEnd:number, shots:Shot[]) {
@@ -92,8 +119,11 @@ Input terverifikasi:
 ${JSON.stringify(context)}`;
   try{
     const response=await env.AI.run(MODEL,{messages:[{role:"system",content:"Keluarkan JSON valid saja. Jangan menciptakan nama efek atau field tambahan."},{role:"user",content:prompt}],max_tokens:3000,temperature:0.1,top_p:0.2});
-    const raw=typeof response?.response==="string"?response.response:typeof response?.output_text==="string"?response.output_text:"";
-    if(!raw)throw new Error("Respons Gemma kosong.");
+    const raw=extractModelText(response);
+    if(!raw) {
+      const responseKeys = response && typeof response === "object" ? Object.keys(response).join(", ") : typeof response;
+      throw new Error("Gemma tidak mengembalikan teks pada format respons yang dikenali (bentuk respons: " + (responseKeys || "kosong") + ").");
+    }
     const parsed=parseObject(raw);
     const bgm=normalizeCue(parsed.bgm,BGM,1,timelineEnd,cleanShots);
     const capPerShot=(items:any[],limit:number)=>{const counts=new Map<string,number>();return items.filter(cue=>{if(!cue.shotId)return true;const key=cue.sceneId+":"+cue.shotId;const count=counts.get(key)||0;if(count>=limit)return false;counts.set(key,count+1);return true;});};
