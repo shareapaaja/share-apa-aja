@@ -906,7 +906,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
   async function generateShotImage(sceneId: number, shot: VisualShot): Promise<"stored" | "pending" | "needs_storage" | "failed"> {
     if (!project || !canvaStatus.connected || !canvaStatus.canGenerate || isGeneratingImage) return "failed";
     const scene = project.scenes.find(item => item.sceneId === sceneId);
-    if (!scene) return;
+    if (!scene) return "failed";
     setGeneratingShotIds([shot.shotId]);
     setImageHandoffStatus("");
     let jobId = shot.imageStatus === "generating" ? shot.imageJobId : undefined;
