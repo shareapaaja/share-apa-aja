@@ -484,6 +484,7 @@ async function readSource(urlValue: string, fallbackTitle: string, fallbackPubli
 }
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
+  try {
   const origin = request.headers.get("Origin");
   if (origin && new URL(origin).host !== new URL(request.url).host) return json({ error: "Origin tidak diizinkan." }, 403);
   if (!env.AI) return json({ error: "Workers AI belum terhubung pada deployment Preview." }, 503);
@@ -781,5 +782,8 @@ Pilih bestHookIndex 0–2. Gunakan hanya sumber yang benar-benar diberikan. Jang
     return json({ brief, model: MODEL });
   } catch (error) {
     return json({ error: error instanceof Error ? error.message : "Analisis ide gagal." }, 502);
+  }
+  } catch (error) {
+    return json({ error: "Idea Engine gagal sebelum proses analisis selesai: " + errorLabel(error) }, 500);
   }
 };
