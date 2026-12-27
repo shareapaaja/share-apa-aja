@@ -37,7 +37,7 @@ export const onRequestPost: PagesFunction<ProductionAssetEnv> = async ({ request
     const query = new URLSearchParams({
       production_id: `eq.${productionId}`,
       asset_type: "in.(derived_mix,audio_mix)",
-      status: "in.(stored,ready,archived,transferred)",
+      status: "in.(stored,ready,transfer_pending,transferred,transfer_failed,archived)",
       select: "id",
     });
     const response = await fetch(`${base}/rest/v1/saa_production_assets?${query.toString()}`, {
