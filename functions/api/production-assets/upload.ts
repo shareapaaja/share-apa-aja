@@ -4,6 +4,7 @@ import {
   MAX_PRODUCTION_ASSET_BYTES,
   productionAssetJson,
   storeProductionAsset,
+  createProductionAssetSignedUrl,
   type ProductionAssetEnv
 } from "../../lib/production-assets";
 
@@ -125,11 +126,14 @@ export const onRequestPost: PagesFunction<UploadEnv> = async ({ request, env }) 
       metadata: { ...suppliedMetadata, ...ownership }
     }, bytes);
 
+    const signedUrl = assetType === "image" ? await createProductionAssetSignedUrl(env, stored.storagePath, 86400) : undefined;
     const response = productionAssetJson({
       stored: true,
       assetId: stored.id,
       storagePath: stored.storagePath,
       checksumSha256: stored.checksumSha256,
+      signedUrl,
+      expiresAt: signedUrl ? new Date(Date.now() + 86400 * 1000).toISOString() : undefined,
       idempotentReplay: Boolean(stored.idempotentReplay)
     }, stored.idempotentReplay ? 200 : 201);
     if (rotatedSessionCookie) response.headers.set("Set-Cookie", rotatedSessionCookie);

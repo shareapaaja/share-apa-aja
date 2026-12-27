@@ -1402,3 +1402,17 @@ button:focus-visible,a:focus-visible,input:focus-visible{
  .director-sticky-progress small{font-size:8px}
  .director-sticky-actions button{font-size:9px;padding:8px 5px}
 }
+
+
+/* Manual visual asset upload and complete shot JSON handoff */
+.director-shot-manual-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:8px}
+.director-manual-upload,.director-copy-json{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:8px 10px;border:1px solid rgba(116,29,63,.3);border-radius:9px;background:linear-gradient(145deg,#f3edf0,#d8cbd2);color:#48152b;font-size:10px;font-weight:850;cursor:pointer}
+.director-manual-upload input{display:none}
+.director-copy-json{background:linear-gradient(145deg,#741d3f,#3c0b20);border-color:#7e294a;color:#fff}
+.director-image-manual-upload{width:100%;margin:10px 0}
+.director-image-manual-upload input{display:none}
+@media(max-width:650px){
+ .director-shot-manual-actions{display:grid;grid-template-columns:1fr 1fr}
+ .director-shot-manual-actions>*{min-width:0;text-align:center;font-size:9px;padding:8px 5px}
+ .director-image-manual-upload{min-height:42px;font-size:11px}
+}

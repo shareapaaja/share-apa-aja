@@ -854,6 +854,7 @@ type VisualShot = {
   storageAssetId?: string;
   imageStatus?: "ready" | "generating" | "error";
   imageError?: string;
+  imageSource?: "canva" | "manual_upload";
 };
 type CanvaConnectionStatus = { configured: boolean; connected: boolean; canGenerate: boolean; message: string };type VisualMoodBoard = {
   aspectRatio: "9:16";
@@ -913,6 +914,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
   const [isBatchGeneratingImages, setIsBatchGeneratingImages] = useState(false);
   const [imageBatchProgress, setImageBatchProgress] = useState({ processed: 0, total: 0, failed: 0 });
   const [isStoringAllImages, setIsStoringAllImages] = useState(false);
+  const [manualUploadShotIds, setManualUploadShotIds] = useState<string[]>([]);
   const [imageStorageProgress, setImageStorageProgress] = useState({ processed: 0, total: 0, failed: 0 });
   const [imageHandoffStatus, setImageHandoffStatus] = useState("");
   const [selectedShotId, setSelectedShotId] = useState("");
@@ -954,7 +956,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
   const phase5InvalidatePromiseRef = useRef<Promise<boolean> | null>(null);
   const isGenerating = generatingSceneIds.length > 0;
   const isGeneratingImage = generatingShotIds.length > 0;
-  const isVisualBusy = isGeneratingImage || isBatchGeneratingImages || isStoringAllImages;
+  const isVisualBusy = isGeneratingImage || isBatchGeneratingImages || isStoringAllImages || manualUploadShotIds.length > 0;
   const allVisualShots = project?.scenes.flatMap(scene => (scene.shots || []).map(shot => ({ scene, shot }))) || [];
   const allBlueprintsReady = Boolean(project && project.scenes.length > 0 && project.scenes.every(scene => scene.status === "ready" && Boolean(scene.shots?.length)));
   const archivedVisualShotCount = allVisualShots.filter(item => Boolean(item.shot.storageAssetId)).length;
@@ -984,6 +986,77 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
   async function disconnectCanva() {
     await fetch("/api/canva/disconnect", { method: "POST" });
     await refreshCanvaStatus();
+  }
+
+
+  async function uploadManualShotImage(sceneId: number, shot: VisualShot, file: File) {
+    if (!project || isVisualBusy) return;
+    const allowedTypes = ["image/png", "image/jpeg", "image/webp"];
+    if (!allowedTypes.includes(file.type)) {
+      setImageHandoffStatus("Format gambar harus PNG, JPG, atau WEBP.");
+      return;
+    }
+    if (!file.size || file.size > 25 * 1024 * 1024) {
+      setImageHandoffStatus("Ukuran gambar maksimal 25 MB.");
+      return;
+    }
+    const uploadKey = phase5StudioUploadKey || window.prompt("Masukkan kunci akses Studio (STUDIO_UPLOAD_PASSWORD Cloudflare Preview):")?.trim() || "";
+    if (!uploadKey) return;
+    setPhase5StudioUploadKey(uploadKey);
+    setManualUploadShotIds([shot.shotId]);
+    setImageHandoffStatus("Mengunggah gambar manual untuk Shot " + shot.shotId + " ke Supabase...");
+    try {
+      const productionId = idea.id.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 100) || "share-apa-aja";
+      const query = new URLSearchParams({
+        productionId,
+        assetType: "image",
+        sourcePhase: "4",
+        sceneId: String(sceneId),
+        shotId: shot.shotId,
+        filename: file.name || ("VISUAL_" + shot.shotId + ".png"),
+        sourceProvider: "manual_upload",
+        metadata: JSON.stringify({
+          projectId: project.projectId,
+          ideaTitle: project.ideaTitle,
+          visualMoodBoard: project.visualMoodBoard,
+          imageSource: "manual_upload",
+          shotPrompt: shot.imagePrompt,
+          composition: shot.composition,
+          lighting: shot.lighting,
+          cameraMovement: shot.cameraMovement
+        })
+      });
+      const response = await fetch("/api/production-assets/upload?" + query.toString(), {
+        method: "POST",
+        headers: { "Content-Type": file.type, "X-Studio-Upload-Key": uploadKey },
+        body: file
+      });
+      const payload = await response.json() as { stored?: boolean; assetId?: string; signedUrl?: string; expiresAt?: string; error?: string };
+      if (!response.ok || !payload.stored || !payload.assetId || !payload.signedUrl) {
+        if (response.status === 401) setPhase5StudioUploadKey("");
+        throw new Error(payload.error || "Upload manual belum berhasil disimpan.");
+      }
+      setProject(current => current ? {
+        ...current,
+        scenes: current.scenes.map(scene => scene.sceneId === sceneId
+          ? { ...scene, shots: scene.shots?.map(item => item.shotId === shot.shotId
+            ? { ...item, imageUrl: payload.signedUrl, storageAssetId: payload.assetId, imageStatus: "ready", imageSource: "manual_upload", imageJobId: undefined, canvaAssetId: undefined, imageError: undefined }
+            : item) }
+          : scene)
+      } : current);
+      setImageHandoffStatus("Gambar manual Shot " + shot.shotId + " berhasil diunggah dan langsung tersimpan di Supabase. Tidak memakai kuota Canva." + (payload.expiresAt ? " Pratinjau URL berlaku sampai " + new Date(payload.expiresAt).toLocaleString("id-ID") + "." : ""));
+    } catch (reason) {
+      const message = reason instanceof Error ? reason.message : "Upload gambar manual gagal.";
+      setImageHandoffStatus(message);
+      setProject(current => current ? {
+        ...current,
+        scenes: current.scenes.map(scene => scene.sceneId === sceneId
+          ? { ...scene, shots: scene.shots?.map(item => item.shotId === shot.shotId ? { ...item, imageError: message } : item) }
+          : scene)
+      } : current);
+    } finally {
+      setManualUploadShotIds([]);
+    }
   }
 
   async function storeExistingShotImage(sceneId: number, shot: VisualShot): Promise<boolean> {
@@ -1281,18 +1354,54 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
   async function copyShotJson(scene: VisualScene, shot: VisualShot) {
     if (!project) return;
     const value = {
-      projectId: project.projectId,
-      visualMoodBoard: project.visualMoodBoard,
-      sceneId: scene.sceneId,
-      totalSceneDurationSec: scene.totalSceneDurationSec,
-      transitionToNext: scene.transitionToNext,
-      shot
+      schema: "share-apa-aja.visual-shot.v1",
+      task: "Generate one vertical cinematic still image for the specified shot.",
+      project: {
+        projectId: project.projectId,
+        ideaTitle: project.ideaTitle,
+        category: project.category,
+        narrativeStyle: project.narrativeStyle,
+        visualIdentity: project.visualMoodBoard,
+      },
+      scene: {
+        sceneId: scene.sceneId,
+        displayText: scene.displayText,
+        totalSceneDurationSec: scene.totalSceneDurationSec,
+        emotion: scene.emotion,
+        role: scene.role,
+        status: scene.status,
+        transitionToNext: scene.transitionToNext || null,
+      },
+      shot: {
+        shotId: shot.shotId,
+        durationSec: shot.durationSec,
+        cameraMovement: shot.cameraMovement,
+        composition: shot.composition,
+        lighting: shot.lighting,
+        imagePrompt: shot.imagePrompt,
+        videoPrompt: shot.videoPrompt,
+        negativePrompt: shot.negativePrompt,
+        imageStatus: shot.imageStatus || "pending",
+        imageSource: shot.imageSource || null,
+        storageAssetId: shot.storageAssetId || null,
+      },
+      renderInstructions: {
+        aspectRatio: project.visualMoodBoard.aspectRatio,
+        format: "single image, not a collage or storyboard",
+        maintainVisualContinuity: project.visualMoodBoard.visualConsistencyRule,
+        colorPalette: project.visualMoodBoard.colorPalette,
+        lightingStyle: project.visualMoodBoard.lightingStyle,
+        categoryDirection: project.visualMoodBoard.categoryDirection,
+        narrativeStyleDirection: project.visualMoodBoard.narrativeStyleDirection,
+        includeTextOrWatermark: false,
+      },
     };
     try {
       await navigator.clipboard.writeText(JSON.stringify(value, null, 2));
-      setCopyStatus("JSON Shot " + shot.shotId + " berhasil disalin secara terpisah.");
+      setCopyStatus("JSON lengkap Shot " + shot.shotId + " berhasil disalin.");
     } catch {
-      setCopyStatus("Clipboard tidak tersedia pada browser ini. Salin JSON Shot " + shot.shotId + " secara manual.");    }
+      setCopyStatus("Clipboard tidak tersedia. Buka panel JSON Shot " + shot.shotId + " untuk menyalin manual.");
+    }
   }
 
   async function copyPrompt(value: string, label: string) {
@@ -2174,8 +2283,9 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
                   {scene.shots.map(shot => <article className={"director-shot-picker" + ((activeVisualShot?.shot.shotId === shot.shotId) ? " is-active" : "")} key={shot.shotId}>
                     <div className="director-scene-top"><strong>SHOT {shot.shotId}</strong><span>{shot.durationSec.toFixed(2)} detik</span><span>{shot.cameraMovement}</span></div>
                     <details className="director-shot-details"><summary><span>{shot.composition} · {shot.lighting}</span><b>Detail</b></summary><div><strong>KOMPOSISI</strong><p>{shot.composition}</p><strong>PENCAHAYAAN</strong><p>{shot.lighting}</p></div></details>
-                    <div className="director-shot-picker-footer"><span>{shot.imageStatus === "ready" ? "✓ Gambar tersedia" : shot.imageStatus === "generating" ? "◌ Proses gambar berjalan / menunggu" : shot.imageStatus === "error" ? "Perlu dicoba ulang" : "Belum ada gambar"}</span><button className="back-home" onClick={() => setSelectedShotId(shot.shotId)} aria-pressed={activeVisualShot?.shot.shotId === shot.shotId}>{activeVisualShot?.shot.shotId === shot.shotId ? "Shot dipilih" : "Pilih untuk gambar →"}</button></div>
-                    <details className="voice-json-details"><summary>Lihat JSON Shot {shot.shotId}</summary><pre>{JSON.stringify({ projectId: project.projectId, visualMoodBoard: project.visualMoodBoard, sceneId: scene.sceneId, totalSceneDurationSec: scene.totalSceneDurationSec, transitionToNext: scene.transitionToNext, shot }, null, 2)}</pre></details>
+                    <div className="director-shot-picker-footer"><span>{shot.imageSource === "manual_upload" && shot.storageAssetId ? "✓ Upload manual tersimpan" : shot.imageStatus === "ready" ? "✓ Gambar tersedia" : shot.imageStatus === "generating" ? "◌ Proses gambar berjalan / menunggu" : shot.imageStatus === "error" ? "Perlu dicoba ulang" : "Belum ada gambar"}</span><button className="back-home" onClick={() => setSelectedShotId(shot.shotId)} aria-pressed={activeVisualShot?.shot.shotId === shot.shotId}>{activeVisualShot?.shot.shotId === shot.shotId ? "Shot dipilih" : "Pilih untuk gambar →"}</button></div>
+                    <div className="director-shot-manual-actions"><label className="director-manual-upload">⬆ Upload gambar manual<input type="file" accept="image/png,image/jpeg,image/webp" disabled={isVisualBusy} onChange={event => { const file = event.currentTarget.files?.[0]; if (file) void uploadManualShotImage(scene.sceneId, shot, file); event.currentTarget.value = ""; }} /></label><button className="director-copy-json" type="button" onClick={() => copyShotJson(scene, shot)}>📋 Salin JSON lengkap</button></div>
+                    <details className="voice-json-details"><summary>JSON lengkap Shot {shot.shotId}</summary><pre>{JSON.stringify({ schema: "share-apa-aja.visual-shot.v1", project: { projectId: project.projectId, ideaTitle: project.ideaTitle, category: project.category, narrativeStyle: project.narrativeStyle, visualIdentity: project.visualMoodBoard }, scene: { sceneId: scene.sceneId, displayText: scene.displayText, totalSceneDurationSec: scene.totalSceneDurationSec, emotion: scene.emotion, role: scene.role, transitionToNext: scene.transitionToNext || null }, shot: { shotId: shot.shotId, durationSec: shot.durationSec, cameraMovement: shot.cameraMovement, composition: shot.composition, lighting: shot.lighting, imagePrompt: shot.imagePrompt, videoPrompt: shot.videoPrompt, negativePrompt: shot.negativePrompt }, renderInstructions: { aspectRatio: project.visualMoodBoard.aspectRatio, visualConsistencyRule: project.visualMoodBoard.visualConsistencyRule, colorPalette: project.visualMoodBoard.colorPalette, lightingStyle: project.visualMoodBoard.lightingStyle, categoryDirection: project.visualMoodBoard.categoryDirection, narrativeStyleDirection: project.visualMoodBoard.narrativeStyleDirection } }, null, 2)}</pre></details>
                     <button className="director-copy-icon" type="button" onClick={() => copyShotJson(scene, shot)} aria-label={"Salin JSON Shot " + shot.shotId} title="Salin JSON">📋</button>
                   </article>)}
                 </div>
@@ -2196,10 +2306,11 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
                       ? <div className="director-image-loading is-pending"><span className="director-image-spinner" /><strong>Menunggu hasil Canva</strong><small>Job tersimpan. Periksa hasil untuk melanjutkan tanpa membuat gambar baru.</small></div>
                       : <div className="director-image-empty"><span className="director-image-empty-icon">▧</span><strong>Area hasil gambar</strong><small>Gambar akan mengikuti rasio {project.visualMoodBoard.aspectRatio}.</small></div>}
               </div>
-              {activeVisualShot.shot.imageUrl && <div className="director-image-meta"><strong>Gambar siap · Canva</strong><span>{activeVisualShot.shot.canvaAssetId ? "Tersimpan di akun Canva" : "Tautan sementara Canva"}</span></div>}
+              {activeVisualShot.shot.imageUrl && <div className="director-image-meta"><strong>{activeVisualShot.shot.imageSource === "manual_upload" ? "Gambar manual siap" : "Gambar siap · Canva"}</strong><span>{activeVisualShot.shot.storageAssetId ? "Tersimpan di Supabase" : activeVisualShot.shot.canvaAssetId ? "Tersimpan di akun Canva" : "Tautan sementara Canva"}</span></div>}
               {activeVisualShot.shot.imageError && <div className="director-error">{activeVisualShot.shot.imageError}</div>}
+              <label className="director-manual-upload director-image-manual-upload">⬆ Upload gambar manual dari perangkat<input type="file" accept="image/png,image/jpeg,image/webp" disabled={isVisualBusy} onChange={event => { const file = event.currentTarget.files?.[0]; if (file) void uploadManualShotImage(activeVisualShot.scene.sceneId, activeVisualShot.shot, file); event.currentTarget.value = ""; }} /></label>
               {activeVisualShot.shot.imageUrl && (activeVisualShot.shot.storageAssetId
-                ? <><span className="director-image-meta">✓ Arsip asli tersimpan di Supabase</span><a className="button-primary" href="https://www.canva.com/" target="_blank" rel="noreferrer">↗ Buka Canva</a><small className="director-image-canva-note">Gambar dapat diambil melalui panel Share Apa Aja Studio di Canva.</small></>
+                ? <><span className="director-image-meta">✓ Arsip asli tersimpan di Supabase</span>{activeVisualShot.shot.imageSource !== "manual_upload" && <><a className="button-primary" href="https://www.canva.com/" target="_blank" rel="noreferrer">↗ Buka Canva</a><small className="director-image-canva-note">Gambar dapat diambil melalui panel Share Apa Aja Studio di Canva.</small></>}</>
                 : <button className="button-primary" onClick={() => storeExistingShotImage(activeVisualShot.scene.sceneId, activeVisualShot.shot)} disabled={isVisualBusy}>{generatingShotIds.includes(activeVisualShot.shot.shotId) ? "Menyimpan ke Supabase..." : "Simpan Gambar ke Supabase"}</button>)}
               {canvaStatus.canGenerate && <button className="button-primary director-image-generate" onClick={() => generateShotImage(activeVisualShot.scene.sceneId, activeVisualShot.shot)} disabled={isVisualBusy}>{activeVisualShot.shot.imageStatus === "generating" && activeVisualShot.shot.imageJobId ? "Periksa Hasil Canva · tanpa kredit baru" : activeVisualShot.shot.imageStatus === "generating" ? "Membuat gambar di Canva..." : activeVisualShot.shot.imageStatus === "ready" ? "Buat Ulang Gambar · gunakan kredit Canva" : "Buat Gambar di Canva · gunakan kredit Canva"}</button>}
               <details className="voice-json-details director-prompt-drawer"><summary>Prompt &amp; JSON Shot</summary>
