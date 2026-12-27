@@ -6,6 +6,8 @@ import { autoMatchProductionAssets, type LibraryAssetItem } from "./utils/assetT
 import { Phase5TimelineEditor } from "./components/Phase5TimelineEditor";
 import { Phase4VisualStudio } from "./components/Phase4VisualStudio";
 
+const CANVA_STUDIO_HANDOFF_URL = "https://www.canva.com/d/inf0GYg3GcCEIJE?target_state=eyJzY2hlbWEiOiJ2MSIsImZvY3VzIjp7InR5cGUiOiJkZXNpZ25fZWRpdG9yX2FwcCIsImFwcF9pZCI6IkFBSE9HSFhra1ZjIn19";
+
 type Page = "home" | "ideas" | "story" | "library" | "voice" | "director";
 type Category = { slug: string; name: string; icon: string; description: string; coverage: string };
 type IdeaBrief = {
@@ -1976,7 +1978,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
           onGenerateScene={generateScene}
           generatingSceneIds={generatingSceneIds}
           onOpenCanva={() => {
-            window.open("https://www.canva.com/", "_blank", "noopener,noreferrer");
+            window.open(CANVA_STUDIO_HANDOFF_URL, "_blank", "noopener,noreferrer");
             setImageHandoffStatus("Aset yang sudah disetujui dan terhubung tersedia melalui panel Share Apa Aja Studio di Canva.");
           }}
         />}
@@ -2094,7 +2096,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         </section>
         </>}
         {(copyStatus || imageHandoffStatus) && <div className="director-handoff-note" role="status">{[copyStatus, imageHandoffStatus].filter(Boolean).join(" · ")}</div>}
-        <section className="director-handoff-note"><strong>Fase 4 · Pollinations Classic</strong><p>Generate gambar dilakukan langsung dari browser, satu gambar setiap 45 detik per IP publik. Gambar belum masuk Supabase sebelum disetujui. Upload manual tetap tersedia sebagai fallback; Canva hanya dipakai untuk mengambil aset yang sudah disetujui melalui panel Share Apa Aja Studio.</p><a href="https://www.canva.com/" target="_blank" rel="noreferrer">Buka Canva ↗</a></section>
+        <section className="director-handoff-note"><strong>Fase 4 · Pollinations Classic</strong><p>Generate gambar dilakukan langsung dari browser, satu gambar setiap 45 detik per IP publik. Gambar belum masuk Supabase sebelum disetujui. Upload manual tetap tersedia sebagai fallback; Canva hanya dipakai untuk mengambil aset yang sudah disetujui melalui panel Share Apa Aja Studio.</p><a href={CANVA_STUDIO_HANDOFF_URL} target="_blank" rel="noreferrer">Buka Canva Studio ↗</a></section>
       </>}
     </main>
   </div>;
