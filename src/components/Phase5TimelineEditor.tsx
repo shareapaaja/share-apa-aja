@@ -25,6 +25,7 @@ export interface Phase5EditorScene {
   sceneId: number;
   narrationText: string;
   voDurationMs: number;
+  imagePreviewUrl?: string;
   sfx: Phase5EditorCue[];
   vfx: Array<{
     key: string;
@@ -134,6 +135,7 @@ export function Phase5TimelineEditor({
             <div className="phase5-editor-scene-heading">
               <div><strong>SCENE {String(scene.sceneId).padStart(2, "0")}</strong><span>{(scene.voDurationMs / 1000).toFixed(2)} detik VO</span></div>
             </div>
+            {scene.imagePreviewUrl && <img className="phase5-editor-image" src={scene.imagePreviewUrl} alt={"Pratinjau visual Scene " + scene.sceneId} />}
             <p className="phase5-editor-narration">{scene.narrationText}</p>
 
             <div className="phase5-editor-track" aria-label={"Timeline VO Scene " + scene.sceneId}>
