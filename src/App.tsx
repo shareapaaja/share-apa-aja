@@ -191,7 +191,7 @@ function HomePage({ onStart, onLibrary, onCanvaStatusChange, canvaStatus, canvaS
     </section>
 
     <section className="section workflow-section home-workflow-section" id="studio">
-      <div className="wrap">
+      <div className="wrap" id="alur">
         <div className="section-heading"><span className="eyebrow">ONE CONNECTED WORKSPACE · 6 FASE</span><h2>Enam fase. Satu cerita utuh.</h2><p>Dari penemuan ide hingga video final—setiap tahap meneruskan hasil tahap sebelumnya.</p></div>
         <div className="workflow-grid">{workflow.map((step) => <article className="workflow-card" key={step.number}><div className="workflow-top"><span>{step.icon}</span><small>{step.number}</small></div><h3>{step.title}</h3><p>{step.text}</p></article>)}</div>
       </div>
