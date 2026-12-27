@@ -122,7 +122,7 @@ export const onRequestPost: PagesFunction<LinkEnv> = async ({ request, env }) =>
       if ((item.assetType === "sfx" || item.assetType === "bgm") && !library.mime_type.startsWith("audio/")) {
         throw new Error("SFX/BGM wajib berupa file audio.");
       }
-      if (item.assetType === "vfx" && !(/^(image|video)\\//).test(library.mime_type)) {
+      if (item.assetType === "vfx" && !(/^(image|video)\//).test(library.mime_type)) {
         throw new Error("VFX wajib berupa file gambar atau video.");
       }
     }
