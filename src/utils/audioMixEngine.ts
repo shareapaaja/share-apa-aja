@@ -185,23 +185,24 @@ export async function renderDerivedAudioMix(params: {
 
   if (bgm && decodedBgm) {
     const source = offlineCtx.createBufferSource();
-    const gain = offlineCtx.createGain();
+    const duckGain = offlineCtx.createGain();
+    const volumeGain = offlineCtx.createGain();
     const normalVolume = clamp(bgm.volume, 0, 1);
     const duckVolume = clamp(bgm.duckingVolume, 0, normalVolume);
+    const duckRatio = normalVolume > 0 ? duckVolume / normalVolume : 0;
     const totalSec = totalDurationMs / 1000;
+    const fadeInEnd = Math.min(clamp(bgm.fadeInMs ?? 1000, 0, totalDurationMs) / 1000, totalSec / 2);
+    const fadeOutStart = Math.max(fadeInEnd, totalSec - clamp(bgm.fadeOutMs ?? 1500, 0, totalDurationMs) / 1000);
     source.buffer = decodedBgm;
     source.loop = true;
-    scheduleBgmGain(
-      gain,
-      voIntervals,
-      normalVolume,
-      duckVolume,
-      clamp(bgm.fadeInMs ?? 1000, 0, totalDurationMs) / 1000,
-      clamp(bgm.fadeOutMs ?? 1500, 0, totalDurationMs) / 1000,
-      totalSec
-    );
-    source.connect(gain);
-    gain.connect(master);
+    volumeGain.gain.setValueAtTime(0.0001, 0);
+    volumeGain.gain.linearRampToValueAtTime(normalVolume, fadeInEnd);
+    volumeGain.gain.setValueAtTime(normalVolume, fadeOutStart);
+    volumeGain.gain.linearRampToValueAtTime(0.0001, totalSec);
+    scheduleBgmDucking(duckGain, voIntervals, duckRatio, totalSec);
+    source.connect(duckGain);
+    duckGain.connect(volumeGain);
+    volumeGain.connect(master);
     source.start(0);
     source.stop(totalSec);
   }
