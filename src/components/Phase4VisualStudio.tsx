@@ -138,6 +138,9 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, can
     }
     const key = shotKey(scene.sceneId, shot.shotId);
     setShotStatus(scene.sceneId, shot.shotId, { imageStatus: "generating", imageError: undefined, approvalStatus: "pending" });
+    const requestCooldownUntil = Date.now() + COOLDOWN_MS;
+    writeNextAllowedAt(requestCooldownUntil);
+    setNextAllowedAt(requestCooldownUntil);
     setNotice("Meminta gambar untuk Scene " + scene.sceneId + " · Shot " + shot.shotId + " langsung dari browser…");
     const seed = Math.floor(Math.random() * 1_000_000_000);
     const url = "https://image.pollinations.ai/prompt/" + encodeURIComponent(makePrompt(scene, shot)) +
@@ -160,9 +163,6 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, can
       if (!contentType.startsWith("image/")) throw new Error("Respons Pollinations bukan file gambar (" + (contentType || "tipe tidak diketahui") + ").");
       const blob = await response.blob();
       if (!blob.size || blob.size > MAX_IMAGE_BYTES) throw new Error("Gambar kosong atau melebihi batas 25 MB.");
-      const until = Date.now() + COOLDOWN_MS;
-      writeNextAllowedAt(until);
-      setNextAllowedAt(until);
       setShotStatus(scene.sceneId, shot.shotId, { imageUrl: url, imageSource: "pollinations", imageStatus: "ready", imageError: undefined, storageAssetId: undefined, approvalStatus: "pending", imageJobId: undefined, canvaAssetId: undefined });
       setNotice("Gambar Shot " + shot.shotId + " siap ditinjau. Gambar belum disimpan ke Supabase; setujui setelah cocok.");
       return true;
@@ -277,7 +277,6 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, can
     for (const item of pending) await approveOne(item.scene, item.shot);
   }
 
-  const activeManualFile = activeScene && activeShot ? manualFilesRef.current.get(activeKey) : undefined;
   const canApproveAll = allShots.length > 0 && allShots.every(item => Boolean(item.shot.imageUrl && (item.shot.storageAssetId || item.shot.approvalStatus === "approved")));
 
   return <section className="phase4-studio">
