@@ -124,8 +124,15 @@ export async function getCanvaSession(request: Request, env: CanvaEnv): Promise<
   const current = await readCanvaSession(request, env);
   if (!current) return { session: null };
   const refreshed = await refreshCanvaSession(current, env);
-  if (refreshed !== current) await persistSession(sessionId, refreshed, env);
-  return { session: refreshed };
+  if (refreshed !== current) {
+    // Rotate the opaque ID after token rotation so edge caches cannot serve the
+    // previous encrypted refresh-token payload under the same KV key.
+    const nextSessionId = randomToken(32);
+    await persistSession(nextSessionId, refreshed, env);
+    try { await env.CANVA_APP_IMAGES?.delete(sessionKey(sessionId)); } catch { /* old key expires by TTL */ }
+    return { session: refreshed, setCookie: setCookie(SESSION_COOKIE, nextSessionId, COOKIE_MAX_AGE) };
+  }
+  return { session: current };
 }
 export async function deleteCanvaSession(request: Request, env: CanvaEnv): Promise<void> {
   const sessionId = cookieValue(request, SESSION_COOKIE);
