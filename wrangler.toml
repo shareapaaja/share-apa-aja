@@ -2,6 +2,9 @@ name = "share-apa-aja"
 pages_build_output_dir = "./dist"
 compatibility_date = "2026-12-22"
 
+[env.preview.vars]
+SUPABASE_URL = "https://bnzwtyxdogymmgahxhik.supabase.co"
+
 [env.preview.ai]
 binding = "AI"
 
