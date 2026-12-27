@@ -1331,7 +1331,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         target: "Canva Design Editor via Share Apa Aja Canva App",
         importMode: "Private Supabase archive + Canva App SDK asset import",
         directJsonImportSupported: false,
-        note: "File JSON ini adalah panduan timeline Share Apa Aja Studio. Gambar dapat dimasukkan melalui Canva App; upload track audio VO/SFX/BGM dan sinkronisasi otomatis masih dalam tahap implementasi berikutnya."
+        note: "File JSON ini adalah panduan timeline Share Apa Aja Studio. Gambar dapat dimasukkan melalui Canva App; blueprint SFX/BGM/VFX tersedia dalam Master Timeline; impor audio dan sinkronisasi otomatis masih memerlukan implementasi terpisah."
       },
       timeline: {
         timebase: "seconds",
@@ -1393,7 +1393,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
       </section>
       {error && <div className="director-error" role="alert">{error}</div>}
       {project && <>
-        <section className="director-result-heading"><div><span className="eyebrow">VISUAL MOODBOARD · {project.projectId}</span><h2>Identitas visual proyek</h2><p>{integrity ? "✓ Integritas naskah dan timeline audio terverifikasi." : "Pemeriksaan integritas belum terkonfirmasi."}</p></div><div className="director-result-actions"><span className="director-integrity">{readyCount}/{project.scenes.length} SCENE READY</span><button className="button-primary" onClick={exportMasterTimeline} disabled={readyCount !== project.scenes.length}>Export Master Timeline JSON ↓</button></div></section>
+        <section className="director-result-heading"><div><span className="eyebrow">VISUAL MOODBOARD · {project.projectId}</span><h2>Identitas visual proyek</h2><p>{integrity ? "✓ Integritas naskah dan timeline audio terverifikasi." : "Pemeriksaan integritas belum terkonfirmasi."}</p></div><div className="director-result-actions"><span className="director-integrity">{readyCount}/{project.scenes.length} SCENE READY</span><button className="button-primary" onClick={exportMasterTimeline} disabled={readyCount !== project.scenes.length || !phase5Blueprint}>{phase5Blueprint ? "Export Master Timeline JSON ↓" : "Selesaikan Blueprint Fase 5 dahulu"}</button></div></section>
         <section className="director-image-batch-toolbar">
           <div className="director-image-batch-heading">
             <span className="eyebrow">STEP 4B · BATCH IMAGE GENERATION</span>
