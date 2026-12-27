@@ -1,4 +1,3 @@
-import { getCanvaSession, type CanvaEnv } from "../../lib/canva";
 import {
   isAllowedAssetType,
   MAX_PRODUCTION_ASSET_BYTES,
@@ -7,19 +6,23 @@ import {
   type ProductionAssetEnv
 } from "../../lib/production-assets";
 
-type UploadEnv = CanvaEnv & ProductionAssetEnv;
+type UploadEnv = ProductionAssetEnv;
 
 export const onRequestPost: PagesFunction<UploadEnv> = async ({ request, env }) => {
   const origin = request.headers.get("Origin");
-  if (origin && new URL(origin).host !== new URL(request.url).host) {
+  if (!origin || new URL(origin).host !== new URL(request.url).host) {
     return productionAssetJson({ error: "Origin tidak diizinkan." }, 403);
   }
 
-  let refreshedCookie: string | undefined;
   try {
-    const auth = await getCanvaSession(request, env);
-    if (!auth.session) return productionAssetJson({ error: "Hubungkan Canva terlebih dahulu sebelum menyimpan aset produksi." }, 401);
-    refreshedCookie = auth.setCookie;
+    const expected = env.STUDIO_UPLOAD_PASSWORD?.trim();
+    const supplied = request.headers.get("X-Studio-Upload-Key") || "";
+    if (!expected) return productionAssetJson({ error: "Akses penyimpanan Studio belum dikonfigurasi. Tambahkan STUDIO_UPLOAD_PASSWORD pada Cloudflare Pages Preview." }, 503);
+    const a = new TextEncoder().encode(expected);
+    const b = new TextEncoder().encode(supplied);
+    let diff = a.length ^ b.length;
+    for (let i = 0; i < Math.max(a.length, b.length); i += 1) diff |= (a[i % Math.max(1, a.length)] || 0) ^ (b[i % Math.max(1, b.length)] || 0);
+    if (!supplied || diff !== 0) return productionAssetJson({ error: "Akses penyimpanan Studio tidak valid. Masukkan kunci akses Studio." }, 401);
 
     const url = new URL(request.url);
     const productionId = url.searchParams.get("productionId") || "";
@@ -65,13 +68,11 @@ export const onRequestPost: PagesFunction<UploadEnv> = async ({ request, env }) 
       storagePath: stored.storagePath,
       checksumSha256: stored.checksumSha256
     }, 201);
-    if (refreshedCookie) response.headers.set("Set-Cookie", refreshedCookie);
     return response;
   } catch (error) {
     const response = productionAssetJson({
       error: error instanceof Error ? error.message : "Aset gagal disimpan ke Supabase."
     }, 502);
-    if (refreshedCookie) response.headers.set("Set-Cookie", refreshedCookie);
     return response;
   }
 };
