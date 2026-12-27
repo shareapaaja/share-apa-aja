@@ -117,7 +117,7 @@ export const onRequestGet: PagesFunction<CanvaEnv> = async ({ request, env }) =>
       scope: payload.scope,
     }, env);
     const headers = new Headers({
-      Location: "/?canva=connected",
+      Location: "/?canva=connected&resume=1",
       "Cache-Control": "no-store",
     });
     headers.append("Set-Cookie", sessionCookie);
