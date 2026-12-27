@@ -123,7 +123,19 @@ export const onRequestGet: PagesFunction<CanvaEnv> = async ({ request, env }) =>
     headers.append("Set-Cookie", sessionCookie);
     headers.append("Set-Cookie", clearCookie(canvaOauthCookieName()));
     return new Response(null, { status: 302, headers });
-  } catch {
+  } catch (error) {
+    const errorName = error instanceof Error ? error.name : "";
+    if (errorName === "CanvaSessionCookieTooLargeError") {
+      const cookieLength = Number((error as Error & { cookieLength?: number }).cookieLength || 0);
+      console.warn("[canva-oauth] session cookie exceeds safe size", { cookieLength, maxLength: 3500 });
+      return callbackFailure(request, "session_cookie_too_large", "session");
+    }
+    if (errorName === "CanvaSessionEncryptionError") {
+      return callbackFailure(request, "session_encrypt_failed", "session");
+    }
+    if (errorName === "CanvaSessionSecretMissingError") {
+      return callbackFailure(request, "session_secret_missing", "session");
+    }
     return callbackFailure(request, "session_cookie_write_failed", "session");
   }
 };
