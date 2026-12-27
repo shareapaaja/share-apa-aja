@@ -1,5 +1,5 @@
 type TrendPoint = [string, number];
-type TrendRecord = { rank: number; name: string; posts: number; views: number; curve?: TrendPoint[]; description?: string; sampleCaptions?: string[]; captions?: string[]; categoryLabel?: string };
+type TrendRecord = { rank: number; name: string; posts: number; views: number; curve?: TrendPoint[]; description?: string; sampleCaptions?: string[]; captions?: string[]; categoryLabel?: string; desc?: string; context?: string; sample_captions?: string[] };
 type TrendFeed = { retrievedOn: string; market: string; hashtagsAsOf: string; hashtags30AsOf: string; hashtags7: TrendRecord[]; hashtags30: TrendRecord[] };
 
 type Angle = { category: string; title: string; hook: string; summary: string; format: string; subcategories?: string[]; contextSource?: string; contextUrl?: string };
@@ -141,8 +141,8 @@ function toIdea(item: TrendRecord, angle: Angle, asOf: string, trendPeriod: stri
     contextSource: angle.contextSource,
     contextUrl: angle.contextUrl,
     subcategories: angle.subcategories,
-    trendDescription: typeof item.description === "string" ? item.description.slice(0, 700) : "",
-    sampleCaptions: (Array.isArray(item.sampleCaptions) ? item.sampleCaptions : Array.isArray(item.captions) ? item.captions : []).filter((value): value is string => typeof value === "string").slice(0, 5).map(value => value.slice(0, 240)),
+    trendDescription: (typeof item.description === "string" ? item.description : typeof item.desc === "string" ? item.desc : typeof item.context === "string" ? item.context : "").slice(0, 700),
+    sampleCaptions: (Array.isArray(item.sampleCaptions) ? item.sampleCaptions : Array.isArray(item.sample_captions) ? item.sample_captions : Array.isArray(item.captions) ? item.captions : []).filter((value): value is string => typeof value === "string").slice(0, 5).map(value => value.slice(0, 240)),
     categoryLabel: typeof item.categoryLabel === "string" ? item.categoryLabel.slice(0, 80) : category,
   };
 }
