@@ -1416,3 +1416,52 @@ button:focus-visible,a:focus-visible,input:focus-visible{
  .director-shot-manual-actions>*{min-width:0;text-align:center;font-size:9px;padding:8px 5px}
  .director-image-manual-upload{min-height:42px;font-size:11px}
 }
+
+
+/* Phase 4 visual curation studio */
+.phase4-studio{display:grid;gap:14px;margin:16px 0 90px;color:var(--ink)}
+.phase4-studio-header{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:18px;border:1px solid var(--line);border-radius:18px;background:var(--surface)}
+.phase4-studio-header h2{margin:5px 0;font-size:21px}.phase4-studio-header p{margin:4px 0;color:var(--muted);font-size:13px;line-height:1.5}
+.phase4-kicker{font-size:10px;font-weight:800;letter-spacing:.1em;color:#a06a16}
+.phase4-stats{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.phase4-stats b{font-size:11px;padding:6px 9px;border-radius:999px;background:var(--soft);color:var(--blue-dark)}
+.phase4-queue-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:flex-end}
+.phase4-countdown{font-size:11px;font-weight:700;color:#9b6516;background:#fff5df;border-radius:9px;padding:8px 10px}
+.phase4-scene-tabs{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:thin}
+.phase4-scene-tabs button{flex:0 0 auto;border:1px solid var(--line);background:var(--surface);border-radius:11px;padding:10px 13px;color:var(--ink);font-size:12px;font-weight:700}
+.phase4-scene-tabs button.active{border-color:var(--blue);background:var(--soft);color:var(--blue-dark)}
+.phase4-scene-tabs button span{margin-left:7px;color:var(--muted)}
+.phase4-studio-layout{display:grid;grid-template-columns:minmax(150px,.34fr) minmax(0,1fr);gap:14px;align-items:start}
+.phase4-shot-list{display:grid;gap:7px}
+.phase4-shot-tab{display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);text-align:left}
+.phase4-shot-tab.active{border-color:var(--blue);box-shadow:0 0 0 2px #176b9b16}
+.phase4-shot-tab strong{font-size:12px}.phase4-shot-tab span{font-size:11px;color:var(--muted)}
+.phase4-shot-editor{min-width:0;padding:15px;border:1px solid var(--line);border-radius:16px;background:var(--surface);display:grid;gap:12px}
+.phase4-shot-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}.phase4-shot-heading span{font-size:11px;color:var(--muted)}.phase4-shot-heading h3{margin:3px 0;font-size:19px}
+.phase4-preview{position:relative;display:grid;place-items:center;overflow:hidden;width:min(100%,390px);aspect-ratio:9/16;margin:0 auto;border-radius:14px;background:#10283a;color:white}
+.phase4-preview img{width:100%;height:100%;object-fit:cover}.phase4-empty{padding:24px;text-align:center;color:var(--muted);font-size:13px}
+.phase4-approved-ribbon{position:absolute;top:10px;left:10px;padding:7px 10px;border-radius:9px;background:#087b53;color:white;font-size:10px;font-weight:800}
+.phase4-prompt-editor label{display:grid;gap:7px;font-size:11px;font-weight:800;color:var(--muted)}
+.phase4-prompt-editor p{margin:0;padding:11px;border-radius:10px;background:var(--soft);font-size:12px;line-height:1.6;color:var(--ink);font-weight:500}
+.phase4-prompt-editor textarea{width:100%;resize:vertical;border:1px solid var(--line);border-radius:10px;padding:11px;font:inherit;font-size:12px;color:var(--ink);background:var(--surface)}
+.phase4-shot-meta{display:grid;gap:5px;color:var(--muted);font-size:11px;line-height:1.5}
+.phase4-actions{display:flex;flex-wrap:wrap;gap:8px}.phase4-actions button,.phase4-primary,.phase4-stop,.phase4-secondary,.phase4-approve,.phase4-approve-all,.phase4-canva{border:0;border-radius:10px;padding:11px 13px;font-size:12px;font-weight:800;cursor:pointer}
+.phase4-primary{background:#176b9b;color:white}.phase4-secondary{background:var(--soft);color:var(--blue-dark)}
+.phase4-stop{background:#b42318;color:white}.phase4-approve,.phase4-approve-all{background:#087b53;color:white}
+.phase4-canva{background:#e9e7ff;color:#4434a5}
+.phase4-upload{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:10px;padding:10px 13px;background:var(--soft);color:var(--blue-dark);font-size:12px;font-weight:800;cursor:pointer}
+.phase4-upload input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.phase4-saved-note{margin:0;padding:10px;border-radius:10px;background:#eaf8f1;color:#087b53;font-size:11px;font-weight:700}
+.phase4-json{border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0}.phase4-json summary{font-size:12px;font-weight:800;cursor:pointer}.phase4-json pre{max-height:340px;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:10px;line-height:1.5;color:var(--muted)}
+.phase4-approval-bar{position:sticky;bottom:8px;z-index:5;display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);border-radius:15px;background:color-mix(in srgb,var(--surface) 94%,transparent);box-shadow:0 8px 28px #153a5318;backdrop-filter:blur(12px)}
+.phase4-approval-bar>div{display:grid;gap:4px;flex:1;min-width:130px}.phase4-approval-bar strong{font-size:12px}.phase4-approval-bar small,.phase4-note{font-size:10px;line-height:1.45;color:var(--muted)}
+.phase4-notice,.phase4-error{padding:10px 12px;border-radius:10px;background:var(--soft);color:var(--blue-dark);font-size:12px;line-height:1.5}
+.phase4-error{background:#fff0ef;color:#b42318}.phase4-note{margin:0}
+@media(max-width:720px){
+ .phase4-studio-header{display:grid;padding:14px}.phase4-queue-controls{justify-content:stretch}.phase4-queue-controls button{width:100%;min-height:46px}
+ .phase4-studio-layout{grid-template-columns:1fr}.phase4-shot-list{display:flex;overflow-x:auto;padding-bottom:5px}
+ .phase4-shot-tab{flex:0 0 116px;min-height:58px}.phase4-shot-editor{padding:12px}
+ .phase4-shot-heading{align-items:flex-start;flex-direction:column}.phase4-preview{width:min(100%,320px)}
+ .phase4-main-actions{display:grid;grid-template-columns:1fr 1fr}.phase4-main-actions>*{min-height:46px}.phase4-main-actions .phase4-approve{grid-column:1/-1}
+ .phase4-approval-bar{bottom:5px;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px}
+ .phase4-approval-bar>div{grid-column:1/-1}.phase4-approval-bar button{min-height:46px;padding:10px 8px;font-size:11px}
+}
