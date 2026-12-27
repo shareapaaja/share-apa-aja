@@ -95,9 +95,10 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
       const payload = await response.json() as AssetPayload;
       if (!response.ok) throw new Error(payload.error || "Daftar produksi tidak dapat dimuat.");
       const availableProductions = payload.productions ?? [];
+      const firstProduction = availableProductions.at(0);
       setProductions(availableProductions);
-      if (availableProductions.length && !availableProductions.some(item => item.productionId === productionId)) {
-        setProductionId(availableProductions[0].productionId);
+      if (firstProduction && !availableProductions.some(item => item.productionId === productionId)) {
+        setProductionId(firstProduction.productionId);
       }
       setProgress(availableProductions.length
         ? availableProductions.length + " produksi tersedia."
