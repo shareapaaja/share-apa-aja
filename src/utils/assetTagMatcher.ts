@@ -174,7 +174,7 @@ function estimateSfxOffsetMs(
 
   if (triggerIndex < 0) return 0;
   const ratio = (triggerIndex + 0.5) / words.length;
-  const maxOffset = Math.max(0, voDurationMs - Math.min(Math.max(0, sfxDurationMs || 0), 500));
+  const maxOffset = Math.max(0, voDurationMs - Math.max(0, sfxDurationMs || 0));
   return Math.min(maxOffset, Math.max(0, Math.round(ratio * voDurationMs)));
 }
 
