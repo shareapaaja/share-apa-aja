@@ -867,7 +867,7 @@ type VisualProject = {
   scenes: VisualScene[];
 };
 type Phase5Cue = { effectId:string; name:string; sceneId:number|null; shotId:string|null; startSec:number; endSec:number; durationSec:number; volume:number; intensity:number; reason:string };
-type Phase5LibraryAsset = { id:string; category:"sfx"|"bgm"|"vfx"; slug:string; title:string; tags:string[]; mimeType:string; durationMs:number; defaultGain:number; metadata:Record<string,unknown>; signedUrl:string; expiresAt:string };
+type Phase5LibraryAsset = { id:string; category:"sfx"|"bgm"|"vfx"; slug:string; title:string; tags:string[]; mimeType:string; durationMs:number; fileSizeBytes:number; defaultGain:number; metadata:Record<string,unknown>; signedUrl:string; expiresAt:string };
 type Phase5Blueprint = { schema:string; schemaVersion:string; projectId:string; summary:string; timelineEndSec:number; bgm:Phase5Cue[]; sfx:Phase5Cue[]; visualEffects:Phase5Cue[]; reviewNotes:string[]; catalogNotice:string; validation:{inputScenes:number;inputShots:number;acceptedCueCount:number;rejectedUnknownEffectNames:boolean} };
 function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle, onBack, onHome }: {
   script: string;
@@ -1325,10 +1325,11 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
       return asset;
     };
     const missingSfx = phase5Blueprint.sfx.filter((_, index) => !getSelected("sfx-" + index, "sfx"));
+    const missingVfx = phase5Blueprint.visualEffects.filter((_, index) => !getSelected("vfx-" + index, "vfx"));
     const bgmCue = phase5Blueprint.bgm[0];
     const bgmAsset = bgmCue ? getSelected("bgm-0", "bgm") : undefined;
-    if (missingSfx.length || (bgmCue && !bgmAsset)) {
-      setPhase5Error("Pilih aset pustaka untuk setiap cue SFX dan BGM sebelum merender derived_mix.");
+    if (missingSfx.length || missingVfx.length || (bgmCue && !bgmAsset)) {
+      setPhase5Error("Pilih aset pustaka untuk setiap cue SFX, BGM, dan VFX sebelum menyimpan produksi.");
       return;
     }
     setIsRenderingPhase5Mix(true);
@@ -1362,9 +1363,40 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
       } : undefined;
       const rendered = await renderDerivedAudioMix({ voTracks, sfxCues, bgm, sceneGapMs: 500 });
       const productionId = idea.id.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 100) || "share-apa-aja";
+      const libraryReferences = [
+        ...phase5Blueprint.sfx.map((cue, index) => {
+          const asset = getSelected("sfx-" + index, "sfx")!;
+          return {
+            libraryAssetId: asset.id, assetType: "sfx" as const, sceneId: cue.sceneId, shotId: cue.shotId,
+            cueIndex: index + 1,
+            metadata: { effectId: cue.effectId, offsetMs: sfxCues[index].offsetMs, volume: cue.volume, fadeInMs: 50, fadeOutMs: 100, triggerKeyword: cue.reason }
+          };
+        }),
+        ...(bgmCue && bgmAsset ? [{
+          libraryAssetId: bgmAsset.id, assetType: "bgm" as const, sceneId: null, shotId: null, cueIndex: 1,
+          metadata: { effectId: bgmCue.effectId, volume: bgmCue.volume || bgmAsset.defaultGain, duckingVolume: bgm ? bgm.duckingVolume : 0.12, loop: true, fadeInMs: bgm?.fadeInMs ?? 1000, fadeOutMs: bgm?.fadeOutMs ?? 1500 }
+        }] : []),
+        ...phase5Blueprint.visualEffects.map((cue, index) => {
+          const asset = getSelected("vfx-" + index, "vfx")!;
+          return {
+            libraryAssetId: asset.id, assetType: "vfx" as const, sceneId: cue.sceneId, shotId: cue.shotId,
+            cueIndex: index + 1,
+            metadata: { effectId: cue.effectId, startMs: Math.round(cue.startSec * 1000), durationMs: Math.round(cue.durationSec * 1000), blendMode: "screen", opacity: cue.intensity, loop: true, fit: "cover" }
+          };
+        })
+      ];
+      const linkResponse = await fetch("/api/production-assets/link-library", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Studio-Upload-Key": phase5StudioUploadKey },
+        body: JSON.stringify({ productionId, assets: libraryReferences })
+      });
+      const linkPayload = await linkResponse.json() as { linked?: boolean; linkedCount?: number; error?: string };
+      if (!linkResponse.ok || !linkPayload.linked) throw new Error(linkPayload.error || "Referensi SFX/BGM/VFX gagal ditautkan ke produksi.");
       const metadata = {
         sourceVoCount: voScenes.length,
         sourceSfxCount: sfxCues.length,
+        sourceVfxCount: phase5Blueprint.visualEffects.length,
+        sourceVfxAssetIds: phase5Blueprint.visualEffects.map((_, index) => getSelected("vfx-" + index, "vfx")!.id),
         bgmAssetId: bgmAsset?.id || null,
         bgmCueCount: bgmCue ? 1 : 0,
         sampleRate: 44100,
@@ -1636,6 +1668,12 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
               <select value={phase5AssetSelection["sfx-" + index] || ""} onChange={async event => { const value = event.target.value; if (value !== (phase5AssetSelection["sfx-" + index] || "")) { try { if (!(await invalidatePhase5Mix("sfx_asset_selection_changed"))) return; setPhase5AssetSelection(current => ({ ...current, ["sfx-" + index]: value })); } catch (reason) { setPhase5Error(reason instanceof Error ? reason.message : "Gagal mengamankan mix lama."); } } }} disabled={isRenderingPhase5Mix}>
                 <option value="">Pilih aset SFX dari pustaka...</option>
                 {phase5LibraryAssets.filter(asset => asset.category === "sfx").map(asset => <option key={asset.id} value={asset.id}>{asset.title} · {asset.durationMs} ms</option>)}
+              </select>
+            </label>)}
+            {phase5Blueprint.visualEffects.map((cue, index) => <label className="field-label" key={"vfx-" + index}>VFX · Scene {cue.sceneId ?? "?"} · {cue.name}
+              <select value={phase5AssetSelection["vfx-" + index] || ""} onChange={async event => { const value = event.target.value; if (value !== (phase5AssetSelection["vfx-" + index] || "")) { try { if (!(await invalidatePhase5Mix("vfx_asset_selection_changed"))) return; setPhase5AssetSelection(current => ({ ...current, ["vfx-" + index]: value })); } catch (reason) { setPhase5Error(reason instanceof Error ? reason.message : "Gagal mengamankan mix lama."); } } }} disabled={isRenderingPhase5Mix}>
+                <option value="">Pilih aset VFX dari pustaka...</option>
+                {phase5LibraryAssets.filter(asset => asset.category === "vfx").map(asset => <option key={asset.id} value={asset.id}>{asset.title} · {asset.mimeType}</option>)}
               </select>
             </label>)}
             {phase5Blueprint.bgm.length > 1 && <small>Audio Mixer saat ini menggunakan satu BGM utama; cue BGM tambahan belum digabung.</small>}
