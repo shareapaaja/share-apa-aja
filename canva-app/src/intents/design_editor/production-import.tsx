@@ -265,14 +265,14 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
                   thumbnailImageUrl: freshImage?.signedUrl || "",
                   aiDisclosure: "app_generated",
                 });
-            state.vfxAssets[asset.id] = {
+            state.vfxAssets = { ...(state.vfxAssets || {}), [asset.id]: {
               ref: result.ref as ImageRef as unknown as string,
               mediaType,
               status: "uploaded",
-            };
+            } };
             next.visual[key] = { ...state }; save(next);
           } catch (reason) {
-            state.vfxAssets[asset.id] = { ref: "", mediaType, status: "unknown" };
+            state.vfxAssets = { ...(state.vfxAssets || {}), [asset.id]: { ref: "", mediaType, status: "unknown" } };
             next.visual[key] = { ...state }; save(next);
             throw reason;
           }
