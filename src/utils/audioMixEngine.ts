@@ -46,7 +46,7 @@ function mergeIntervals(intervals: Array<{ start: number; end: number }>) {
   const merged: Array<{ start: number; end: number }> = [];
   for (const item of sorted) {
     const last = merged[merged.length - 1];
-    if (last && item.start <= last.end) last.end = Math.max(last.end, item.end);
+    if (last && item.start <= last.end + 0.28) last.end = Math.max(last.end, item.end);
     else merged.push({ ...item });
   }
   return merged;
@@ -63,37 +63,36 @@ function scheduleBgmGain(
 ) {
   const param = gain.gain;
   const fadeInEnd = Math.min(fadeInSec, totalSec / 2);
-  param.setValueAtTime(0.0001, 0);
-  if (fadeInEnd > 0) param.linearRampToValueAtTime(normalVolume, fadeInEnd);
-  else param.setValueAtTime(normalVolume, 0);
-
+  const fadeOutStart = Math.max(fadeInEnd, totalSec - fadeOutSec);
   const merged = mergeIntervals(intervals);
-  let lastScheduled = fadeInEnd;
+  const events: Array<{ time: number; value: number; kind: "set" | "ramp"; order: number }> = [
+    { time: 0, value: 0.0001, kind: "set", order: 0 },
+    { time: fadeInEnd, value: normalVolume, kind: "ramp", order: 1 },
+  ];
+
   for (const interval of merged) {
-    const duckStart = Math.max(0, interval.start - 0.12);
-    const recoverEnd = Math.min(totalSec, interval.end + 0.16);
-    if (duckStart < totalSec - fadeOutSec && duckStart >= lastScheduled) {
-      param.setValueAtTime(normalVolume, duckStart);
-      if (interval.start > duckStart) param.linearRampToValueAtTime(duckVolume, interval.start);
-      else param.setValueAtTime(duckVolume, interval.start);
-    } else if (interval.start >= lastScheduled) {
-      param.setValueAtTime(duckVolume, interval.start);
-    }
-    if (recoverEnd < totalSec - fadeOutSec && recoverEnd >= interval.start) {
-      param.linearRampToValueAtTime(normalVolume, recoverEnd);
-      lastScheduled = recoverEnd;
-    } else {
-      lastScheduled = Math.max(lastScheduled, interval.end);
-    }
+    if (interval.start >= fadeOutStart) continue;
+    const duckStart = Math.max(fadeInEnd, interval.start - 0.12);
+    const duckEnd = Math.min(interval.start, fadeOutStart);
+    const recoverEnd = Math.min(interval.end + 0.16, fadeOutStart);
+    events.push({ time: duckStart, value: normalVolume, kind: "set", order: 2 });
+    if (duckEnd > duckStart) events.push({ time: duckEnd, value: duckVolume, kind: "ramp", order: 3 });
+    else events.push({ time: duckEnd, value: duckVolume, kind: "set", order: 3 });
+    if (recoverEnd > duckEnd) events.push({ time: recoverEnd, value: normalVolume, kind: "ramp", order: 4 });
   }
 
-  if (fadeOutSec > 0 && totalSec > fadeOutSec) {
-    const fadeOutStart = totalSec - fadeOutSec;
-    param.setValueAtTime(normalVolume, Math.max(fadeInEnd, fadeOutStart));
-    param.linearRampToValueAtTime(0.0001, totalSec);
-  } else {
-    param.setValueAtTime(0.0001, totalSec);
-  }
+  const isVoActiveAtFadeOut = merged.some(item => item.start <= fadeOutStart && item.end > fadeOutStart);
+  const fadeStartValue = isVoActiveAtFadeOut ? duckVolume : normalVolume;
+  events.push({ time: fadeOutStart, value: fadeStartValue, kind: "set", order: 5 });
+  events.push({ time: totalSec, value: 0.0001, kind: "ramp", order: 6 });
+
+  events
+    .filter(event => event.time >= 0 && event.time <= totalSec)
+    .sort((a, b) => a.time - b.time || a.order - b.order)
+    .forEach(event => {
+      if (event.kind === "ramp") param.linearRampToValueAtTime(event.value, event.time);
+      else param.setValueAtTime(event.value, event.time);
+    });
 }
 
 /**
