@@ -3,7 +3,8 @@ import type { CanvaEnv } from "./canva";
 export type ProductionAssetType = "vo" | "image" | "sfx" | "bgm" | "visual_effect" | "audio_mix" | "master_timeline";
 export type ProductionAssetEnv = CanvaEnv & {
   SUPABASE_URL?: string;
-  SUPABASE_SERVICE_ROLE_KEY?: string;
+  SUPABASE_SECRET_KEY?: string;
+  SUPABASE_SERVICE_ROLE_KEY?: string; // Legacy fallback during key migration.
 };
 
 export const PRODUCTION_ASSET_BUCKET = "saa-production-assets";
@@ -42,8 +43,8 @@ function signedObjectUrl(base: string, value: string): string {
 
 function supabaseConfig(env: ProductionAssetEnv): { base: string; key: string } {
   const base = env.SUPABASE_URL?.trim().replace(/\/$/, "");
-  const key = env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  if (!base || !key) throw new Error("Penyimpanan aset belum dikonfigurasi. Tambahkan SUPABASE_URL dan SUPABASE_SERVICE_ROLE_KEY pada Cloudflare Pages Preview.");
+  const key = env.SUPABASE_SECRET_KEY?.trim() || env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (!base || !key) throw new Error("Penyimpanan aset belum dikonfigurasi. Tambahkan SUPABASE_URL dan SUPABASE_SECRET_KEY pada Cloudflare Pages Preview.");
   return { base, key };
 }
 
@@ -75,7 +76,6 @@ export async function storeProductionAsset(
     method: "POST",
     headers: {
       apikey: key,
-      Authorization: `Bearer ${key}`,
       "Content-Type": input.mimeType,
       "x-upsert": "false",
       "cache-control": "3600"
@@ -112,7 +112,6 @@ export async function storeProductionAsset(
     method: "POST",
     headers: {
       apikey: key,
-      Authorization: `Bearer ${key}`,
       "Content-Type": "application/json",
       Prefer: "return=representation"
     },
@@ -122,7 +121,7 @@ export async function storeProductionAsset(
   if (!insert.ok || !inserted?.[0]?.id) {
     await fetch(storageObjectUrl(base, path), {
       method: "DELETE",
-      headers: { apikey: key, Authorization: `Bearer ${key}` }
+      headers: { apikey: key }
     }).catch(() => undefined);
     throw new Error(`File sudah diunggah tetapi metadata Supabase gagal disimpan (HTTP ${insert.status}).`);
   }
@@ -138,7 +137,7 @@ export async function createProductionAssetSignedUrl(
   const encoded = storagePath.split("/").map(encodeURIComponent).join("/");
   const response = await fetch(`${base}/storage/v1/object/sign/${PRODUCTION_ASSET_BUCKET}/${encoded}`, {
     method: "POST",
-    headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    headers: { apikey: key, "Content-Type": "application/json" },
     body: JSON.stringify({ expiresIn: Math.max(60, Math.min(86400, expiresIn)) })
   });
   const payload = await response.json().catch(() => null) as { signedURL?: string; signedUrl?: string; message?: string } | null;
