@@ -144,8 +144,25 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
       let next = readLedger(productionId);
       const total = groups.length;
       let count = 0;
+      let workingAssets = assets;
+      const refreshSignedAssetsIfNeeded = async () => {
+        const expiresSoon = workingAssets.some(item => Date.parse(item.expiresAt) <= Date.now() + 120_000);
+        if (!expiresSoon) return;
+        setProgress("Memperbarui signed URL sebelum kedaluwarsa...");
+        const bearer = await token();
+        const response = await fetch(API_BASE + "/api/canva-app/assets?productionId=" + encodeURIComponent(productionId), {
+          headers: { Authorization: "Bearer " + bearer }, cache: "no-store",
+        });
+        const payload = await response.json() as AssetPayload;
+        if (!response.ok || !Array.isArray(payload.assets)) throw new Error(payload.error || "Signed URL tidak berhasil diperbarui.");
+        workingAssets = payload.assets;
+        setAssets(workingAssets);
+      };
 
       for (const group of groups) {
+        await refreshSignedAssetsIfNeeded();
+        const freshImage = group.image ? workingAssets.find(item => item.id === group.image!.id) : undefined;
+        const freshVfx = group.vfx ? workingAssets.find(item => item.id === group.vfx!.id) : undefined;
         const key = group.key;
         const state = next.visual[key] || {};
         if (state.pageStatus === "unknown" || state.imageUpload === "unknown" || state.videoUpload === "unknown" ||
@@ -153,14 +170,14 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
           throw new Error("Status import " + key + " belum pasti setelah gangguan sebelumnya. Periksa halaman/aset di Canva terlebih dahulu; sistem menghentikan retry otomatis agar tidak membuat duplikat.");
         }
 
-        if (group.image && !state.imageRef) {
+        if (freshImage && !state.imageRef) {
           next.visual[key] = { ...state, imageUpload: "uploading" }; save(next);
           try {
             const result = await upload({
               type: "image",
-              mimeType: group.image.mimeType as "image/png" | "image/jpeg" | "image/webp",
-              url: group.image.signedUrl,
-              thumbnailUrl: group.image.signedUrl,
+              mimeType: freshImage.mimeType as "image/png" | "image/jpeg" | "image/webp",
+              url: freshImage.signedUrl,
+              thumbnailUrl: freshImage.signedUrl,
               aiDisclosure: "app_generated",
             });
             state.imageRef = result.ref as ImageRef as unknown as string;
@@ -172,15 +189,15 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
           }
         }
 
-        if (group.vfx && group.vfx.mimeType.startsWith("video/") && !state.videoRef) {
+        if (freshVfx && freshVfx.mimeType.startsWith("video/") && !state.videoRef) {
           if (state.videoUpload === "unknown") throw new Error("Upload VFX " + key + " belum pasti. Periksa Media Library Canva sebelum mencoba lagi.");
           next.visual[key] = { ...state, videoUpload: "uploading" }; save(next);
           try {
             const result = await upload({
               type: "video",
-              mimeType: group.vfx.mimeType as "video/mp4" | "video/webm" | "video/quicktime",
-              url: group.vfx.signedUrl,
-              thumbnailImageUrl: group.image?.signedUrl || "",
+              mimeType: freshVfx.mimeType as "video/mp4" | "video/webm" | "video/quicktime",
+              url: freshVfx.signedUrl,
+              thumbnailImageUrl: freshImage?.signedUrl || "",
               aiDisclosure: "app_generated",
             });
             state.videoRef = result.ref as VideoRef as unknown as string;
@@ -223,7 +240,8 @@ export function ProductionImportPanel({ connected }: { connected: boolean }) {
         setProgress("Visual " + count + "/" + total + " selesai atau sudah tercatat.");
       }
 
-      const fullMix = assets.find(item => item.assetType === "audio_mix" && !item.sceneId && item.durationMs && item.signedUrl);
+      await refreshSignedAssetsIfNeeded();
+      const fullMix = workingAssets.find(item => item.assetType === "audio_mix" && !item.sceneId && item.durationMs && item.signedUrl);
       if (fullMix && audioSupported) {
         if (next.audioAdd === "unknown" || next.audioAdd === "adding" || next.audioUpload === "unknown" || next.audioUpload === "uploading") {
           throw new Error("Status import audio mix belum pasti. Periksa timeline Canva sebelum mencoba lagi agar track tidak terduplikasi.");
