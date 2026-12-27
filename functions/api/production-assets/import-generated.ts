@@ -65,8 +65,10 @@ export const onRequestPost: PagesFunction<ImportEnv> = async ({ request, env }) 
     let ownership: Record<string, string> = {};
     let ownerUserId = "";
     let ownerBrandId = "";
+    let rotatedSessionCookie: string | undefined;
     try {
-      const { session } = await getCanvaSession(request, env);
+      const { session, setCookie } = await getCanvaSession(request, env);
+      rotatedSessionCookie = setCookie;
       if (session) {
         const identityResponse = await fetch("https://api.canva.com/rest/v1/users/me", {
           headers: { Authorization: "Bearer " + session.accessToken, Accept: "application/json" }
@@ -124,7 +126,7 @@ export const onRequestPost: PagesFunction<ImportEnv> = async ({ request, env }) 
     }
 
     const signedUrl = await createProductionAssetSignedUrl(env, stored.storagePath, 86400);
-    return productionAssetJson({
+    const response = productionAssetJson({
       stored: true,
       assetId: stored.id,
       storagePath: stored.storagePath,
@@ -134,6 +136,8 @@ export const onRequestPost: PagesFunction<ImportEnv> = async ({ request, env }) 
       idempotentReplay: Boolean(stored.idempotentReplay),
       canvaLinked: Boolean(ownerUserId && ownerBrandId && env.CANVA_APP_IMAGES)
     }, stored.idempotentReplay ? 200 : 201);
+    if (rotatedSessionCookie) response.headers.set("Set-Cookie", rotatedSessionCookie);
+    return response;
   } catch (error) {
     return productionAssetJson({ error: error instanceof Error ? error.message : "Gambar gagal diarsipkan ke Supabase." }, 502);
   }
