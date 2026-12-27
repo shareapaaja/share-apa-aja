@@ -1303,7 +1303,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
     let cursorMs = 0;
     for (const scene of [...audioTimeline].sort((a, b) => a.sceneId - b.sceneId)) {
       sceneStarts.set(scene.sceneId, cursorMs);
-      cursorMs += Math.round((scene.audioDurationSec || 0) * 1000) + 500;
+      cursorMs += Math.round((scene.audioDurationSec || 0) * 1000) + phase5SceneGapMs;
     }
 
     setPhase5AssetSelection(current => {
@@ -1635,6 +1635,14 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
       })).filter(item => item.asset && item.cue.sceneId != null);
       const bgmCue = phase5Blueprint.bgm[0];
       const bgmAsset = bgmCue ? getSelected("bgm-0", "bgm") : undefined;
+      const sceneStarts = phase5PreviewSceneStarts;
+      const originalSceneStarts = new Map<number, number>();
+      let originalCursorMs = 0;
+      for (const scene of [...(audioTimeline || [])].sort((a, b) => a.sceneId - b.sceneId)) {
+        originalSceneStarts.set(scene.sceneId, originalCursorMs);
+        originalCursorMs += Math.round((scene.audioDurationSec || 0) * 1000) + 500;
+      }
+      const actualSceneStarts = new Map<number, number>(sceneStarts.map(item => [item.sceneId, item.startMs] as [number, number]));
       const cueCounters = new Map<string, number>();
       const nextCueIndex = (assetType: string, sceneId: number | null) => {
         const key = assetType + ":" + (sceneId == null ? "production" : String(sceneId));
@@ -1700,14 +1708,6 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
       if (!linkResponse.ok || !linkPayload.linked || linkPayload.linkedCount !== libraryReferences.length) {
         throw new Error(linkPayload.error || "Referensi aset pustaka gagal disimpan secara lengkap.");
       }
-      const sceneStarts = phase5PreviewSceneStarts;
-      const originalSceneStarts = new Map<number, number>();
-      let originalCursorMs = 0;
-      for (const scene of [...(audioTimeline || [])].sort((a, b) => a.sceneId - b.sceneId)) {
-        originalSceneStarts.set(scene.sceneId, originalCursorMs);
-        originalCursorMs += Math.round((scene.audioDurationSec || 0) * 1000) + 500;
-      }
-      const actualSceneStarts = new Map<number, number>(sceneStarts.map(item => [item.sceneId, item.startMs] as [number, number]));
       const metadata = {
         sourceVoCount: (audioTimeline || []).length,
         sourceSfxCount: selectedSfx.length,
