@@ -43,6 +43,23 @@ export const onRequestPost: PagesFunction<UploadEnv> = async ({ request, env }) 
     if (!bytes.byteLength || bytes.byteLength > MAX_PRODUCTION_ASSET_BYTES) {
       return productionAssetJson({ error: "File kosong atau melebihi batas 25 MB." }, 413);
     }
+    let suppliedMetadata: Record<string, unknown> = {};
+    const metadataParam = url.searchParams.get("metadata");
+    if (metadataParam) {
+      if (metadataParam.length > 6000) return productionAssetJson({ error: "Metadata aset terlalu besar." }, 413);
+      try {
+        const parsed = JSON.parse(metadataParam) as unknown;
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Metadata harus berupa objek JSON.");
+        suppliedMetadata = parsed as Record<string, unknown>;
+      } catch {
+        return productionAssetJson({ error: "Metadata aset bukan objek JSON yang valid." }, 400);
+      }
+    }
+    // Ownership fields are reserved for identity verified through Canva OAuth.
+    delete suppliedMetadata.ownerUserId;
+    delete suppliedMetadata.ownerBrandId;
+    delete suppliedMetadata.ownershipLinkedAt;
+    delete suppliedMetadata.ownershipSource;
     const sceneId = url.searchParams.get("sceneId") || undefined;
     const shotId = url.searchParams.get("shotId") || undefined;
     const durationMs = Number(url.searchParams.get("durationMs") || 0) || undefined;
@@ -83,7 +100,7 @@ export const onRequestPost: PagesFunction<UploadEnv> = async ({ request, env }) 
       heightPx,
       sourceProvider: url.searchParams.get("sourceProvider") || "share-apa-aja-studio",
       sourceAssetId: url.searchParams.get("sourceAssetId") || undefined,
-      metadata: ownership
+      metadata: { ...suppliedMetadata, ...ownership }
     }, bytes);
 
     const response = productionAssetJson({
