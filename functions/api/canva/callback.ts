@@ -136,6 +136,12 @@ export const onRequestGet: PagesFunction<CanvaEnv> = async ({ request, env }) =>
     if (errorName === "CanvaSessionSecretMissingError") {
       return callbackFailure(request, "session_secret_missing", "session");
     }
+    if (errorName === "CanvaSessionStoreMissingError") {
+      return callbackFailure(request, "session_store_missing", "session");
+    }
+    if (errorName === "CanvaSessionStoreWriteError") {
+      return callbackFailure(request, "session_store_write_failed", "session");
+    }
     return callbackFailure(request, "session_cookie_write_failed", "session");
   }
 };
