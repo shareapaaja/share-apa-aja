@@ -4,6 +4,7 @@ import { downloadJsonFile } from "./lib/capcut-handoff";
 import { renderDerivedAudioMix } from "./utils/audioMixEngine";
 import { autoMatchProductionAssets, type LibraryAssetItem } from "./utils/assetTagMatcher";
 import { Phase5TimelineEditor } from "./components/Phase5TimelineEditor";
+import { Phase4VisualStudio, type Phase4Shot } from "./components/Phase4VisualStudio";
 
 type Page = "home" | "ideas" | "story" | "library" | "voice" | "director";
 type Category = { slug: string; name: string; icon: string; description: string; coverage: string };
@@ -852,9 +853,10 @@ type VisualShot = {
   imageUrl?: string;
   canvaAssetId?: string;
   storageAssetId?: string;
-  imageStatus?: "ready" | "generating" | "error";
+  imageStatus?: "ready" | "generating" | "queued" | "error";
   imageError?: string;
-  imageSource?: "canva" | "manual_upload";
+  imageSource?: "canva" | "manual_upload" | "pollinations";
+  approvalStatus?: "pending" | "approved";
 };
 type CanvaConnectionStatus = { configured: boolean; connected: boolean; canGenerate: boolean; message: string };type VisualMoodBoard = {
   aspectRatio: "9:16";
@@ -989,19 +991,19 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
   }
 
 
-  async function uploadManualShotImage(sceneId: number, shot: VisualShot, file: File) {
-    if (!project || isVisualBusy) return;
+  async function uploadManualShotImage(sceneId: number, shot: VisualShot, file: File): Promise<boolean> {
+    if (!project || isVisualBusy) return false;
     const allowedTypes = ["image/png", "image/jpeg", "image/webp"];
     if (!allowedTypes.includes(file.type)) {
       setImageHandoffStatus("Format gambar harus PNG, JPG, atau WEBP.");
-      return;
+      return false;
     }
     if (!file.size || file.size > 25 * 1024 * 1024) {
       setImageHandoffStatus("Ukuran gambar maksimal 25 MB.");
-      return;
+      return false;
     }
     const uploadKey = phase5StudioUploadKey || window.prompt("Masukkan kunci akses Studio (STUDIO_UPLOAD_PASSWORD Cloudflare Preview):")?.trim() || "";
-    if (!uploadKey) return;
+    if (!uploadKey) return false;
     setPhase5StudioUploadKey(uploadKey);
     setManualUploadShotIds([shot.shotId]);
     setImageHandoffStatus("Mengunggah gambar manual untuk Shot " + shot.shotId + " ke Supabase...");
@@ -1040,11 +1042,12 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         ...current,
         scenes: current.scenes.map(scene => scene.sceneId === sceneId
           ? { ...scene, shots: scene.shots?.map(item => item.shotId === shot.shotId
-            ? { ...item, imageUrl: payload.signedUrl, storageAssetId: payload.assetId, imageStatus: "ready", imageSource: "manual_upload", imageJobId: undefined, canvaAssetId: undefined, imageError: undefined }
+            ? { ...item, imageUrl: payload.signedUrl, storageAssetId: payload.assetId, imageStatus: "ready", imageSource: "manual_upload", approvalStatus: "approved", imageJobId: undefined, canvaAssetId: undefined, imageError: undefined }
             : item) }
           : scene)
       } : current);
-      setImageHandoffStatus("Gambar manual Shot " + shot.shotId + " berhasil diunggah dan langsung tersimpan di Supabase. Tidak memakai kuota Canva." + (payload.expiresAt ? " Pratinjau URL berlaku sampai " + new Date(payload.expiresAt).toLocaleString("id-ID") + "." : ""));
+      setImageHandoffStatus("Gambar manual Shot " + shot.shotId + " disetujui dan tersimpan di Supabase. Tidak memakai kuota Canva." + (payload.expiresAt ? " Pratinjau URL berlaku sampai " + new Date(payload.expiresAt).toLocaleString("id-ID") + "." : ""));
+      return true;
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : "Upload gambar manual gagal.";
       setImageHandoffStatus(message);
@@ -1054,9 +1057,67 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
           ? { ...scene, shots: scene.shots?.map(item => item.shotId === shot.shotId ? { ...item, imageError: message } : item) }
           : scene)
       } : current);
+      return false;
     } finally {
       setManualUploadShotIds([]);
     }
+  }
+
+
+  async function approveVisualShot(sceneId: number, shot: VisualShot, manualFile?: File): Promise<boolean> {
+    if (!project || !shot.imageUrl) return false;
+    if (manualFile) return uploadManualShotImage(sceneId, shot, manualFile);
+    if (shot.storageAssetId) return true;
+    if (shot.imageSource === "pollinations") {
+      const uploadKey = phase5StudioUploadKey || window.prompt("Masukkan kunci akses Studio (STUDIO_UPLOAD_PASSWORD Cloudflare Preview):")?.trim() || "";
+      if (!uploadKey) return false;
+      setPhase5StudioUploadKey(uploadKey);
+      setManualUploadShotIds([shot.shotId]);
+      try {
+        const response = await fetch("/api/production-assets/import-generated", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Studio-Upload-Key": uploadKey },
+          body: JSON.stringify({
+            productionId: idea.id.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 100) || "share-apa-aja",
+            projectId: project.projectId,
+            ideaTitle: project.ideaTitle,
+            sceneId,
+            shotId: shot.shotId,
+            imageUrl: shot.imageUrl,
+            shotPrompt: shot.imagePrompt
+          })
+        });
+        const payload = await response.json() as { stored?: boolean; assetId?: string; signedUrl?: string; expiresAt?: string; canvaLinked?: boolean; error?: string };
+        if (!response.ok || !payload.stored || !payload.assetId || !payload.signedUrl) {
+          if (response.status === 401) setPhase5StudioUploadKey("");
+          throw new Error(payload.error || "Gambar Pollinations gagal disimpan ke Supabase.");
+        }
+        setProject(current => current ? {
+          ...current,
+          scenes: current.scenes.map(scene => scene.sceneId === sceneId
+            ? { ...scene, shots: scene.shots?.map(item => item.shotId === shot.shotId
+              ? { ...item, imageUrl: payload.signedUrl, storageAssetId: payload.assetId, imageStatus: "ready", approvalStatus: "approved", imageSource: "pollinations", imageError: undefined }
+              : item) }
+            : scene)
+        } : current);
+        setImageHandoffStatus("Shot " + shot.shotId + " disetujui dan tersimpan di Supabase." + (payload.canvaLinked ? " Aset terhubung ke panel Share Apa Aja Studio di Canva." : " Hubungkan Canva untuk menautkannya ke panel Canva."));
+        return true;
+      } catch (reason) {
+        const message = reason instanceof Error ? reason.message : "Gagal menyimpan gambar yang disetujui.";
+        setImageHandoffStatus(message);
+        setProject(current => current ? { ...current, scenes: current.scenes.map(scene => scene.sceneId === sceneId ? { ...scene, shots: scene.shots?.map(item => item.shotId === shot.shotId ? { ...item, imageError: message } : item) } : scene) } : current);
+        return false;
+      } finally {
+        setManualUploadShotIds([]);
+      }
+    }
+    if (shot.canvaAssetId && shot.imageJobId) {
+      const saved = await storeExistingShotImage(sceneId, shot);
+      if (saved) setProject(current => current ? { ...current, scenes: current.scenes.map(scene => scene.sceneId === sceneId ? { ...scene, shots: scene.shots?.map(item => item.shotId === shot.shotId ? { ...item, approvalStatus: "approved" } : item) } : scene) } : current);
+      return saved;
+    }
+    setImageHandoffStatus("Sumber gambar tidak dikenali. Generate ulang atau upload manual untuk shot ini.");
+    return false;
   }
 
   async function storeExistingShotImage(sceneId: number, shot: VisualShot): Promise<boolean> {
@@ -2111,223 +2172,22 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
           <button type="button" className={activeDirectorTab === "visual" ? "active" : ""} onClick={() => setActiveDirectorTab("visual")}>Visual &amp; Gambar Shot <span>{generatedVisualShotCount}/{allVisualShots.length}</span></button>
           <button type="button" className={activeDirectorTab === "audio" ? "active" : ""} onClick={() => setActiveDirectorTab("audio")}>Blueprint Audio &amp; VFX <span>{phase5Blueprint ? "✓" : "—"}</span></button>
         </nav>
-        {activeDirectorTab === "visual" && <>
-        <section className="director-image-batch-toolbar director-batch-summary">
-          <div className="director-image-batch-heading">
-            <span className="eyebrow">STEP 4B · BATCH IMAGE GENERATION</span>
-            <h3>Generate Semua Gambar</h3>
-            <p>Antrean membaca seluruh JSON Shot dari semua scene. Jika satu scene memiliki beberapa shot, semuanya masuk antrean dan diproses satu per satu.</p>
-            <strong>{archivedVisualShotCount}/{allVisualShots.length} gambar tersimpan di Supabase</strong>
-          </div>
-          <button className="button-primary" onClick={generateAllShotImages} disabled={!allBlueprintsReady || !canvaStatus.connected || !canvaStatus.canGenerate || isVisualBusy || (allVisualShots.length > 0 && generatedVisualShotCount === allVisualShots.length)}>
-            {isBatchGeneratingImages ? "Memproses antrean gambar..." : allVisualShots.length > 0 && generatedVisualShotCount === allVisualShots.length ? "Semua Gambar Selesai Dibuat ✓" : imageBatchProgress.failed > 0 ? "Ulangi / Lanjutkan Generate yang Gagal" : "Generate Semua Gambar · Satu per Satu"}
-          </button>
-          {isBatchGeneratingImages && <div className="director-image-batch-progress"><div><strong>Generate {imageBatchProgress.processed}/{imageBatchProgress.total}</strong><span>{imageBatchProgress.failed} gagal</span></div><progress value={imageBatchProgress.processed} max={Math.max(1, imageBatchProgress.total)} /></div>}
-          <div className="director-image-storage-batch">
-            <div className="director-image-batch-heading">
-              <span className="eyebrow">STEP 4C · SUPABASE ARCHIVE</span>
-              <h3>Simpan Semua Gambar ke Supabase</h3>
-              <p>Hanya gambar yang sudah selesai dibuat dan belum tersimpan yang akan diunggah. Proses ini tidak membuat gambar baru dan tidak memakai kredit Canva.</p>
-              <strong>{archivedVisualShotCount}/{allVisualShots.length} gambar tersimpan · {archivableVisualShotCount} siap diarsipkan</strong>
-            </div>
-            <button className="button-primary" onClick={storeAllShotImages} disabled={!canvaStatus.connected || isVisualBusy || archivableVisualShotCount === 0}>
-              {isStoringAllImages ? "Menyimpan semua gambar..." : archivedVisualShotCount === allVisualShots.length && allVisualShots.length > 0 ? "Semua Gambar Tersimpan ✓" : imageStorageProgress.failed > 0 ? "Coba Simpan Ulang Gambar yang Gagal" : "Simpan Semua Gambar ke Supabase"}
-            </button>
-            {isStoringAllImages && <div className="director-image-batch-progress"><div><strong>Upload {imageStorageProgress.processed}/{imageStorageProgress.total}</strong><span>{imageStorageProgress.failed} gagal</span></div><progress value={imageStorageProgress.processed} max={Math.max(1, imageStorageProgress.total)} /></div>}
-            {!canvaStatus.connected && <small>Hubungkan Canva terlebih dahulu agar identitas pemilik aset dapat diverifikasi saat pengarsipan.</small>}
-            {generatedVisualShotCount === 0 && <small>Belum ada gambar hasil generate. Tombol aktif setelah minimal satu gambar tersedia.</small>}
-          </div>
-          <small>Generate dan arsip Supabase adalah dua langkah terpisah. Jika upload gagal, retry hanya mengirim ulang gambar yang belum tersimpan; gambar tidak dibuat ulang.</small>
-        </section>
-        </>}
-        {activeDirectorTab === "audio" && <>
-        <section className="director-generate-panel director-phase5-panel">
-          <div><span className="eyebrow">FASE 05 · SOUND DESIGN & VISUAL POST-PROCESSING</span><h2>AI Sound & Visual Director</h2><p>Gemma 4 26B mencocokkan SFX, BGM, dan VFX dengan makna narasi, durasi VO aktual, serta JSON Shot. Nama efek dibatasi pada kosakata standar; AI tidak boleh mengarang nama.</p>
-            {phase5Blueprint && <><strong>{phase5Blueprint.validation.acceptedCueCount} cue tervalidasi · {phase5Blueprint.bgm.length} BGM · {phase5Blueprint.sfx.length} SFX · {phase5Blueprint.visualEffects.length} VFX</strong><p>{phase5Blueprint.summary}</p><small>{phase5Blueprint.catalogNotice}</small></>}
-            {phase5Error && <div className="director-error" role="alert">{phase5Error}</div>}
-          </div>
-          <div><button className="button-primary" onClick={generatePhase5Blueprint} disabled={!allBlueprintsReady || isGeneratingPhase5}>{isGeneratingPhase5 ? "Gemma sedang menyusun timeline..." : phase5Blueprint ? "Buat Ulang Blueprint Fase 5" : "Generate Blueprint SFX · BGM · VFX"}</button>
-            {phase5Blueprint && <button className="back-home" onClick={() => { setPhase5Blueprint(null); setPhase5Error(""); }}>Hapus Blueprint Fase 5</button>}
-          </div>
-          {phase5Blueprint && <div className="director-phase5-mixer">
-            <div className="director-column-heading"><span className="eyebrow">STEP 5B · DERIVED AUDIO MIX</span><strong>{phase5MixAssetId ? "MIX TERSIMPAN" : "AUDIO MIXER"}</strong></div>
-            <p>Ambil aset master dari pustaka privat, tempatkan SFX relatif terhadap awal VO scene, dan ducking BGM mengikuti aktivitas VO. Hasil akhir disimpan sebagai satu file WAV agar Canva menerima satu track audio.</p>
-            <div className="director-phase5-library-upload">
-              <strong>Tambah aset master ke pustaka privat</strong>
-              <label className="field-label">Kategori aset
-                <select value={phase5LibraryUploadCategory} onChange={event => { const category = event.target.value as "sfx"|"bgm"|"vfx"; setPhase5LibraryUploadCategory(category); setPhase5LibraryUploadGain(category === "bgm" ? "0.25" : category === "sfx" ? "0.85" : "1"); }} disabled={isUploadingPhase5LibraryAsset}>
-                  <option value="sfx">SFX · Audio pendek</option><option value="bgm">BGM · Musik latar</option><option value="vfx">VFX · Overlay gambar/video</option>
-                </select>
-              </label>
-              <label className="field-label">File master
-                <input type="file" accept={phase5LibraryUploadCategory === "vfx" ? "image/png,image/jpeg,image/webp,video/mp4,video/webm,video/quicktime" : "audio/mpeg,audio/wav,audio/mp4,audio/aac,audio/ogg"} onChange={event => setPhase5LibraryUploadFile(event.target.files?.[0] || null)} disabled={isUploadingPhase5LibraryAsset} />
-              </label>
-              <label className="field-label">Nama aset
-                <input value={phase5LibraryUploadTitle} onChange={event => { const value = event.target.value; setPhase5LibraryUploadTitle(value); if (!phase5LibraryUploadSlug) setPhase5LibraryUploadSlug(value.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")); }} placeholder="Contoh: Soft Whoosh Transition" disabled={isUploadingPhase5LibraryAsset} />
-              </label>
-              <label className="field-label">Slug unik
-                <input value={phase5LibraryUploadSlug} onChange={event => setPhase5LibraryUploadSlug(event.target.value.toLowerCase())} placeholder="sfx-soft-whoosh" disabled={isUploadingPhase5LibraryAsset} />
-              </label>
-              <label className="field-label">Tags (pisahkan dengan koma)
-                <input value={phase5LibraryUploadTags} onChange={event => setPhase5LibraryUploadTags(event.target.value)} placeholder="transisi, cepat, lembut" disabled={isUploadingPhase5LibraryAsset} />
-              </label>
-              <label className="field-label">Durasi aset (ms, opsional)
-                <input type="number" min="0" value={phase5LibraryUploadDuration} onChange={event => setPhase5LibraryUploadDuration(event.target.value)} disabled={isUploadingPhase5LibraryAsset} />
-              </label>
-              <label className="field-label">Gain bawaan (0–1)
-                <input type="number" min="0" max="1" step="0.01" value={phase5LibraryUploadGain} onChange={event => setPhase5LibraryUploadGain(event.target.value)} disabled={isUploadingPhase5LibraryAsset} />
-              </label>
-              <label className="field-label">Lisensi / sumber aset (wajib)
-                <input value={phase5LibraryUploadLicense} onChange={event => setPhase5LibraryUploadLicense(event.target.value)} placeholder="Contoh: dibuat sendiri / CC0 / lisensi pembelian..." disabled={isUploadingPhase5LibraryAsset} />
-              </label>
-              <label className="field-label"><span><input type="checkbox" checked={phase5LibraryUploadAiGenerated} onChange={event => setPhase5LibraryUploadAiGenerated(event.target.checked)} disabled={isUploadingPhase5LibraryAsset} /> Aset ini dibuat menggunakan AI</span></label>
-              <button className="button-primary" type="button" onClick={() => void uploadPhase5LibraryAsset()} disabled={isUploadingPhase5LibraryAsset || !phase5LibraryUploadFile || !phase5LibraryUploadTitle.trim() || !phase5LibraryUploadSlug.trim() || !phase5LibraryUploadLicense.trim()}>{isUploadingPhase5LibraryAsset ? "Mengunggah aset master..." : "Simpan ke Pustaka Supabase"}</button>
-              <small>File privat maksimal 25 MB. Isi lisensi/sumber agar aset tidak tercatat tanpa asal-usul yang jelas.</small>
-            </div>
-            <button className="back-home" type="button" onClick={() => void loadPhase5Library()} disabled={isLoadingPhase5Library}>{isLoadingPhase5Library ? "Memuat pustaka..." : phase5LibraryAssets.length ? "Perbarui Pustaka Aset" : "Muat Pustaka Aset"}</button>
-            <small>{phase5LibraryAssets.length} aset aktif · {phase5LibraryAssets.filter(asset => asset.category === "sfx").length} SFX · {phase5LibraryAssets.filter(asset => asset.category === "bgm").length} BGM · {phase5LibraryAssets.filter(asset => asset.category === "vfx").length} VFX</small>
-            <button className="back-home" type="button" onClick={() => void rerunPhase5AutoMatches()} disabled={!phase5LibraryAssets.length || isRenderingPhase5Mix || isSavingPhase5}>Cocokkan Ulang Otomatis dari Tags</button>
-            <Phase5TimelineEditor
-              scenes={(audioTimeline || []).map(scene => {
-                const sceneStarts = (audioTimeline || []).reduce((map, item, index) => {
-                  const start = (audioTimeline || []).slice(0, index).reduce((sum, previous) => sum + Math.round((previous.audioDurationSec || 0) * 1000) + phase5SceneGapMs, 0);
-                  map.set(item.sceneId, start);
-                  return map;
-                }, new Map<number, number>());
-                const sceneStart = sceneStarts.get(scene.sceneId) || 0;
-                return {
-                  sceneId: scene.sceneId,
-                  narrationText: scene.displayText,
-                  voDurationMs: Math.round((scene.audioDurationSec || 0) * 1000),
-                  imagePreviewUrl: project.scenes.find(item => item.sceneId === scene.sceneId)?.shots?.find(shot => Boolean(shot.imageUrl))?.imageUrl,
-                  sfx: phase5Blueprint.sfx.map((cue, index) => ({ cue, index })).filter(item => item.cue.sceneId === scene.sceneId).map(({ cue, index }) => {
-                    const key = "sfx-" + index;
-                    const selected = phase5LibraryAssets.find(asset => asset.id === phase5AssetSelection[key]);
-                    const edit = phase5CueEdits[key];
-                    return {
-                      key,
-                      sceneId: scene.sceneId,
-                      shotId: cue.shotId,
-                      name: cue.name,
-                      reason: cue.reason,
-                      offsetMs: edit?.offsetMs ?? Math.max(0, Math.round(cue.startSec * 1000 - sceneStart)),
-                      durationMs: selected?.durationMs || 500,
-                      volume: edit?.volume ?? cue.volume,
-                      selectedAssetId: phase5AssetSelection[key] || "",
-                    };
-                  }),
-                  vfx: phase5Blueprint.visualEffects.map((cue, index) => ({ cue, index })).filter(item => item.cue.sceneId === scene.sceneId).map(({ cue, index }) => ({
-                    key: "vfx-" + index,
-                    shotId: cue.shotId,
-                    name: cue.name,
-                    selectedAssetId: phase5AssetSelection["vfx-" + index] || "",
-                  })),
-                };
-              })}
-              library={phase5LibraryAssets}
-              bgm={phase5Blueprint.bgm.length ? { selectedAssetId: phase5AssetSelection["bgm-0"] || "", volume: phase5BgmEdit.volume, duckingVolume: phase5BgmEdit.duckingVolume } : null}
-              sceneGapMs={phase5SceneGapMs}
-              dirty={phase5EditorDirty}
-              previewUrl={phase5PreviewUrl}
-              totalDurationMs={phase5PreviewDurationMs}
-              rendering={isRenderingPhase5Mix}
-              saving={isSavingPhase5}
-              canRender={voScenesForMixReady}
-              canSave={Boolean(phase5RenderedBlob && !phase5EditorDirty)}
-              status={phase5MixStatus}
-              error={phase5Error}
-              onSfxChange={(key, patch) => void updatePhase5Sfx(key, patch)}
-              onVfxChange={(key, assetId) => void updatePhase5Vfx(key, assetId)}
-              onBgmChange={patch => void updatePhase5Bgm(patch)}
-              onSceneGapChange={value => void updatePhase5SceneGap(value)}
-              onRender={() => void renderPhase5Preview()}
-              onSave={() => void savePhase5ToSupabase()}
-            />
-            {phase5MixAssetId && <small>Derived Mix tersimpan · Asset ID: {phase5MixAssetId} · Durasi: {(phase5MixDurationMs / 1000).toFixed(2)} detik</small>}
-            <small>Preflight VO: {(audioTimeline || []).filter(scene => scene.audioDataUrl && scene.storageAssetId).length}/{(audioTimeline || []).length} scene tersimpan.</small>
-          </div>}
-          {phase5Blueprint && <div className="director-framework-grid">
-            <article><span>BGM · MUSIK LATAR</span><h3>{phase5Blueprint.bgm.length} cue</h3><p>{phase5Blueprint.bgm.map(c=>c.name).join(", ") || "Tidak diperlukan"}</p></article>
-            <article><span>SFX · EFEK SUARA</span><h3>{phase5Blueprint.sfx.length} cue</h3><p>{phase5Blueprint.sfx.map(c=>c.name).join(", ") || "Tidak diperlukan"}</p></article>
-            <article><span>VFX · EFEK VISUAL</span><h3>{phase5Blueprint.visualEffects.length} cue</h3><p>{phase5Blueprint.visualEffects.map(c=>c.name).join(", ") || "Tidak diperlukan"}</p></article>
-          </div>}
-        </section>
-        </>}
-        {activeDirectorTab === "visual" && <>
-        <details className="director-visual-guide" open={visualGuideOpen} onToggle={event => setVisualGuideOpen(event.currentTarget.open)}>
-          <summary><strong>🎨 Visual Guide</strong><span>{project.visualMoodBoard.aspectRatio} · {project.visualMoodBoard.colorPalette} · {project.visualMoodBoard.lightingStyle}</span><b>{visualGuideOpen ? "Tutup detail ▲" : "Lihat Detail ▼"}</b></summary>
-          <div className="director-visual-guide-details">
-            <article><small>01 · FORMAT</small><strong>{project.visualMoodBoard.aspectRatio}</strong><p>{project.visualMoodBoard.visualConsistencyRule}</p></article>
-            <article><small>02 · COLOR</small><strong>Color palette</strong><p>{project.visualMoodBoard.colorPalette}</p></article>
-            <article><small>03 · LIGHT</small><strong>Lighting style</strong><p>{project.visualMoodBoard.lightingStyle}</p></article>
-            <p><strong>Arah kategori &amp; gaya narasi:</strong> {project.visualMoodBoard.categoryDirection}. {project.visualMoodBoard.narrativeStyleDirection}</p>
-          </div>
-        </details>
-        <nav className="director-scene-tabs" aria-label="Pilih scene">
-          {project.scenes.map(scene => <button type="button" key={scene.sceneId} className={activeScene?.sceneId === scene.sceneId ? "active" : ""} onClick={() => { setActiveSceneId(scene.sceneId); setSelectedShotId(scene.shots?.[0]?.shotId || ""); }}>
-            <span>Scene {String(scene.sceneId).padStart(2, "0")}</span><b>{scene.status === "ready" ? "✓" : scene.status === "generating" ? "◌" : scene.status === "error" ? "!" : "·"}</b>
-          </button>)}
-        </nav>
-        <section className="director-split-workspace" aria-label="Workspace Scene dan Image Generator">
-          <div className="director-scene-list director-scene-column">
-            <div className="director-column-heading"><span className="eyebrow">KIRI · SCENE & JSON SHOT</span><strong>{project.scenes.length} Scene · {allVisualShots.length} Shot</strong></div>
-            {project.scenes.filter(scene => scene.sceneId === activeScene?.sceneId).map(scene => <article className="director-scene-card" key={scene.sceneId}>
-              <div className="director-scene-top"><strong>SCENE {String(scene.sceneId).padStart(2, "0")}</strong><span>{scene.role || "scene"}</span><span>{scene.totalSceneDurationSec.toFixed(2)} detik audio</span></div>
-              <div className="director-vo"><small>NASKAH VO · TEKS TERKUNCI</small><p>“{scene.displayText}”</p></div>
-              <div className="director-scene-fields"><div><small>RITME VISUAL</small><p>{scene.totalSceneDurationSec <= 5.5 ? "1 visual shot" : scene.totalSceneDurationSec <= 10 ? "2 visual shots" : "3 visual shots"}</p></div><div><small>EMOSI</small><p>{scene.emotion || "natural"}</p></div><div><small>STATUS</small><p><b>{scene.status === "ready" ? "Blueprint tersedia" : scene.status === "generating" ? "Gemma sedang bekerja..." : scene.status === "error" ? "Perlu dicoba ulang" : "Menunggu generate scene"}</b></p></div></div>
-              {scene.errorMessage && <div className="director-error">{scene.errorMessage}</div>}
-              {scene.status !== "ready" && <button className="button-primary" onClick={() => generateScene(scene.sceneId)} disabled={isPreparing || isGenerating}>{scene.status === "generating" ? "Generating..." : scene.status === "error" ? "Coba ulang Scene " + scene.sceneId : "Generate Blueprint Scene " + scene.sceneId}</button>}
-              {scene.status === "ready" && scene.shots && <>
-                <div className="director-scene-fields"><div><small>TRANSISI KE SCENE BERIKUTNYA</small><p>{scene.transitionToNext?.type} · {scene.transitionToNext?.durationSec.toFixed(2)} detik</p></div><div><small>TOTAL DURASI VISUAL</small><p>{scene.shots.reduce((sum, shot) => sum + shot.durationSec, 0).toFixed(2)} detik</p></div></div>
-                <div className="director-shot-picker-list">
-                  {scene.shots.map(shot => <article className={"director-shot-picker" + ((activeVisualShot?.shot.shotId === shot.shotId) ? " is-active" : "")} key={shot.shotId}>
-                    <div className="director-scene-top"><strong>SHOT {shot.shotId}</strong><span>{shot.durationSec.toFixed(2)} detik</span><span>{shot.cameraMovement}</span></div>
-                    <details className="director-shot-details"><summary><span>{shot.composition} · {shot.lighting}</span><b>Detail</b></summary><div><strong>KOMPOSISI</strong><p>{shot.composition}</p><strong>PENCAHAYAAN</strong><p>{shot.lighting}</p></div></details>
-                    <div className="director-shot-picker-footer"><span>{shot.imageSource === "manual_upload" && shot.storageAssetId ? "✓ Upload manual tersimpan" : shot.imageStatus === "ready" ? "✓ Gambar tersedia" : shot.imageStatus === "generating" ? "◌ Proses gambar berjalan / menunggu" : shot.imageStatus === "error" ? "Perlu dicoba ulang" : "Belum ada gambar"}</span><button className="back-home" onClick={() => setSelectedShotId(shot.shotId)} aria-pressed={activeVisualShot?.shot.shotId === shot.shotId}>{activeVisualShot?.shot.shotId === shot.shotId ? "Shot dipilih" : "Pilih untuk gambar →"}</button></div>
-                    <div className="director-shot-manual-actions"><label className="director-manual-upload">⬆ Upload gambar manual<input type="file" accept="image/png,image/jpeg,image/webp" disabled={isVisualBusy} onChange={event => { const file = event.currentTarget.files?.[0]; if (file) void uploadManualShotImage(scene.sceneId, shot, file); event.currentTarget.value = ""; }} /></label><button className="director-copy-json" type="button" onClick={() => copyShotJson(scene, shot)}>📋 Salin JSON lengkap</button></div>
-                    <details className="voice-json-details"><summary>JSON lengkap Shot {shot.shotId}</summary><pre>{JSON.stringify({ schema: "share-apa-aja.visual-shot.v1", project: { projectId: project.projectId, ideaTitle: project.ideaTitle, category: project.category, narrativeStyle: project.narrativeStyle, visualIdentity: project.visualMoodBoard }, scene: { sceneId: scene.sceneId, displayText: scene.displayText, totalSceneDurationSec: scene.totalSceneDurationSec, emotion: scene.emotion, role: scene.role, transitionToNext: scene.transitionToNext || null }, shot: { shotId: shot.shotId, durationSec: shot.durationSec, cameraMovement: shot.cameraMovement, composition: shot.composition, lighting: shot.lighting, imagePrompt: shot.imagePrompt, videoPrompt: shot.videoPrompt, negativePrompt: shot.negativePrompt }, renderInstructions: { aspectRatio: project.visualMoodBoard.aspectRatio, visualConsistencyRule: project.visualMoodBoard.visualConsistencyRule, colorPalette: project.visualMoodBoard.colorPalette, lightingStyle: project.visualMoodBoard.lightingStyle, categoryDirection: project.visualMoodBoard.categoryDirection, narrativeStyleDirection: project.visualMoodBoard.narrativeStyleDirection } }, null, 2)}</pre></details>
-                    <button className="director-copy-icon" type="button" onClick={() => copyShotJson(scene, shot)} aria-label={"Salin JSON Shot " + shot.shotId} title="Salin JSON">📋</button>
-                  </article>)}
-                </div>
-              </>}
-            </article>)}
-          </div>
-          <aside className="director-image-workspace" aria-label="Image Generator">
-            <div className="director-column-heading"><span className="eyebrow">KANAN · IMAGE GENERATOR</span><strong>{activeVisualShot ? "SHOT " + activeVisualShot.shot.shotId : "Pilih shot"}</strong></div>
-            {activeVisualShot ? <>
-              <div className="director-image-selected-meta"><span>SCENE {String(activeVisualShot.scene.sceneId).padStart(2, "0")}</span><span>{activeVisualShot.shot.durationSec.toFixed(2)} detik</span><span>{project.visualMoodBoard.aspectRatio}</span></div>
-              <h3 className="director-image-title">Visual {activeVisualShot.shot.shotId}</h3>
-              <div className={"director-image-stage" + (generatingShotIds.includes(activeVisualShot.shot.shotId) ? " is-generating" : "")}>
-                {activeVisualShot.shot.imageUrl
-                  ? <><img src={activeVisualShot.shot.imageUrl} alt={"Hasil gambar " + activeVisualShot.shot.shotId} />{activeVisualShot.shot.imageStatus === "generating" && <div className="director-image-overlay" role="status"><span className="director-image-spinner" /><strong>{generatingShotIds.includes(activeVisualShot.shot.shotId) ? "Sedang membuat gambar..." : "Menunggu hasil Canva..."}</strong></div>}</>
-                  : generatingShotIds.includes(activeVisualShot.shot.shotId)
-                    ? <div className="director-image-loading" role="status" aria-live="polite"><span className="director-image-spinner" /><strong>Sedang membuat gambar...</strong><small>Canva AI sedang memproses JSON Shot {activeVisualShot.shot.shotId}.</small></div>
-                    : activeVisualShot.shot.imageStatus === "generating"
-                      ? <div className="director-image-loading is-pending"><span className="director-image-spinner" /><strong>Menunggu hasil Canva</strong><small>Job tersimpan. Periksa hasil untuk melanjutkan tanpa membuat gambar baru.</small></div>
-                      : <div className="director-image-empty"><span className="director-image-empty-icon">▧</span><strong>Area hasil gambar</strong><small>Gambar akan mengikuti rasio {project.visualMoodBoard.aspectRatio}.</small></div>}
-              </div>
-              {activeVisualShot.shot.imageUrl && <div className="director-image-meta"><strong>{activeVisualShot.shot.imageSource === "manual_upload" ? "Gambar manual siap" : "Gambar siap · Canva"}</strong><span>{activeVisualShot.shot.storageAssetId ? "Tersimpan di Supabase" : activeVisualShot.shot.canvaAssetId ? "Tersimpan di akun Canva" : "Tautan sementara Canva"}</span></div>}
-              {activeVisualShot.shot.imageError && <div className="director-error">{activeVisualShot.shot.imageError}</div>}
-              <label className="director-manual-upload director-image-manual-upload">⬆ Upload gambar manual dari perangkat<input type="file" accept="image/png,image/jpeg,image/webp" disabled={isVisualBusy} onChange={event => { const file = event.currentTarget.files?.[0]; if (file) void uploadManualShotImage(activeVisualShot.scene.sceneId, activeVisualShot.shot, file); event.currentTarget.value = ""; }} /></label>
-              {activeVisualShot.shot.imageUrl && (activeVisualShot.shot.storageAssetId
-                ? <><span className="director-image-meta">✓ Arsip asli tersimpan di Supabase</span>{activeVisualShot.shot.imageSource !== "manual_upload" && <><a className="button-primary" href="https://www.canva.com/" target="_blank" rel="noreferrer">↗ Buka Canva</a><small className="director-image-canva-note">Gambar dapat diambil melalui panel Share Apa Aja Studio di Canva.</small></>}</>
-                : <button className="button-primary" onClick={() => storeExistingShotImage(activeVisualShot.scene.sceneId, activeVisualShot.shot)} disabled={isVisualBusy}>{generatingShotIds.includes(activeVisualShot.shot.shotId) ? "Menyimpan ke Supabase..." : "Simpan Gambar ke Supabase"}</button>)}
-              {canvaStatus.canGenerate && <button className="button-primary director-image-generate" onClick={() => generateShotImage(activeVisualShot.scene.sceneId, activeVisualShot.shot)} disabled={isVisualBusy}>{activeVisualShot.shot.imageStatus === "generating" && activeVisualShot.shot.imageJobId ? "Periksa Hasil Canva · tanpa kredit baru" : activeVisualShot.shot.imageStatus === "generating" ? "Membuat gambar di Canva..." : activeVisualShot.shot.imageStatus === "ready" ? "Buat Ulang Gambar · gunakan kredit Canva" : "Buat Gambar di Canva · gunakan kredit Canva"}</button>}
-              <details className="voice-json-details director-prompt-drawer"><summary>Prompt &amp; JSON Shot</summary>
-                <details><summary>Image Prompt · English</summary><pre>{activeVisualShot.shot.imagePrompt}</pre><button className="back-home" onClick={() => copyPrompt(activeVisualShot.shot.imagePrompt, "Image prompt Shot " + activeVisualShot.shot.shotId)}>Salin Image Prompt</button></details>
-                <details><summary>Video Prompt · English</summary><pre>{activeVisualShot.shot.videoPrompt}</pre><button className="back-home" onClick={() => copyPrompt(activeVisualShot.shot.videoPrompt, "Video prompt Shot " + activeVisualShot.shot.shotId)}>Salin Video Prompt</button></details>
-                <details><summary>Negative Prompt</summary><pre>{activeVisualShot.shot.negativePrompt}</pre><button className="back-home" onClick={() => copyPrompt(activeVisualShot.shot.negativePrompt, "Negative prompt Shot " + activeVisualShot.shot.shotId)}>Salin Negative Prompt</button></details>
-                <details><summary>JSON Shot Lengkap</summary><pre>{JSON.stringify({ projectId: project.projectId, visualMoodBoard: project.visualMoodBoard, sceneId: activeVisualShot.scene.sceneId, shot: activeVisualShot.shot }, null, 2)}</pre></details>
-              </details>
-            </> : <div className="director-image-empty"><strong>Belum ada Shot siap.</strong><small>Generate Blueprint Scene terlebih dahulu agar JSON Shot tersedia di panel kiri.</small></div>}
-          </aside>
-        </section>
-        <div className="director-sticky-actions" role="region" aria-label="Aksi gambar Fase 4">
-          <div className="director-sticky-progress"><strong>{archivedVisualShotCount}/{allVisualShots.length} tersimpan</strong><small>{generatedVisualShotCount} gambar dibuat · {archivableVisualShotCount} siap disimpan</small></div>
-          <button className="back-home director-sticky-generate" type="button" onClick={generateAllShotImages} disabled={!allBlueprintsReady || !canvaStatus.connected || !canvaStatus.canGenerate || isVisualBusy || (allVisualShots.length > 0 && generatedVisualShotCount === allVisualShots.length)}>{isBatchGeneratingImages ? "Generate..." : "Generate Semua (" + generatedVisualShotCount + "/" + allVisualShots.length + ")"}</button>
-          <button className={"button-primary director-sticky-save" + (archivableVisualShotCount > 0 ? " is-ready" : "")} type="button" onClick={storeAllShotImages} disabled={!canvaStatus.connected || isVisualBusy || archivableVisualShotCount === 0}>{isStoringAllImages ? "Menyimpan..." : "Simpan ke Supabase (" + archivedVisualShotCount + "/" + allVisualShots.length + ")"}</button>
-        </div>
-        </>}
+        {activeDirectorTab === "visual" && project && <Phase4VisualStudio
+          project={project}
+          busy={isVisualBusy || isPreparing || isGenerating}
+          canvaConnected={canvaStatus.connected}
+          onPatchShot={(sceneId, shotId, patch) => setProject(current => current ? {
+            ...current,
+            scenes: current.scenes.map(scene => scene.sceneId === sceneId
+              ? { ...scene, shots: scene.shots?.map(item => item.shotId === shotId ? { ...item, ...patch } : item) }
+              : scene)
+          } : current)}
+          onApproveShot={approveVisualShot}
+          onOpenCanva={() => {
+            window.open("https://www.canva.com/", "_blank", "noopener,noreferrer");
+            setImageHandoffStatus("Aset yang sudah disetujui dan terhubung tersedia melalui panel Share Apa Aja Studio di Canva.");
+          }}
+        />}
         {(copyStatus || imageHandoffStatus) && <div className="director-handoff-note" role="status">{[copyStatus, imageHandoffStatus].filter(Boolean).join(" · ")}</div>}
         <section className="director-handoff-note"><strong>Fase 4 · Canva Image Generation</strong><p>{canvaStatus.message} Pembuatan gambar hanya berjalan setelah tombol per-shot ditekan dan menggunakan jatah AI Canva akun yang terhubung. Setiap gambar yang berhasil disimpan tercatat sebagai aset di akun Canva dan dapat ditemukan melalui Uploads.</p><a href="https://www.canva.com/developers/apps/" target="_blank" rel="noreferrer">Buka Canva Developer Portal ↗</a></section>
       </>}
