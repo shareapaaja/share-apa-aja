@@ -1946,8 +1946,9 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
   return <div className="workspace-page director-engine-page">
     <header className="workspace-topbar"><div className="wrap workspace-topbar-inner"><Brand onClick={onHome} /><div className="workspace-top-actions"><span className={"canva-connection " + (canvaStatus.connected && canvaStatus.canGenerate ? "is-connected" : "is-disconnected")} title={canvaStatus.message}><i /> CANVA {canvaStatus.connected ? (canvaStatus.canGenerate ? "TERHUBUNG" : "IZIN TERBATAS") : "BELUM TERHUBUNG"}</span>{canvaStatus.connected ? <button className="back-home" onClick={disconnectCanva}>Putuskan Koneksi</button> : <a className="back-home" href="/api/canva/connect" aria-disabled={!canvaStatus.configured} onClick={event => { if (!canvaStatus.configured) event.preventDefault(); }}>{canvaStatus.configured ? "Hubungkan Canva" : "Canva belum dikonfigurasi"}</a>}<span className="preview-pill"><i /> PREVIEW MODE</span><button className="back-home" onClick={onBack}>← Kembali ke Fase 3</button><button className="back-home" onClick={onHome}>Beranda</button></div></div></header>
     <main className="wrap director-main">
-      <div className="breadcrumb"><button onClick={onHome}>Beranda</button><span>/</span><button onClick={onBack}>03 · Pencetak Suara</button><span>/</span><strong>04 · Penghasil Visual</strong></div>
-      <section className="director-intro"><div><span className="eyebrow">FASE 04 · VISUAL CHOREOGRAPHY</span><h1>Terjemahkan suara.<br /><em>Bangun dunia visual.</em></h1><p>Gemma 4 26B membaca keseluruhan cerita, lalu membuat blueprint satu scene setiap kali. Durasi audio Fase 3 menjadi timeline yang tidak boleh diubah.</p></div><div className="director-mark">04<span>VISUAL</span></div></section>
+      <div className="breadcrumb"><button onClick={onHome}>Beranda</button><span>/</span><button onClick={onBack}>03 · Pencetak Suara</button><span>/</span><strong>{activeDirectorTab === "visual" ? "04 · Penghasil Visual" : "05 · Sound Design & Post-Production"}</strong></div>
+      <section className="director-intro"><div><span className="eyebrow">{activeDirectorTab === "visual" ? "FASE 04 · VISUAL CHOREOGRAPHY" : "FASE 05 · SOUND DESIGN & VISUAL POST-PRODUCTION"}</span><h1>{activeDirectorTab === "visual" ? <>Terjemahkan suara.<br /><em>Bangun dunia visual.</em></> : <>Bangun karakter suara.<br /><em>Sempurnakan hasil visual.</em></>}</h1><p>{activeDirectorTab === "visual" ? "Fokus pada moodboard, komposisi scene, gambar 9:16, dan kurasi setiap shot." : "Atur BGM, SFX, VFX, pustaka aset, dan audio mix berdasarkan VO aktual serta blueprint shot."}</p></div><div className="director-mark">{activeDirectorTab === "visual" ? <>04<span>VISUAL</span></> : <>05<span>AUDIO</span></>}</div></section>
+      {activeDirectorTab === "visual" && <>
       <section className="director-source-panel">
         <div className="director-panel-heading"><div><span className="eyebrow">INPUT TERKUNCI DARI FASE 1–3</span><h2>{idea.title}</h2><p>Kategori: {category} · Narrative Style: {narrativeStyle}</p></div><span className="director-duration">9:16</span></div>
         <div className="director-source-meta"><span>{audioTimeline?.length || 0} scene audio</span><span>{totalAudio.toFixed(2)} detik audio aktual</span><span>Durasi terkunci · Zero-Edit Rule</span></div>
@@ -1957,14 +1958,16 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         <div><span className="eyebrow">STEP 4A · PROJECT & MOODBOARD</span><h2>{project ? "MoodBoard proyek siap" : "Siapkan proyek visual"}</h2><p>Persiapan memeriksa integritas naskah dan durasi MP3 aktual, lalu membuat identitas visual konsisten untuk seluruh scene.</p></div>
         <button className="button-primary" onClick={prepareVisualProject} disabled={isPreparing || isGenerating || !audioTimeline?.length}>{isPreparing ? "Memeriksa input..." : project ? "Siapkan ulang proyek ↻" : "Generate Visual Project ✦"}</button>
       </section>
+      </>}
       {error && <div className="director-error" role="alert">{error}</div>}
       {project && <>
-        <section className="director-result-heading"><div><span className="eyebrow">VISUAL MOODBOARD · {project.projectId}</span><h2>Identitas visual proyek</h2><p>{integrity ? "✓ Integritas naskah dan timeline audio terverifikasi." : "Pemeriksaan integritas belum terkonfirmasi."}</p></div><div className="director-result-actions"><span className="director-integrity">{readyCount}/{project.scenes.length} SCENE READY</span><button className="button-primary" onClick={exportMasterTimeline} disabled={readyCount !== project.scenes.length || !phase5Blueprint}>{phase5Blueprint ? "Export Master Timeline JSON ↓" : "Selesaikan Blueprint Fase 5 dahulu"}</button></div></section>
-        <nav className="director-workspace-tabs" aria-label="Workspace Fase 4">
-          <button type="button" className={activeDirectorTab === "visual" ? "active" : ""} onClick={() => setActiveDirectorTab("visual")}>Visual &amp; Gambar Shot <span>{generatedVisualShotCount}/{allVisualShots.length}</span></button>
-          <button type="button" className={activeDirectorTab === "audio" ? "active" : ""} onClick={() => setActiveDirectorTab("audio")}>Blueprint Audio &amp; VFX <span>{phase5Blueprint ? "✓" : "—"}</span></button>
+        <nav className="director-workspace-tabs director-phase-switch" aria-label="Navigasi fase produksi">
+          <button type="button" className={activeDirectorTab === "visual" ? "active" : ""} onClick={() => { setActiveDirectorTab("visual"); window.scrollTo({ top: 0, behavior: "smooth" }); }}>04 · Visual &amp; Gambar <span>{generatedVisualShotCount}/{allVisualShots.length}</span></button>
+          <button type="button" className={activeDirectorTab === "audio" ? "active" : ""} onClick={() => { setActiveDirectorTab("audio"); window.scrollTo({ top: 0, behavior: "smooth" }); }}>05 · Sound Design <span>{phase5Blueprint ? "✓ Blueprint" : "Belum dibuat"}</span></button>
         </nav>
-        {activeDirectorTab === "visual" && project && <Phase4VisualStudio
+        {activeDirectorTab === "visual" && <>
+        <section className="director-result-heading"><div><span className="eyebrow">VISUAL MOODBOARD · {project.projectId}</span><h2>Identitas visual proyek</h2><p>{integrity ? "✓ Integritas naskah dan timeline audio terverifikasi." : "Pemeriksaan integritas belum terkonfirmasi."}</p></div><div className="director-result-actions"><span className="director-integrity">{readyCount}/{project.scenes.length} SCENE READY</span></div></section>
+        {project && <Phase4VisualStudio
           project={project}
           busy={isVisualBusy || isPreparing || isGenerating}
           canvaConnected={canvaStatus.connected}
@@ -1982,6 +1985,9 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
             setImageHandoffStatus("Aset yang sudah disetujui dan terhubung tersedia melalui panel Share Apa Aja Studio di Canva.");
           }}
         />}
+        {(copyStatus || imageHandoffStatus) && <div className="director-handoff-note" role="status">{[copyStatus, imageHandoffStatus].filter(Boolean).join(" · ")}</div>}
+        <section className="director-handoff-note"><strong>Fase 4 · Pollinations Classic</strong><p>Generate gambar dilakukan langsung dari browser, satu gambar setiap 45 detik per IP publik. Gambar belum masuk Supabase sebelum disetujui. Upload manual tetap tersedia sebagai fallback; Canva hanya dipakai untuk mengambil aset yang sudah disetujui melalui panel Share Apa Aja Studio.</p><a href={CANVA_STUDIO_HANDOFF_URL} target="_blank" rel="noreferrer">Buka Canva Studio ↗</a></section>
+        </>}
         {activeDirectorTab === "audio" && <>
         <section className="director-generate-panel director-phase5-panel">
           <div><span className="eyebrow">FASE 05 · SOUND DESIGN & VISUAL POST-PROCESSING</span><h2>AI Sound & Visual Director</h2><p>Gemma 4 26B mencocokkan SFX, BGM, dan VFX dengan makna narasi, durasi VO aktual, serta JSON Shot. Nama efek dibatasi pada kosakata standar; AI tidak boleh mengarang nama.</p>
@@ -2095,8 +2101,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
           </div>}
         </section>
         </>}
-        {(copyStatus || imageHandoffStatus) && <div className="director-handoff-note" role="status">{[copyStatus, imageHandoffStatus].filter(Boolean).join(" · ")}</div>}
-        <section className="director-handoff-note"><strong>Fase 4 · Pollinations Classic</strong><p>Generate gambar dilakukan langsung dari browser, satu gambar setiap 45 detik per IP publik. Gambar belum masuk Supabase sebelum disetujui. Upload manual tetap tersedia sebagai fallback; Canva hanya dipakai untuk mengambil aset yang sudah disetujui melalui panel Share Apa Aja Studio.</p><a href={CANVA_STUDIO_HANDOFF_URL} target="_blank" rel="noreferrer">Buka Canva Studio ↗</a></section>
+        <div className="director-phase5-export"><button className="button-primary" onClick={exportMasterTimeline} disabled={readyCount !== project.scenes.length || !phase5Blueprint}>{phase5Blueprint ? "Export Master Timeline JSON ↓" : "Selesaikan Blueprint Fase 5 dahulu"}</button></div>
       </>}
     </main>
   </div>;
