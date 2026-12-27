@@ -168,6 +168,7 @@ export const onRequestPost: PagesFunction<LinkEnv> = async ({ request, env }) =>
           ownershipLinkedAt: new Date().toISOString(),
           ownershipSource: "verified_canva_rest_oauth",
           librarySlug: library.slug,
+          license: typeof library.metadata?.license === "string" ? library.metadata.license : "unspecified",
           aiGenerated: library.metadata?.aiGenerated === true,
         },
       };
