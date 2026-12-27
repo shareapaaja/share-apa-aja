@@ -19,7 +19,7 @@ type IdeaBrief = {
   research: { status: string; crossCheckSummary: string; sources: Array<{ title: string; publisher: string; url: string; publishedAt: string; excerpt: string }> };
   warnings: string[];
 };
-type Idea = { id: string; title: string; hook: string; summary: string; format: string; score: number; reason: string; category: string; sourceType?: "trend" | "news" | "api"; publishedAt?: string; source?: string; sourceUrl?: string; evidenceUrl?: string; articleUrl?: string; url?: string; link?: string; sourceExcerpt?: string; hashtag?: string; posts?: number; views?: number; rank?: number; trendPeriod?: string; checkedAt?: string; strongTrend?: boolean; freshnessLabel?: string; ageDays?: number | null; publisherScore?: number; contextSource?: string; contextUrl?: string; trendTopic?: string; creativeBrief?: IdeaBrief; selectedHook?: { type: string; text: string }; subcategories?: string[] };
+type Idea = { id: string; title: string; hook: string; summary: string; format: string; score: number; reason: string; category: string; sourceType?: "trend" | "news" | "api"; publishedAt?: string; source?: string; sourceUrl?: string; evidenceUrl?: string; articleUrl?: string; url?: string; link?: string; sourceExcerpt?: string; hashtag?: string; posts?: number; views?: number; rank?: number; trendPeriod?: string; checkedAt?: string; strongTrend?: boolean; freshnessLabel?: string; ageDays?: number | null; publisherScore?: number; contextSource?: string; contextUrl?: string; trendTopic?: string; trendDescription?: string; sampleCaptions?: string[]; categoryLabel?: string; trendLevel?: string; creativeBrief?: IdeaBrief; selectedHook?: { type: string; text: string }; subcategories?: string[] };
 
 const categories: Category[] = [
   { slug: "alam", name: "Alam", icon: "🏞️", description: "Fenomena alam, bumi, iklim, lingkungan, dan ekosistem.", coverage: "Alam & lingkungan" },
@@ -233,7 +233,7 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
     if (!savedIdea || isAnalyzingIdea || savedIdea.creativeBrief) return;
     setIsAnalyzingIdea(true); setAnalysisError("");
     try {
-      const response = await fetch("/api/idea-analyze", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ idea: { ...savedIdea, evidenceUrl: savedIdea.evidenceUrl || savedIdea.articleUrl || savedIdea.url || savedIdea.link, articleUrl: savedIdea.evidenceUrl || savedIdea.articleUrl || savedIdea.url || savedIdea.link, url: savedIdea.evidenceUrl || savedIdea.articleUrl || savedIdea.url || savedIdea.link, sourceExcerpt: savedIdea.sourceExcerpt || savedIdea.summary, sourcePublisher: savedIdea.source }, sourceText, durationSeconds: 120 }) });
+      const response = await fetch("/api/idea-analyze", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ idea: { ...savedIdea, evidenceUrl: savedIdea.evidenceUrl || savedIdea.articleUrl || savedIdea.url || savedIdea.link, articleUrl: savedIdea.sourceType === "trend" ? savedIdea.articleUrl || savedIdea.url || savedIdea.link : savedIdea.evidenceUrl || savedIdea.articleUrl || savedIdea.url || savedIdea.link, url: savedIdea.sourceType === "trend" ? savedIdea.articleUrl || savedIdea.url || savedIdea.link : savedIdea.evidenceUrl || savedIdea.articleUrl || savedIdea.url || savedIdea.link, sourceExcerpt: savedIdea.sourceExcerpt || savedIdea.summary, sourcePublisher: savedIdea.source }, sourceText, durationSeconds: 120 }) });
       const payload = await response.json() as { brief?: IdeaBrief; error?: string; research?: { selectedArticleUrlProvided?: boolean; selectedIdeaSourceType?: string; selectedArticleHost?: string; searchResultsCount?: number; sourcesFound?: number; fetchableArticles?: number; sourcesReadCount?: number; failedReads?: number; searchDiagnostics?: string[]; readDiagnostics?: string[]; coreSearchQuery?: string; researchMode?: string; riskReason?: string; requiredIndependentSources?: number } };
       if (!response.ok || !payload.brief) {
         const diagnostics = payload.research;
@@ -263,23 +263,24 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
       .then(async response => { const type = response.headers.get("content-type") || ""; if (!type.includes("application/json")) { const body = (await response.text()).slice(0, 160); throw new Error(`Endpoint tren tidak mengembalikan JSON (HTTP ${response.status}). ${body.startsWith("<") ? "Server mengirim HTML, bukan data API." : ""}`); } const payload = await response.json(); if (!response.ok) throw new Error(payload.error || "Sumber tren TikTok sedang tidak tersedia."); return payload; });
     const trendResult = await trendTask.then(value => ({ status: "fulfilled" as const, value })).catch(reason => ({ status: "rejected" as const, reason }));
     const trendContext = trendResult.status === "fulfilled"
-      ? (trendResult.value.ideas || []).filter((item: any) => item.score >= 60)
-          .filter((item: any) => !focus || (item.title + " " + item.hook + " " + item.summary + " " + item.hashtag).toLocaleLowerCase("id-ID").includes(focus))
-          .slice(0, 3).map((item: any) => String(item.title || "") + " || " + String(item.hook || "")).filter(Boolean).join(" ; ")
-      : "";
-    const trendParam = trendContext ? "&trend=" + encodeURIComponent(trendContext) : "";
+      ? (trendResult.value.ideas || []).filter((item: any) => item.score >= Number(trendResult.value.fallbackThreshold || 60))
+          .filter((item: any) => !focus || (item.title + " " + item.hook + " " + item.summary + " " + item.hashtag + " " + item.trendDescription + " " + (item.sampleCaptions || []).join(" ")).toLocaleLowerCase("id-ID").includes(focus))
+          .slice(0, 5).map((item: any) => ({ hashtag: item.hashtag || "", description: item.trendDescription || "", sampleCaptions: item.sampleCaptions || [], categoryLabel: item.categoryLabel || selectedCategory.name }))
+      : [];
+    const trendParam = trendContext.length ? "&trend=" + encodeURIComponent(JSON.stringify(trendContext)) : "";
     const newsTask = fetch(`/api/idea-news?category=${encodeURIComponent(selectedCategory.slug)}${trendParam}`, { cache: "no-store" })
       .then(async response => { const type = response.headers.get("content-type") || ""; if (!type.includes("application/json")) { const body = (await response.text()).slice(0, 160); throw new Error(`Endpoint berita tidak mengembalikan JSON (HTTP ${response.status}). ${body.startsWith("<") ? "Server mengirim HTML, bukan data API." : ""}`); } const payload = await response.json(); if (!response.ok) throw new Error(payload.error || "Sumber berita sedang tidak tersedia."); return payload; });
     const [newsResult] = await Promise.allSettled([newsTask]);
     if (trendResult.status === "fulfilled") {
       const payload = trendResult.value;
-      const matchingIdeas = (payload.ideas || []).filter((item: any) => item.score >= 60)
-        .filter((item: any) => !focus || (item.title + " " + item.hook + " " + item.summary + " " + item.hashtag).toLocaleLowerCase("id-ID").includes(focus))
+      const acceptedThreshold = Number(payload.fallbackThreshold || 60);
+      const matchingIdeas = (payload.ideas || []).filter((item: any) => item.score >= acceptedThreshold)
+        .filter((item: any) => !focus || (item.title + " " + item.hook + " " + item.summary + " " + item.hashtag + " " + item.trendDescription + " " + (item.sampleCaptions || []).join(" ")).toLocaleLowerCase("id-ID").includes(focus))
         .slice(0, 5).map((item: any) => ({ ...item, sourceType: "trend" as const,
-          reason: `Peringkat #${item.rank} · ${Number(item.posts || 0).toLocaleString("id-ID")} unggahan · ${Number(item.views || 0).toLocaleString("id-ID")} tayangan · periode ${item.trendPeriod}` }));
+          reason: "Peringkat #" + item.rank + " · " + Number(item.posts || 0).toLocaleString("id-ID") + " unggahan · " + Number(item.views || 0).toLocaleString("id-ID") + " tayangan · periode " + item.trendPeriod + (item.trendLevel === "Tren Berkembang" ? " · Tren Berkembang" : "") }));
       setIdeas(matchingIdeas);
-      setLastUpdated(`snapshot ${payload.sourceSnapshot || "sumber"} · data tren ${payload.trendDataAsOf || "terbaru"}`);
-      if (!matchingIdeas.length) setSourceError("Belum ada tren TikTok kategori ini yang cocok dan lolos skor minimum 60/100. Hasil tidak akan diisi dengan tren rekaan.");
+      setLastUpdated("snapshot " + (payload.sourceSnapshot || "sumber") + " · data tren " + (payload.trendDataAsOf || "terbaru") + (payload.fallbackUsed ? " · fallback sinonim/skor aktif" : ""));
+      if (!matchingIdeas.length) setSourceError("Belum ada hashtag TokConnect yang relevan dengan kategori dan kata kunci pilihan. Coba hapus kata kunci pencarian atau pilih kategori lain.");
     } else setSourceError(trendResult.reason instanceof Error ? trendResult.reason.message : "Data tren TikTok tidak dapat diakses.");
     if (newsResult.status === "fulfilled") {
       const payload = newsResult.value;
