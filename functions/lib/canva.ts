@@ -2,15 +2,19 @@ export interface CanvaEnv {
   CANVA_CLIENT_ID?: string;
   CANVA_CLIENT_SECRET?: string;
   CANVA_SESSION_SECRET?: string;
+  // Existing namespace is bound only to the Pages Preview environment.
+  CANVA_APP_IMAGES?: KVNamespace;
 }
 export type CanvaSession = { accessToken: string; refreshToken: string; expiresAt: number; scope?: string };
 const SESSION_COOKIE = "sas_canva_session";
 const OAUTH_COOKIE = "sas_canva_oauth";
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 30;
+const SESSION_TTL_SECONDS = COOKIE_MAX_AGE;
+const SESSION_KEY_PREFIX = "rest-oauth-session:";
 function b64url(bytes: Uint8Array): string {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  return btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
 }
 function fromB64url(value: string): Uint8Array {
   const padded = value.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((value.length + 3) % 4);
@@ -54,32 +58,53 @@ export function canvaConfigured(env: CanvaEnv): boolean {
 }
 export function canvaSessionCookieName(): string { return SESSION_COOKIE; }
 export function canvaOauthCookieName(): string { return OAUTH_COOKIE; }
-export async function readCanvaSession(request: Request, env: CanvaEnv): Promise<CanvaSession | null> {
-  if (!env.CANVA_SESSION_SECRET) return null;
-  const cookie = cookieValue(request, SESSION_COOKIE);
-  return cookie ? unseal<CanvaSession>(cookie, env.CANVA_SESSION_SECRET) : null;
+function sessionKey(sessionId: string): string { return SESSION_KEY_PREFIX + sessionId; }
+function validSessionId(value: string | null): value is string {
+  return Boolean(value && /^[A-Za-z0-9_-]{40,64}$/.test(value));
 }
-export async function writeCanvaSession(session: CanvaSession, env: CanvaEnv): Promise<string> {
+async function persistSession(sessionId: string, session: CanvaSession, env: CanvaEnv): Promise<void> {
+  if (!env.CANVA_APP_IMAGES) {
+    const error = new Error("Penyimpanan sesi Canva Preview belum dikonfigurasi.");
+    error.name = "CanvaSessionStoreMissingError";
+    throw error;
+  }
   if (!env.CANVA_SESSION_SECRET) {
     const error = new Error("CANVA_SESSION_SECRET belum dikonfigurasi.");
     error.name = "CanvaSessionSecretMissingError";
     throw error;
   }
-  let value: string;
+  let encrypted: string;
   try {
-    value = await seal(session, env.CANVA_SESSION_SECRET);
+    encrypted = await seal(session, env.CANVA_SESSION_SECRET);
   } catch {
     const error = new Error("Enkripsi sesi Canva gagal.");
     error.name = "CanvaSessionEncryptionError";
     throw error;
   }
-  if (value.length > 3500) {
-    const error = new Error("Sesi Canva terlalu besar untuk penyimpanan cookie aman.") as Error & { cookieLength?: number };
-    error.name = "CanvaSessionCookieTooLargeError";
-    error.cookieLength = value.length;
+  try {
+    await env.CANVA_APP_IMAGES.put(sessionKey(sessionId), encrypted, { expirationTtl: SESSION_TTL_SECONDS });
+  } catch {
+    const error = new Error("Sesi Canva gagal disimpan di penyimpanan server.");
+    error.name = "CanvaSessionStoreWriteError";
     throw error;
   }
-  return setCookie(SESSION_COOKIE, value, COOKIE_MAX_AGE);
+}
+export async function readCanvaSession(request: Request, env: CanvaEnv): Promise<CanvaSession | null> {
+  if (!env.CANVA_SESSION_SECRET || !env.CANVA_APP_IMAGES) return null;
+  const sessionId = cookieValue(request, SESSION_COOKIE);
+  if (!validSessionId(sessionId)) return null;
+  try {
+    const encrypted = await env.CANVA_APP_IMAGES.get(sessionKey(sessionId));
+    return encrypted ? await unseal<CanvaSession>(encrypted, env.CANVA_SESSION_SECRET) : null;
+  } catch {
+    return null;
+  }
+}
+export async function writeCanvaSession(session: CanvaSession, env: CanvaEnv): Promise<string> {
+  const sessionId = randomToken(32);
+  await persistSession(sessionId, session, env);
+  // The browser receives only a random opaque identifier, never OAuth tokens.
+  return setCookie(SESSION_COOKIE, sessionId, COOKIE_MAX_AGE);
 }
 export async function refreshCanvaSession(session: CanvaSession, env: CanvaEnv): Promise<CanvaSession> {
   if (!env.CANVA_CLIENT_ID || !env.CANVA_CLIENT_SECRET) throw new Error("Konfigurasi aplikasi Canva belum lengkap.");
@@ -94,10 +119,18 @@ export async function refreshCanvaSession(session: CanvaSession, env: CanvaEnv):
   return { accessToken: payload.access_token, refreshToken: payload.refresh_token, expiresAt: Date.now() + Number(payload.expires_in || 14400) * 1000, scope: payload.scope || session.scope };
 }
 export async function getCanvaSession(request: Request, env: CanvaEnv): Promise<{ session: CanvaSession | null; setCookie?: string }> {
+  const sessionId = cookieValue(request, SESSION_COOKIE);
+  if (!validSessionId(sessionId)) return { session: null };
   const current = await readCanvaSession(request, env);
   if (!current) return { session: null };
   const refreshed = await refreshCanvaSession(current, env);
-  return { session: refreshed, ...(refreshed !== current ? { setCookie: await writeCanvaSession(refreshed, env) } : {}) };
+  if (refreshed !== current) await persistSession(sessionId, refreshed, env);
+  return { session: refreshed };
+}
+export async function deleteCanvaSession(request: Request, env: CanvaEnv): Promise<void> {
+  const sessionId = cookieValue(request, SESSION_COOKIE);
+  if (!validSessionId(sessionId) || !env.CANVA_APP_IMAGES) return;
+  try { await env.CANVA_APP_IMAGES.delete(sessionKey(sessionId)); } catch { /* cookie is still cleared below */ }
 }
 export function json(data: unknown, status = 200, headers: HeadersInit = {}): Response {
   return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", ...Object.fromEntries(new Headers(headers).entries()) } });
