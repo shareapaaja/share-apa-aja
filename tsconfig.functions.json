@@ -20,6 +20,7 @@
     "functions/lib/**/*.ts",
     "functions/api/canva/**/*.ts",
     "functions/api/canva-app/**/*.ts",
+    "functions/api/production-assets/**/*.ts",
     "functions/api/visual-choreography.ts"
   ]
 }
