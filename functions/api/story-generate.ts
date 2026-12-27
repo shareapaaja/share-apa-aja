@@ -405,6 +405,13 @@ ${ideaContext.creativeBrief || "Tidak tersedia. Gunakan konteks sumber/ide yang 
 Catatan riset adalah konteks editorial, bukan sumber fakta baru. Pertahankan fakta, batasan bukti, dan ketidakpastian. Jangan mengarang dampak, opini publik, sebab-akibat, angka, atau pengalaman.
 
 GAYA BAHASA & VO:
+ATURAN PENULISAN & FORMATTING SKRIP UNTUK VOICE OVER:
+- Gunakan spoken Indonesian yang hangat dan natural; pilih diksi sehari-hari seperti kelihatan, bisa aja, ternyata, nggak, dan pas jika sesuai konteks.
+- Hindari diksi artikel formal seperti "memenuhi ketentuan ini", "oleh karena itu", "tersebut", dan "merupakan" jika ada padanan lisan yang akurat.
+- Usahakan maksimal 12–15 kata per kalimat. Pecah kalimat majemuk panjang tanpa menghilangkan hubungan logis atau fakta.
+- Jangan memakai ALL CAPS untuk kata biasa; pertahankan singkatan resmi seperti BPOM, AI, dan UMKM.
+- Jangan mengubah fakta, angka, satuan, urutan, atau tingkat kepastian. Penulisan angka untuk pelafalan akan ditangani di Fase 3.
+- Naskah utama harus tetap bersih untuk subtitle. Jangan menumpuk elipsis atau tanda seru di naskah utama; jeda dan penekanan khusus TTS ditambahkan pada field ttsText di Fase 3.
 - Tulis seperti orang Indonesia berbicara langsung kepada penonton, bukan artikel, makalah, atau pembaca berita formal.
 - Pilih kata sederhana dan natural. Hindari diksi kaku seperti "signifikan", "dipresentasikan", "miskonsepsi", "dengan demikian", "oleh karena itu", "dapat disimpulkan", dan "merupakan" jika ada padanan lisan yang akurat.
 - Baca setiap kalimat seolah diucapkan sekali dengar. Jika terasa seperti bahasa tulisan, sederhanakan. Variasikan ritme.
@@ -476,7 +483,7 @@ KELUARAN JSON VALID SAJA: {"title":"...","premise":"...","audiencePromise":"..."
     let result = await env.AI.run(MODEL, {
       chat_template_kwargs: { enable_thinking: false },
       messages: [
-        { role: "system", content: "Anda adalah Educational Storyteller & Motivational Narrator profesional. Ubah konsep rumit menjadi penjelasan ringan, visual, akurat, dan membuat penasaran untuk audiens Indonesia. Gunakan bahasa lisan conversational, analogi sehari-hari yang tidak menyesatkan, micro-hook, Aha Moment, pengolahan hambatan atau asumsi yang nyata, dan satu langkah praktis. Patuhi lima fungsi fase edukasi secara berurutan. Jangan menggurui, jangan mengarang fakta/studi/angka/kutipan, jangan menyederhanakan sampai salah, dan jangan mengulang kalimat. Untuk revisi, pertahankan fakta dan struktur yang sudah benar." },
+        { role: "system", content: "Anda adalah Educational Storyteller & Motivational Narrator profesional. Ubah konsep rumit menjadi penjelasan ringan, visual, akurat, dan membuat penasaran untuk audiens Indonesia. Gunakan bahasa lisan conversational, analogi sehari-hari yang tidak menyesatkan, micro-hook, Aha Moment, pengolahan hambatan atau asumsi yang nyata, dan satu langkah praktis. Patuhi lima fungsi fase edukasi secara berurutan. Jangan menggurui, jangan mengarang fakta/studi/angka/kutipan, jangan menyederhanakan sampai salah, dan jangan mengulang kalimat. Untuk revisi, pertahankan fakta dan struktur yang sudah benar.\n\nATURAN PENULISAN & FORMATTING SKRIP UNTUK VOICE OVER:\n- Gunakan spoken Indonesian yang hangat dan natural; pilih diksi sehari-hari seperti kelihatan, bisa aja, ternyata, nggak, dan pas jika sesuai konteks.\n- Hindari diksi artikel formal seperti "memenuhi ketentuan ini", "oleh karena itu", "tersebut", dan "merupakan" jika ada padanan lisan yang akurat.\n- Usahakan maksimal 12–15 kata per kalimat. Pecah kalimat majemuk panjang tanpa menghilangkan hubungan logis atau fakta.\n- Jangan memakai ALL CAPS untuk kata biasa; pertahankan singkatan resmi seperti BPOM, AI, dan UMKM.\n- Jangan mengubah fakta, angka, satuan, urutan, atau tingkat kepastian. Penulisan angka untuk pelafalan akan ditangani di Fase 3.\n- Naskah utama harus tetap bersih untuk subtitle. Jangan menumpuk elipsis atau tanda seru di naskah utama; jeda dan penekanan khusus TTS ditambahkan pada field ttsText di Fase 3.\n" },
         { role: "user", content: userPrompt },
       ],
       response_format: { type: "json_object" },

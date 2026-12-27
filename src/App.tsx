@@ -540,7 +540,7 @@ function StoryEngine({ idea, initialRecord, onBack, onHome, onLibrary, onVoice }
 
 
 
-type VoiceScene = { sceneId: number; sentenceCount: number; role: string; displayText: string; ttsText: string; voiceName: string; voiceId: string; mainVoiceId: string; mainVoiceName: string; altVoiceId: string; altVoiceName: string; voiceSelection?: "main" | "alternate"; emotion: string; deliveryStyle: string; voice_direction: string; narrativeRole?: string; speakingRate: number; pitch: string; pauseAfterSec: number; needsReview?: boolean; reviewNotes?: string[]; reviewAcknowledged?: boolean; durationMethod?: string; sentenceDirections?: Array<{ sourceText: string; text: string; voice_direction?: string; deliveryStyle?: string; emotion?: string; speakingRate?: number; pitch?: string }>; appliedVoiceSettings?: { stability: number; style: number; similarityBoost: number; speed: number; profile: string }; audioDataUrl?: string; audioDurationSec?: number; sceneDurationSec?: number; storageAssetId?: string; status?: string; errorMessage?: string };
+type VoiceScene = { tone?: "hook" | "warning" | "story" | "cta"; recommendedStability?: number; recommendedStyle?: number; sceneId: number; sentenceCount: number; role: string; displayText: string; ttsText: string; voiceName: string; voiceId: string; mainVoiceId: string; mainVoiceName: string; altVoiceId: string; altVoiceName: string; voiceSelection?: "main" | "alternate"; emotion: string; deliveryStyle: string; voice_direction: string; narrativeRole?: string; speakingRate: number; pitch: string; pauseAfterSec: number; needsReview?: boolean; reviewNotes?: string[]; reviewAcknowledged?: boolean; durationMethod?: string; sentenceDirections?: Array<{ sourceText: string; text: string; voice_direction?: string; deliveryStyle?: string; emotion?: string; speakingRate?: number; pitch?: string }>; appliedVoiceSettings?: { stability: number; style: number; similarityBoost: number; speed: number; profile: string }; audioDataUrl?: string; audioDurationSec?: number; sceneDurationSec?: number; storageAssetId?: string; status?: string; errorMessage?: string };
 function formatDuration(seconds: number): string {
   const safe = Math.max(0, Math.round(seconds));
   const minutes = Math.floor(safe / 60);
@@ -656,7 +656,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ scenes: [{
-              sceneId: scene.sceneId, displayText: scene.displayText, role: scene.role, ttsText: scene.ttsText, voiceId: scene.voiceId, voiceName: scene.voiceName,
+              sceneId: scene.sceneId, displayText: scene.displayText, role: scene.role, tone: scene.tone, recommendedStability: scene.recommendedStability, recommendedStyle: scene.recommendedStyle, ttsText: scene.ttsText, voiceId: scene.voiceId, voiceName: scene.voiceName,
               pauseAfterSec: scene.pauseAfterSec, emotion: scene.emotion,
               deliveryStyle: scene.deliveryStyle, voice_direction: scene.voice_direction, narrativeRole: scene.narrativeRole,
               speakingRate: scene.speakingRate, pitch: scene.pitch, sentenceDirections: scene.sentenceDirections
@@ -916,6 +916,9 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
   const [imageStorageProgress, setImageStorageProgress] = useState({ processed: 0, total: 0, failed: 0 });
   const [imageHandoffStatus, setImageHandoffStatus] = useState("");
   const [selectedShotId, setSelectedShotId] = useState("");
+  const [activeDirectorTab, setActiveDirectorTab] = useState<"visual" | "audio">("visual");
+  const [activeSceneId, setActiveSceneId] = useState(1);
+  const [visualGuideOpen, setVisualGuideOpen] = useState(false);
   const [phase5Blueprint, setPhase5Blueprint] = useState<Phase5Blueprint | null>(null);
   const [isGeneratingPhase5, setIsGeneratingPhase5] = useState(false);
   const [phase5Error, setPhase5Error] = useState("");
@@ -957,7 +960,10 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
   const archivedVisualShotCount = allVisualShots.filter(item => Boolean(item.shot.storageAssetId)).length;
   const generatedVisualShotCount = allVisualShots.filter(item => Boolean(item.shot.imageUrl)).length;
   const archivableVisualShotCount = allVisualShots.filter(item => Boolean(item.shot.imageUrl && item.shot.canvaAssetId && item.shot.imageJobId && !item.shot.storageAssetId)).length;
-  const activeVisualShot = allVisualShots.find(item => item.shot.shotId === selectedShotId) || allVisualShots[0] || null;
+  const activeScene = project?.scenes.find(scene => scene.sceneId === activeSceneId) || project?.scenes[0] || null;
+  const activeSceneShots = activeScene?.shots || [];
+  const selectedSceneShot = activeSceneShots.find(shot => shot.shotId === selectedShotId) || activeSceneShots[0] || null;
+  const activeVisualShot = activeScene && selectedSceneShot ? { scene: activeScene, shot: selectedSceneShot } : null;
   const voScenesForMixReady = Boolean(audioTimeline?.length && audioTimeline.every(scene => Boolean(scene.audioDataUrl && scene.storageAssetId && (scene.audioDurationSec || 0) > 0)));
   useEffect(() => {
     return () => { if (phase5PreviewUrl) URL.revokeObjectURL(phase5PreviewUrl); };
@@ -1192,6 +1198,9 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         throw new Error(payload.error || "Persiapan proyek visual gagal.");
       }
       setProject(payload);
+      setActiveSceneId(payload.scenes[0]?.sceneId || 1);
+      setSelectedShotId(payload.scenes[0]?.shots?.[0]?.shotId || "");
+      setActiveDirectorTab("visual");
       setIntegrity(Boolean(payload.integrityVerified));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Tidak dapat menyiapkan Fase 4.");
@@ -1989,7 +1998,12 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
       {error && <div className="director-error" role="alert">{error}</div>}
       {project && <>
         <section className="director-result-heading"><div><span className="eyebrow">VISUAL MOODBOARD · {project.projectId}</span><h2>Identitas visual proyek</h2><p>{integrity ? "✓ Integritas naskah dan timeline audio terverifikasi." : "Pemeriksaan integritas belum terkonfirmasi."}</p></div><div className="director-result-actions"><span className="director-integrity">{readyCount}/{project.scenes.length} SCENE READY</span><button className="button-primary" onClick={exportMasterTimeline} disabled={readyCount !== project.scenes.length || !phase5Blueprint}>{phase5Blueprint ? "Export Master Timeline JSON ↓" : "Selesaikan Blueprint Fase 5 dahulu"}</button></div></section>
-        <section className="director-image-batch-toolbar">
+        <nav className="director-workspace-tabs" aria-label="Workspace Fase 4">
+          <button type="button" className={activeDirectorTab === "visual" ? "active" : ""} onClick={() => setActiveDirectorTab("visual")}>Visual &amp; Gambar Shot <span>{generatedVisualShotCount}/{allVisualShots.length}</span></button>
+          <button type="button" className={activeDirectorTab === "audio" ? "active" : ""} onClick={() => setActiveDirectorTab("audio")}>Blueprint Audio &amp; VFX <span>{phase5Blueprint ? "✓" : "—"}</span></button>
+        </nav>
+        {activeDirectorTab === "visual" && <>
+        <section className="director-image-batch-toolbar director-batch-summary">
           <div className="director-image-batch-heading">
             <span className="eyebrow">STEP 4B · BATCH IMAGE GENERATION</span>
             <h3>Generate Semua Gambar</h3>
@@ -2016,6 +2030,8 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
           </div>
           <small>Generate dan arsip Supabase adalah dua langkah terpisah. Jika upload gagal, retry hanya mengirim ulang gambar yang belum tersimpan; gambar tidak dibuat ulang.</small>
         </section>
+        </>}
+        {activeDirectorTab === "audio" && <>
         <section className="director-generate-panel director-phase5-panel">
           <div><span className="eyebrow">FASE 05 · SOUND DESIGN & VISUAL POST-PROCESSING</span><h2>AI Sound & Visual Director</h2><p>Gemma 4 26B mencocokkan SFX, BGM, dan VFX dengan makna narasi, durasi VO aktual, serta JSON Shot. Nama efek dibatasi pada kosakata standar; AI tidak boleh mengarang nama.</p>
             {phase5Blueprint && <><strong>{phase5Blueprint.validation.acceptedCueCount} cue tervalidasi · {phase5Blueprint.bgm.length} BGM · {phase5Blueprint.sfx.length} SFX · {phase5Blueprint.visualEffects.length} VFX</strong><p>{phase5Blueprint.summary}</p><small>{phase5Blueprint.catalogNotice}</small></>}
@@ -2127,8 +2143,23 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
             <article><span>VFX · EFEK VISUAL</span><h3>{phase5Blueprint.visualEffects.length} cue</h3><p>{phase5Blueprint.visualEffects.map(c=>c.name).join(", ") || "Tidak diperlukan"}</p></article>
           </div>}
         </section>
-        <section className="director-framework-grid">
-          <article><span>01 · FORMAT</span><h3>{project.visualMoodBoard.aspectRatio}</h3><p>{project.visualMoodBoard.visualConsistencyRule}</p></article>
+        </>}
+        {activeDirectorTab === "visual" && <>
+        <details className="director-visual-guide" open={visualGuideOpen} onToggle={event => setVisualGuideOpen(event.currentTarget.open)}>
+          <summary><strong>🎨 Visual Guide</strong><span>{project.visualMoodBoard.aspectRatio} · {project.visualMoodBoard.colorPalette} · {project.visualMoodBoard.lightingStyle}</span><b>{visualGuideOpen ? "Tutup detail ▲" : "Lihat Detail ▼"}</b></summary>
+          <div className="director-visual-guide-details">
+            <article><small>01 · FORMAT</small><strong>{project.visualMoodBoard.aspectRatio}</strong><p>{project.visualMoodBoard.visualConsistencyRule}</p></article>
+            <article><small>02 · COLOR</small><strong>Color palette</strong><p>{project.visualMoodBoard.colorPalette}</p></article>
+            <article><small>03 · LIGHT</small><strong>Lighting style</strong><p>{project.visualMoodBoard.lightingStyle}</p></article>
+            <p><strong>Arah kategori &amp; gaya narasi:</strong> {project.visualMoodBoard.categoryDirection}. {project.visualMoodBoard.narrativeStyleDirection}</p>
+          </div>
+        </details>
+        <nav className="director-scene-tabs" aria-label="Pilih scene">
+          {project.scenes.map(scene => <button type="button" key={scene.sceneId} className={activeScene?.sceneId === scene.sceneId ? "active" : ""} onClick={() => { setActiveSceneId(scene.sceneId); setSelectedShotId(scene.shots?.[0]?.shotId || ""); }}>
+            <span>Scene {String(scene.sceneId).padStart(2, "0")}</span><b>{scene.status === "ready" ? "✓" : scene.status === "generating" ? "◌" : scene.status === "error" ? "!" : "·"}</b>
+          </button>)}
+        </nav>
+        <section className="director-split-workspace"><h3>{project.visualMoodBoard.aspectRatio}</h3><p>{project.visualMoodBoard.visualConsistencyRule}</p></article>
           <article><span>02 · COLOR</span><h3>Color palette</h3><p>{project.visualMoodBoard.colorPalette}</p></article>
           <article><span>03 · LIGHT</span><h3>Lighting style</h3><p>{project.visualMoodBoard.lightingStyle}</p></article>
         </section>
@@ -2136,7 +2167,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         <section className="director-split-workspace" aria-label="Workspace Scene dan Image Generator">
           <div className="director-scene-list director-scene-column">
             <div className="director-column-heading"><span className="eyebrow">KIRI · SCENE & JSON SHOT</span><strong>{project.scenes.length} Scene · {allVisualShots.length} Shot</strong></div>
-            {project.scenes.map(scene => <article className="director-scene-card" key={scene.sceneId}>
+            {project.scenes.filter(scene => scene.sceneId === activeScene?.sceneId).map(scene => <article className="director-scene-card" key={scene.sceneId}>
               <div className="director-scene-top"><strong>SCENE {String(scene.sceneId).padStart(2, "0")}</strong><span>{scene.role || "scene"}</span><span>{scene.totalSceneDurationSec.toFixed(2)} detik audio</span></div>
               <div className="director-vo"><small>NASKAH VO · TEKS TERKUNCI</small><p>“{scene.displayText}”</p></div>
               <div className="director-scene-fields"><div><small>RITME VISUAL</small><p>{scene.totalSceneDurationSec <= 5.5 ? "1 visual shot" : scene.totalSceneDurationSec <= 10 ? "2 visual shots" : "3 visual shots"}</p></div><div><small>EMOSI</small><p>{scene.emotion || "natural"}</p></div><div><small>STATUS</small><p><b>{scene.status === "ready" ? "Blueprint tersedia" : scene.status === "generating" ? "Gemma sedang bekerja..." : scene.status === "error" ? "Perlu dicoba ulang" : "Menunggu generate scene"}</b></p></div></div>
@@ -2147,10 +2178,10 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
                 <div className="director-shot-picker-list">
                   {scene.shots.map(shot => <article className={"director-shot-picker" + ((activeVisualShot?.shot.shotId === shot.shotId) ? " is-active" : "")} key={shot.shotId}>
                     <div className="director-scene-top"><strong>SHOT {shot.shotId}</strong><span>{shot.durationSec.toFixed(2)} detik</span><span>{shot.cameraMovement}</span></div>
-                    <div className="director-scene-fields"><div><small>KOMPOSISI</small><p>{shot.composition}</p></div><div><small>PENCAHAYAAN</small><p>{shot.lighting}</p></div></div>
+                    <details className="director-shot-details"><summary><span>{shot.composition} · {shot.lighting}</span><b>Detail</b></summary><div><strong>KOMPOSISI</strong><p>{shot.composition}</p><strong>PENCAHAYAAN</strong><p>{shot.lighting}</p></div></details>
                     <div className="director-shot-picker-footer"><span>{shot.imageStatus === "ready" ? "✓ Gambar tersedia" : shot.imageStatus === "generating" ? "◌ Proses gambar berjalan / menunggu" : shot.imageStatus === "error" ? "Perlu dicoba ulang" : "Belum ada gambar"}</span><button className="back-home" onClick={() => setSelectedShotId(shot.shotId)} aria-pressed={activeVisualShot?.shot.shotId === shot.shotId}>{activeVisualShot?.shot.shotId === shot.shotId ? "Shot dipilih" : "Pilih untuk gambar →"}</button></div>
                     <details className="voice-json-details"><summary>Lihat JSON Shot {shot.shotId}</summary><pre>{JSON.stringify({ projectId: project.projectId, visualMoodBoard: project.visualMoodBoard, sceneId: scene.sceneId, totalSceneDurationSec: scene.totalSceneDurationSec, transitionToNext: scene.transitionToNext, shot }, null, 2)}</pre></details>
-                    <button className="button-primary" onClick={() => copyShotJson(scene, shot)}>Salin JSON Shot {shot.shotId}</button>
+                    <button className="director-copy-icon" type="button" onClick={() => copyShotJson(scene, shot)} aria-label={"Salin JSON Shot " + shot.shotId} title="Salin JSON">📋</button>
                   </article>)}
                 </div>
               </>}
@@ -2161,7 +2192,6 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
             {activeVisualShot ? <>
               <div className="director-image-selected-meta"><span>SCENE {String(activeVisualShot.scene.sceneId).padStart(2, "0")}</span><span>{activeVisualShot.shot.durationSec.toFixed(2)} detik</span><span>{project.visualMoodBoard.aspectRatio}</span></div>
               <h3 className="director-image-title">Visual {activeVisualShot.shot.shotId}</h3>
-              <p className="director-image-description">{activeVisualShot.shot.composition}</p>
               <div className={"director-image-stage" + (generatingShotIds.includes(activeVisualShot.shot.shotId) ? " is-generating" : "")}>
                 {activeVisualShot.shot.imageUrl
                   ? <><img src={activeVisualShot.shot.imageUrl} alt={"Hasil gambar " + activeVisualShot.shot.shotId} />{activeVisualShot.shot.imageStatus === "generating" && <div className="director-image-overlay" role="status"><span className="director-image-spinner" /><strong>{generatingShotIds.includes(activeVisualShot.shot.shotId) ? "Sedang membuat gambar..." : "Menunggu hasil Canva..."}</strong></div>}</>
@@ -2177,12 +2207,21 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
                 ? <><span className="director-image-meta">✓ Arsip asli tersimpan di Supabase</span><a className="button-primary" href="https://www.canva.com/" target="_blank" rel="noreferrer">↗ Buka Canva</a><small className="director-image-canva-note">Gambar dapat diambil melalui panel Share Apa Aja Studio di Canva.</small></>
                 : <button className="button-primary" onClick={() => storeExistingShotImage(activeVisualShot.scene.sceneId, activeVisualShot.shot)} disabled={isVisualBusy}>{generatingShotIds.includes(activeVisualShot.shot.shotId) ? "Menyimpan ke Supabase..." : "Simpan Gambar ke Supabase"}</button>)}
               {canvaStatus.canGenerate && <button className="button-primary director-image-generate" onClick={() => generateShotImage(activeVisualShot.scene.sceneId, activeVisualShot.shot)} disabled={isVisualBusy}>{activeVisualShot.shot.imageStatus === "generating" && activeVisualShot.shot.imageJobId ? "Periksa Hasil Canva · tanpa kredit baru" : activeVisualShot.shot.imageStatus === "generating" ? "Membuat gambar di Canva..." : activeVisualShot.shot.imageStatus === "ready" ? "Buat Ulang Gambar · gunakan kredit Canva" : "Buat Gambar di Canva · gunakan kredit Canva"}</button>}
-              <details className="voice-json-details"><summary>Image Prompt · English</summary><pre>{activeVisualShot.shot.imagePrompt}</pre><button className="back-home" onClick={() => copyPrompt(activeVisualShot.shot.imagePrompt, "Image prompt Shot " + activeVisualShot.shot.shotId)}>Salin Image Prompt</button></details>
-              <details className="voice-json-details"><summary>Video Prompt · English</summary><pre>{activeVisualShot.shot.videoPrompt}</pre><button className="back-home" onClick={() => copyPrompt(activeVisualShot.shot.videoPrompt, "Video prompt Shot " + activeVisualShot.shot.shotId)}>Salin Video Prompt</button></details>
-              <details className="voice-json-details"><summary>Negative Prompt</summary><pre>{activeVisualShot.shot.negativePrompt}</pre><button className="back-home" onClick={() => copyPrompt(activeVisualShot.shot.negativePrompt, "Negative prompt Shot " + activeVisualShot.shot.shotId)}>Salin Negative Prompt</button></details>
+              <details className="voice-json-details director-prompt-drawer"><summary>Prompt &amp; JSON Shot</summary>
+                <details><summary>Image Prompt · English</summary><pre>{activeVisualShot.shot.imagePrompt}</pre><button className="back-home" onClick={() => copyPrompt(activeVisualShot.shot.imagePrompt, "Image prompt Shot " + activeVisualShot.shot.shotId)}>Salin Image Prompt</button></details>
+                <details><summary>Video Prompt · English</summary><pre>{activeVisualShot.shot.videoPrompt}</pre><button className="back-home" onClick={() => copyPrompt(activeVisualShot.shot.videoPrompt, "Video prompt Shot " + activeVisualShot.shot.shotId)}>Salin Video Prompt</button></details>
+                <details><summary>Negative Prompt</summary><pre>{activeVisualShot.shot.negativePrompt}</pre><button className="back-home" onClick={() => copyPrompt(activeVisualShot.shot.negativePrompt, "Negative prompt Shot " + activeVisualShot.shot.shotId)}>Salin Negative Prompt</button></details>
+                <details><summary>JSON Shot Lengkap</summary><pre>{JSON.stringify({ projectId: project.projectId, visualMoodBoard: project.visualMoodBoard, sceneId: activeVisualShot.scene.sceneId, shot: activeVisualShot.shot }, null, 2)}</pre></details>
+              </details>
             </> : <div className="director-image-empty"><strong>Belum ada Shot siap.</strong><small>Generate Blueprint Scene terlebih dahulu agar JSON Shot tersedia di panel kiri.</small></div>}
           </aside>
         </section>
+        <div className="director-sticky-actions" role="region" aria-label="Aksi gambar Fase 4">
+          <div className="director-sticky-progress"><strong>{archivedVisualShotCount}/{allVisualShots.length} tersimpan</strong><small>{generatedVisualShotCount} gambar dibuat · {archivableVisualShotCount} siap disimpan</small></div>
+          <button className="back-home director-sticky-generate" type="button" onClick={generateAllShotImages} disabled={!allBlueprintsReady || !canvaStatus.connected || !canvaStatus.canGenerate || isVisualBusy || (allVisualShots.length > 0 && generatedVisualShotCount === allVisualShots.length)}>{isBatchGeneratingImages ? "Generate..." : "Generate Semua (" + generatedVisualShotCount + "/" + allVisualShots.length + ")"}</button>
+          <button className={"button-primary director-sticky-save" + (archivableVisualShotCount > 0 ? " is-ready" : "")} type="button" onClick={storeAllShotImages} disabled={!canvaStatus.connected || isVisualBusy || archivableVisualShotCount === 0}>{isStoringAllImages ? "Menyimpan..." : "Simpan ke Supabase (" + archivedVisualShotCount + "/" + allVisualShots.length + ")"}</button>
+        </div>
+        </>}
         {(copyStatus || imageHandoffStatus) && <div className="director-handoff-note" role="status">{[copyStatus, imageHandoffStatus].filter(Boolean).join(" · ")}</div>}
         <section className="director-handoff-note"><strong>Fase 4 · Canva Image Generation</strong><p>{canvaStatus.message} Pembuatan gambar hanya berjalan setelah tombol per-shot ditekan dan menggunakan jatah AI Canva akun yang terhubung. Setiap gambar yang berhasil disimpan tercatat sebagai aset di akun Canva dan dapat ditemukan melalui Uploads.</p><a href="https://www.canva.com/developers/apps/" target="_blank" rel="noreferrer">Buka Canva Developer Portal ↗</a></section>
       </>}

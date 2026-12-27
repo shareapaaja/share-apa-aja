@@ -1,7 +1,7 @@
 import { getElevenLabsVoiceById } from "../../src/categoryVoicePresets";
 interface Env { ELEVENLABS_API_KEY?: string; }
 interface SentenceDirection { sourceText:string; text:string; voice_direction?:string; deliveryStyle?:string; emotion?:string; speakingRate?:number; pitch?:string; }
-interface UIScenePayload { sceneId:number; displayText?:string; text?:string; ttsText:string; role?:string; narrativeRole?:string; emotion?:string; voice_direction?:string; deliveryStyle?:string; speakingRate?:number; pitch?:string; voiceName?:string; voiceId?:string; pauseAfterSec?:number; sentenceDirections?:SentenceDirection[]; }
+interface UIScenePayload { sceneId:number; displayText?:string; text?:string; ttsText:string; tone?:"hook"|"warning"|"story"|"cta"; recommendedStability?:number; recommendedStyle?:number; role?:string; narrativeRole?:string; emotion?:string; voice_direction?:string; deliveryStyle?:string; speakingRate?:number; pitch?:string; voiceName?:string; voiceId?:string; pauseAfterSec?:number; sentenceDirections?:SentenceDirection[]; }
 function json(data:unknown,status=200):Response{return new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});}
 function cleanText(v:unknown,n:number):string{return typeof v==="string"?v.trim().slice(0,n):"";}
 function safeDiff(a:string,b:string):string{let i=0;while(i<a.length&&i<b.length&&a.charCodeAt(i)===b.charCodeAt(i))i++;const code=(s:string)=>i<s.length?"U+"+s.charCodeAt(i).toString(16).toUpperCase().padStart(4,"0"):"END";return "diagnostic: expectedLength="+a.length+", actualLength="+b.length+", firstDiffIndex="+i+", expectedCode="+code(a)+", actualCode="+code(b);}
@@ -15,28 +15,25 @@ function buildSpeechText(scene:UIScenePayload):string{
  }
  return scene.ttsText.trim();
 }
-type MappedVoiceSettings = { stability:number; style:number; similarityBoost:number; speed:number; profile:"expressive"|"credible"|"warm"|"balanced" };
+type MappedVoiceSettings = { stability:number; style:number; similarityBoost:number; speed:number; profile:"hook"|"warning"|"story"|"cta"|"balanced" };
+function clampUnit(value:number,fallback:number):number{return Number.isFinite(value)?Math.max(0,Math.min(1,value)):fallback;}
 function mapVoiceSettings(scene:UIScenePayload):MappedVoiceSettings{
  const role=(scene.role||scene.narrativeRole||"").toLowerCase();
- const style=(scene.deliveryStyle||"").toLowerCase();
- const direction=(scene.voice_direction||"").toLowerCase();
- const emotion=(scene.emotion||"").toLowerCase();
- const sentenceHints=(Array.isArray(scene.sentenceDirections)?scene.sentenceDirections:[])
-  .map(item=>[item.voice_direction,item.deliveryStyle,item.emotion].filter(Boolean).join(" "))
-  .join(" ").toLowerCase();
- const hints=[role,style,direction,emotion,sentenceHints].join(" ");
- const expressiveEmotion=/curious|curiosity|playful|playfully|humou?r|witty|excited|enthusiastic|energetic|passionate|emphatic|wonder|surprised|suspense/.test(hints);
- const explicitlyFormal=/documentary|clinical|formal|solemn|authoritative|grave|scientific presenter|strictly factual/.test(hints);
- const warm=/warm|empathetic|comforting|reflective|gentle|soothing|reassuring/.test(hints);
- let profile:MappedVoiceSettings["profile"]="balanced";
- let stability=.46,styleValue=.28;
- if(explicitlyFormal&&!expressiveEmotion){profile="credible";stability=.56;styleValue=.18;}
- else if(expressiveEmotion){profile="expressive";stability=.42;styleValue=.36;}
- else if(warm||/payoff|closing|resolution/.test(role)){profile="warm";stability=.46;styleValue=.28;}
+ const tone=scene.tone||(role==="hook"?"hook":role==="problem"?"warning":role==="payoff"?"cta":role==="explanation"||role==="shift"?"story":"balanced");
+ const presets:Record<string,{stability:number;style:number;similarityBoost:number}>={
+  hook:{stability:.35,style:.50,similarityBoost:.75},
+  warning:{stability:.38,style:.45,similarityBoost:.78},
+  story:{stability:.45,style:.35,similarityBoost:.80},
+  cta:{stability:.42,style:.40,similarityBoost:.78},
+  balanced:{stability:.40,style:.42,similarityBoost:.78}
+ };
+ const preset=presets[tone]||presets.balanced;
+ const stability=clampUnit(scene.recommendedStability??preset.stability,preset.stability);
+ const style=clampUnit(scene.recommendedStyle??preset.style,preset.style);
+ const similarityBoost=clampUnit(preset.similarityBoost,preset.similarityBoost);
  const requestedSpeed=Math.max(.92,Math.min(1.08,Number(scene.speakingRate)||1));
- // Compensate for heavier voices: +0.02x versus the previous speed mapping.
  const speed=Math.max(.92,Math.min(1.05,Number((requestedSpeed-.01).toFixed(2))));
- return {stability,style:styleValue,similarityBoost:.78,speed,profile};
+ return {stability,style,similarityBoost,speed,profile:tone in presets?tone as MappedVoiceSettings["profile"]:"balanced"};
 }
 function durationFromMp3(buffer:ArrayBuffer):number{
  const bytes=new Uint8Array(buffer);let offset=0;

@@ -1,4 +1,5 @@
 import { getCategoryVoicePreset } from "../../src/categoryVoicePresets";
+import { formatTtsText, formatSceneForElevenLabs, type TtsTone } from "../../src/utils/ttsScriptFormatter";
 interface Env { AI?: { run: (model: string, input: Record<string, unknown>) => Promise<any> } }
 const MODEL = "@cf/google/gemma-4-26b-a4b-it";
 function json(data: unknown, status=200): Response { return new Response(JSON.stringify(data), {status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}}); }
@@ -258,8 +259,10 @@ Setiap scene maksimal dua kalimat. Satu sentenceDirections untuk setiap kalimat 
   const directionsValid=proposed.length===source.sentences.length&&proposed.every((x:any,j:number)=>x?.sourceText===source.sentences[j]&&typeof x.text==="string"&&x.text.trim());
   const directionJoined=directions.map((x:any)=>x.text||"").join("");
   const modelTextMatches=typeof tag.ttsText==="string"&&tag.ttsText===directionJoined;
-  const normalizedDirections=directions.map((item:any)=>({...item,text:applyPhoneticDictionary(item.text)}));
-  const ttsText=applyPhoneticDictionary(directionJoined);
+  const tone:TtsTone=source.role==="hook"?"hook":source.role==="problem"?"warning":source.role==="payoff"?"cta":"story";
+  const sceneVoiceFormat=formatSceneForElevenLabs(source.sceneId,source.displayText,tone);
+  const normalizedDirections=directions.map((item:any)=>({...item,text:formatTtsText(applyPhoneticDictionary(item.text),tone)}));
+  const ttsText=normalizedDirections.map((item:any)=>item.text).join("");
   const hasDigits=/[0-9]/.test(ttsText);
   const hasUnsupportedSymbols=/[\\/&]/.test(ttsText);
   const needsReview=Boolean(tag.needsReview)||!directionsValid||!modelTextMatches||hasDigits||hasUnsupportedSymbols;
@@ -271,7 +274,7 @@ Setiap scene maksimal dua kalimat. Satu sentenceDirections untuk setiap kalimat 
   if(Boolean(tag.needsReview)&&reviewNotes.length===0)reviewNotes.push("Gemma menandai pelafalan scene ini perlu diperiksa.");
   reviewNotes.splice(5);
   const voicePreset=getCategoryVoicePreset(category,narrativeStyle,clean(body?.ideaTitle,200));
-  return {sceneId:source.sceneId,role:source.role,sentenceCount:source.sentences.length,displayText:source.displayText,ttsText,voiceId:voicePreset.voiceId,voiceName:voicePreset.voiceName,voiceSelection:voicePreset.selectedBy,altVoiceId:voicePreset.altVoiceId,altVoiceName:voicePreset.altVoiceName,voice_direction:clean(tag.voice_direction,700)||fallbackDirection(category,narrativeStyle,source.role,emotion),deliveryStyle:clean(tag.deliveryStyle,240)||"natural, expressive Indonesian narration",emotion,speakingRate:calculateSpeakingRate(category,source.role,source.displayText),pitch:calculatePitch(category,source.role),pauseAfterSec:Math.max(.2,Math.min(1.2,Number(tag.pauseAfterSec)||.45)),sentenceDirections:normalizedDirections,needsReview,reviewNotes};
+  return {sceneId:source.sceneId,role:source.role,tone,recommendedStability:sceneVoiceFormat.recommendedStability,recommendedStyle:sceneVoiceFormat.recommendedStyle,sentenceCount:source.sentences.length,displayText:source.displayText,ttsText,voiceId:voicePreset.voiceId,voiceName:voicePreset.voiceName,voiceSelection:voicePreset.selectedBy,altVoiceId:voicePreset.altVoiceId,altVoiceName:voicePreset.altVoiceName,voice_direction:clean(tag.voice_direction,700)||fallbackDirection(category,narrativeStyle,source.role,emotion),deliveryStyle:clean(tag.deliveryStyle,240)||"natural, expressive Indonesian narration",emotion,speakingRate:calculateSpeakingRate(category,source.role,source.displayText),pitch:calculatePitch(category,source.role),pauseAfterSec:Math.max(.2,Math.min(1.2,Number(tag.pauseAfterSec)||.45)),sentenceDirections:normalizedDirections,needsReview,reviewNotes};
  });
  if(scenes.some((s:any)=>s.sentenceDirections.length>2))return json({error:"Validasi gagal: maksimal dua kalimat per scene."},500);
  const oversizedScene=scenes.find((s:any)=>s.ttsText.length>1800);
