@@ -97,8 +97,7 @@ function CanvaOAuthDiagnostic() {
 function CanvaHomeConnect() {
   const [status, setStatus] = useState<CanvaConnectionStatus>({ configured: false, connected: false, canGenerate: false, message: "Memeriksa koneksi Canva..." });
   const [busy, setBusy] = useState(false);
-  async function refreshStatus() {    try {      const response = await fetch("/api/canva/status", { cache: "no-store" });
-      const payload = await response.json() as CanvaConnectionStatus;
+  async function refreshStatus() {    try {      const response = await fetch("/api/canva/status", { cache: "no-store" });      const payload = await response.json() as CanvaConnectionStatus;
       setStatus(payload);
     } catch {
       setStatus({ configured: false, connected: false, canGenerate: false, message: "Status Canva tidak dapat diperiksa." });
@@ -197,8 +196,7 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);  const [ideas, setIdeas] = useState<Idea[]>([]);
   const [newsIdeas, setNewsIdeas] = useState<Idea[]>([]);  const [newsError, setNewsError] = useState("");
   const [newsSourceStatus, setNewsSourceStatus] = useState("");  const [isSearching, setIsSearching] = useState(false);
-  const [hasSearched, setHasSearched] = useState(false);
-  const [lastUpdated, setLastUpdated] = useState("");
+  const [hasSearched, setHasSearched] = useState(false);  const [lastUpdated, setLastUpdated] = useState("");
   const [sourceError, setSourceError] = useState("");
   const [isAnalyzingIdea, setIsAnalyzingIdea] = useState(false);
   const [analysisError, setAnalysisError] = useState("");
@@ -297,7 +295,6 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
     <header className="workspace-topbar"><div className="wrap workspace-topbar-inner"><Brand onClick={onHome} /><div className="workspace-top-actions"><span className="preview-pill"><i /> PREVIEW MODE</span><button className="back-home" onClick={onLibrary}>Riwayat Naskah</button><button className="back-home" onClick={onHome}>← Beranda</button></div></div></header>
     <main className="wrap discovery-main">      <div className="breadcrumb"><button onClick={onHome}>Beranda</button><span>/</span><strong>01 · Pencari Ide</strong></div>
       <section className="discovery-intro"><div><span className="eyebrow">FASE 1 · PENCARI IDE</span><h1>Mulai dari ide<br /><em>yang punya cerita.</em></h1><p>Pilih kategori konten, tentukan fokus topik, lalu temukan beberapa arah cerita untuk dikembangkan menjadi konten video pendek.</p></div><div className="intro-mark">01<span>IDEA</span></div></section>
-
       <section className="discovery-panel">
         <div className="panel-heading"><div><span className="eyebrow">STEP 01 / CHOOSE A CATEGORY</span><h2>Pilih kategori konten</h2><p>Mulai dari kategori yang kamu minati. Kamu bisa mencari kategori lewat kolom di bawah.</p></div><span className="panel-count">12 KATEGORI KONTEN</span></div>
         <label className="field-label" htmlFor="category-search">Cari kategori</label>
@@ -397,8 +394,7 @@ function buildPreviewDraft(idea: Idea, totalSeconds: number): StoryDraft {  cons
       : Math.max(1, Math.round(safeDuration * weight / totalWeight));    elapsed += duration;
     const subject = idea.title;
     const hook = idea.hook || subject;
-    const summary = idea.summary || subject;
-    const scripts = [
+    const summary = idea.summary || subject;    const scripts = [
       hook + " Tapi ada satu hal yang sering luput ketika kita membahas " + subject.toLocaleLowerCase("id-ID") + ".",
       "Bayangkan kalau kamu berada di situasi ini. " + summary + " Wajar kalau kita ingin memahami apa yang sebenarnya terjadi dan bagaimana menemukan jawabannya.",
       "Awalnya, semuanya terlihat sederhana. Kita mencoba memahami persoalannya dari satu sisi, lalu menemukan petunjuk berikutnya. Namun, setiap jawaban justru membuka pertanyaan baru. Di sinilah cerita mulai berkembang: apa yang tampak mudah ternyata punya lapisan yang lebih rumit.",
@@ -497,8 +493,7 @@ function StoryEngine({ idea, initialRecord, onBack, onHome, onLibrary, onVoice }
   function saveManualEdit() {
     if (!revisionText.trim()) return;
     setScriptOverride(revisionText.trim()); setDraft((current) => ({ ...current, isAutoRewritten: false })); setApproved(false); setIsEditing(false);
-  }
-  return <div className="workspace-page story-engine-page">
+  }  return <div className="workspace-page story-engine-page">
     <header className="workspace-topbar"><div className="wrap workspace-topbar-inner"><Brand onClick={onHome} /><div className="workspace-top-actions"><span className="preview-pill"><i /> PREVIEW MODE</span><button className="back-home" onClick={onLibrary}>Riwayat Naskah</button><button className="back-home" onClick={onBack}>← Kembali ke ide</button></div></div></header>
     <main className="wrap story-main">
       <div className="breadcrumb"><button onClick={onHome}>Beranda</button><span>/</span><button onClick={onBack}>01 · Pencari Ide</button><span>/</span><strong>02 · Penulis Narasi</strong></div>
@@ -597,8 +592,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
   async function waitWithCountdown(seconds: number, reason: string): Promise<void> {
     const total = Math.max(1, Math.min(180, Math.ceil(seconds)));
     setBatchWaitReason(reason);
-    for (let remaining = total; remaining > 0; remaining -= 1) {
-      setBatchWaitSeconds(remaining);
+    for (let remaining = total; remaining > 0; remaining -= 1) {      setBatchWaitSeconds(remaining);
       await new Promise(resolve => window.setTimeout(resolve, 1000));
     }
     setBatchWaitSeconds(0);
@@ -697,8 +691,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
     setBatchProgress({ completed: 0, total: pendingIds.length, failed: 0 });
     let completed = 0;
     let failed = 0;
-    try {
-      for (let index = 0; index < pendingIds.length; index += 1) {
+    try {      for (let index = 0; index < pendingIds.length; index += 1) {
         if (index > 0) {
           await waitWithCountdown(25, "Jeda aman antarpermintaan ElevenLabs Free Tier.");
         }
@@ -797,8 +790,7 @@ type CanvaConnectionStatus = { configured: boolean; connected: boolean; canGener
   emotion: string;
   role: string;
   status: "pending" | "generating" | "ready" | "error";
-  transitionToNext?: { type: string; durationSec: number };
-  shots?: VisualShot[];
+  transitionToNext?: { type: string; durationSec: number };  shots?: VisualShot[];
   errorMessage?: string;
 };
 type VisualProject = {
@@ -897,8 +889,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         "PROJECT VISUAL IDENTITY: " + mood.visualConsistencyRule,
         "COLOR PALETTE: " + mood.colorPalette,
         "LIGHTING STYLE: " + mood.lightingStyle,
-        "CATEGORY DIRECTION: " + mood.categoryDirection,
-        "NARRATIVE STYLE: " + mood.narrativeStyleDirection,
+        "CATEGORY DIRECTION: " + mood.categoryDirection,        "NARRATIVE STYLE: " + mood.narrativeStyleDirection,
         "SCENE CONTEXT: " + scene.displayText,
         "SHOT COMPOSITION: " + shot.composition,
         "CAMERA DIRECTION: " + shot.cameraMovement,
@@ -997,8 +988,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
           script,
           category,
           narrativeStyle,
-          ideaTitle: idea.title,
-          audioScenes
+          ideaTitle: idea.title,          audioScenes
         })
       });
       const payload = await response.json() as VisualProject & { error?: string; integrityVerified?: boolean };
@@ -1097,8 +1087,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
       await navigator.clipboard.writeText(JSON.stringify(value, null, 2));
       setCopyStatus("JSON Shot " + shot.shotId + " berhasil disalin secara terpisah.");
     } catch {
-      setCopyStatus("Clipboard tidak tersedia pada browser ini. Salin JSON Shot " + shot.shotId + " secara manual.");
-    }
+      setCopyStatus("Clipboard tidak tersedia pada browser ini. Salin JSON Shot " + shot.shotId + " secara manual.");    }
   }
 
   async function copyPrompt(value: string, label: string) {
@@ -1127,7 +1116,8 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         role: scene.role || scene.narrativeRole || "scene",
         voiceName: scene.voiceName,
         voiceId: scene.voiceId,
-        assetStatus: scene.audioDataUrl ? "generated_in_current_session_share_individually" : "asset_required"
+        assetStatus: scene.storageAssetId ? "stored_in_supabase" : "asset_required",
+        storageAssetId: scene.storageAssetId || null
       };
     });
     const sceneStart = new Map(voiceTracks.map(item => [item.sceneId, item.startSec]));
@@ -1150,8 +1140,9 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
           negativePrompt: shot.negativePrompt,
           media: {
             fileName: `VISUAL_${shot.shotId}.png`,
-            status: shot.imageStatus === "ready" ? "rendered_and_saved_to_canva" : "asset_required",
-            asset_required: shot.imageStatus !== "ready",
+            status: shot.storageAssetId ? "stored_in_supabase" : shot.imageStatus === "ready" ? "canva_only_not_archived" : "asset_required",
+            asset_required: !shot.storageAssetId,
+            storageAssetId: shot.storageAssetId || null,
             canvaAssetId: shot.canvaAssetId || null,
             canvaJobId: shot.imageJobId || null
           }
@@ -1170,10 +1161,10 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         exportedAt: new Date().toISOString()
       },
       compatibility: {
-        target: "CapCut Mobile on Android",
-        importMode: "Android share sheet / manual media import",
+        target: "Canva Design Editor via Share Apa Aja Canva App",
+        importMode: "Private Supabase archive + Canva App SDK asset import",
         directJsonImportSupported: false,
-        note: "File JSON ini adalah panduan timeline Share Apa Aja Studio. CapCut Mobile belum terbukti dapat mengimpor JSON ini sebagai draft proyek."
+        note: "File JSON ini adalah panduan timeline Share Apa Aja Studio. Gambar dapat dimasukkan melalui Canva App; upload track audio VO/SFX/BGM dan sinkronisasi otomatis masih dalam tahap implementasi berikutnya."
       },
       timeline: {
         timebase: "seconds",
@@ -1197,8 +1188,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         },
         visualEffects: {
           status: "phase_5_not_implemented",
-          asset_required: true,
-          instructions: []
+          asset_required: true,          instructions: []
         }
       },
       visualMoodBoard: project.visualMoodBoard,
@@ -1209,10 +1199,10 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         { type: "sfx", fileName: null, status: "asset_required" },
         { type: "visual_effects", fileName: null, status: "phase_5_not_implemented" }
       ],      handoffInstructions: [
-        "Bagikan setiap file VO MP3 dari kartu scene ke CapCut melalui menu berbagi Android jika CapCut tersedia.",
-        "Render dan impor gambar visual setelah fitur image rendering tersedia.",
-        "Impor BGM dan SFX setelah aset dipilih dan diverifikasi lisensinya.",
-        "Gunakan timestamp dalam JSON ini sebagai panduan penyusunan manual di CapCut Mobile."
+        "VO MP3 disimpan sebagai aset asli di private Supabase Storage; penambahan audio track ke desain Canva belum diaktifkan.",
+        "Gambar Fase 4 disimpan ke Supabase dan dapat diambil melalui panel Share Apa Aja Studio di Canva.",
+        "SFX, BGM, dan visual effect akan disimpan dengan metadata yang sama setelah produksi Fase 5 tersedia.",
+        "Gunakan timestamp dalam JSON ini sebagai panduan timeline; sinkronisasi audio otomatis belum tersedia."
       ]
     };
     downloadJsonFile(timeline, `MASTER_TIMELINE_${project.projectId}.json`);
@@ -1297,8 +1287,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
       </>}
     </main>
   </div>;
-}
-export default function App() {
+}export default function App() {
   const [page, setPage] = useState<Page>("home");
   const [voiceSource, setVoiceSource] = useState<{ script: string; duration: number; idea: Idea; category: string; narrativeStyle: string; audioTimeline: VoiceScene[] } | null>(null);
   const [savedIdea, setSavedIdea] = useState<Idea | null>(null);
