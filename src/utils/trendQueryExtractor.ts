@@ -59,5 +59,5 @@ export function isTrendNewsMatch(articleText: string, query: string): boolean {
   if (!anchors.length) return false;
   const articleWords = new Set(cleanWords(articleText));
   const matches = [...new Set(anchors)].filter(word => articleWords.has(word));
-  return matches.some(word => word.length >= 6) || matches.length >= 2;
+  return matches.length >= 2 || (anchors.length === 1 && matches.some(word => word.length >= 7));
 }
