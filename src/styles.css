@@ -1055,3 +1055,69 @@ button:focus-visible,a:focus-visible,input:focus-visible{
 @media(max-width:640px){.phase5-timeline-editor{padding:12px}.phase5-editor-sliders{grid-template-columns:1fr}.phase5-editor-row select,.phase5-editor-scene select{width:100%;min-width:0}.phase5-editor-actions button{width:100%}}
 
 .phase5-editor-image{display:block;width:100%;max-height:190px;object-fit:contain;border:1px solid var(--line);border-radius:9px;background:#eef4f8}
+
+
+/* UI/UX refinement: compact responsive home + idea discovery */
+.home-canva-connect{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:12px;padding:9px 14px;border:1px solid rgba(42,116,151,.16);border-radius:12px;background:rgba(255,255,255,.78);box-shadow:0 5px 16px rgba(30,83,114,.06)}
+.home-canva-copy{display:flex;align-items:center;gap:12px;min-width:0}
+.home-canva-copy .eyebrow{flex-shrink:0;font-size:8px;letter-spacing:1px}
+.home-canva-copy>strong{font-size:11px;white-space:nowrap}
+.home-canva-copy p{display:none}
+.home-canva-actions{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.home-canva-actions .canva-connection{font-size:9px}
+.home-canva-actions .back-home,.home-canva-button{padding:8px 11px;font-size:9px}
+.home-workflow-section{padding-top:52px;padding-bottom:58px}
+.home-workflow-section .workflow-grid{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 14px;scroll-snap-type:x mandatory;scrollbar-width:thin}
+.home-workflow-section .workflow-card{flex:0 0 190px;min-height:160px;scroll-snap-align:start}
+.home-workflow-section .workflow-card h3{margin-top:15px}
+.home-workflow-section .section-heading{margin-bottom:22px}
+.category-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.category-card{min-height:92px;gap:7px;padding:12px}
+.category-card small,.category-card em{display:none}
+.category-icon{font-size:20px}
+.category-card strong{font-size:11px;line-height:1.3}
+.category-card.selected{padding:11px}
+.source-info-details{margin:8px 0 12px;padding:8px 10px;border:1px solid #e2ebf1;border-radius:9px;background:#f8fbfd;color:#688598;font-size:9px}
+.source-info-details summary{cursor:pointer;color:#397394;font-size:9px;font-weight:850}
+.source-info-details p{margin:8px 0 0;line-height:1.65}
+.idea-summary-expand{max-width:850px}
+.idea-summary-expand summary{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;cursor:pointer}
+.idea-summary-expand[open] summary{display:none}
+.idea-summary-expand>p{margin:0;color:#658195;font-size:11px;line-height:1.65}
+.trend-empty-note{margin:10px 0;padding:8px 10px;border:1px solid #e6edf2;border-radius:8px;background:#f8fbfd;color:#7a91a0;font-size:9px;line-height:1.5}
+.saved-idea-panel{position:sticky;bottom:12px;z-index:8;align-items:flex-start;max-height:min(72vh,620px);overflow-y:auto;box-shadow:0 14px 38px rgba(24,69,98,.18);backdrop-filter:blur(14px)}
+.saved-idea-content{min-width:0;flex:1}
+.saved-idea-actions{position:sticky;bottom:-1px;z-index:2;display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;padding:10px 0 2px;background:linear-gradient(180deg,rgba(248,253,250,.82),#f6fcf8 35%)}
+.saved-idea-actions .button-primary{min-height:42px}
+.discovery-main{padding-bottom:28px}
+@media(max-width:900px){.category-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.home-workflow-section .workflow-card{flex-basis:180px}}
+@media(max-width:650px){
+  .home-canva-connect{width:calc(100% - 24px);margin-top:8px;padding:8px 10px;gap:8px}
+  .home-canva-copy{gap:7px}
+  .home-canva-copy .eyebrow{display:none}
+  .home-canva-copy>strong{font-size:9px;white-space:normal}
+  .home-canva-actions{gap:7px}
+  .home-canva-actions .canva-connection{font-size:7px;white-space:nowrap}
+  .home-canva-actions .back-home,.home-canva-button{padding:7px 8px;font-size:8px;white-space:nowrap}
+  .hero{padding-top:34px}
+  .home-workflow-section{padding:38px 0 44px}
+  .home-workflow-section .workflow-grid{margin-right:-16px;padding-right:16px}
+  .home-workflow-section .workflow-card{flex-basis:78%;min-height:145px}
+  .home-workflow-section .workflow-card h3{font-size:13px}
+  .home-workflow-section .workflow-card p{font-size:10px}
+  .category-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:11px}
+  .category-card{min-height:68px;flex-direction:row;align-items:center;gap:9px;padding:10px}
+  .category-card strong{font-size:10px}
+  .category-icon{font-size:19px}
+  .category-card.selected{padding:9px}
+  .discovery-panel,.selection-panel,.results-panel,.saved-idea-panel{padding:15px;border-radius:13px}
+  .discovery-intro{padding:25px 0 18px}
+  .discovery-intro p{font-size:11px}
+  .intro-mark{width:65px;height:65px;border-radius:17px;font-size:25px}
+  .panel-heading h2,.selection-title h2,.results-heading h2{font-size:18px}
+  .saved-idea-panel{bottom:8px;max-height:68vh;padding:13px;gap:9px}
+  .saved-idea-panel .saved-check{width:28px;height:28px;flex-shrink:0}
+  .saved-idea-actions{bottom:0}
+  .saved-idea-actions .button-primary{width:100%;font-size:10px}
+  .source-info-details{font-size:8px}
+}
