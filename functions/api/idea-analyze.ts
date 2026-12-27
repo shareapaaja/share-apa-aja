@@ -715,12 +715,14 @@ Pilih bestHookIndex 0–2. Gunakan hanya sumber yang benar-benar diberikan. Jang
         }).filter((item: any) => item)
           .filter((item: any, index: number, all: any[]) => all.findIndex((candidate) => candidate.url === item.url) === index)
       : [];
+    const metadataEvidence = trendMetadataOnly && safeUrl(clean(idea.evidenceUrl,1000)) ? [{ publisher: "TokConnect · metadata tren TikTok Indonesia", url: safeUrl(clean(idea.evidenceUrl,1000)), claim: [clean(idea.hashtag,120), Number.isFinite(Number(idea.rank)) ? "peringkat " + Number(idea.rank) : "", Number.isFinite(Number(idea.posts)) ? Number(idea.posts).toLocaleString("id-ID") + " unggahan" : "", Number.isFinite(Number(idea.views)) ? Number(idea.views).toLocaleString("id-ID") + " tayangan" : "", clean(idea.trendPeriod,80)].filter(Boolean).join(" · ") }] : [];
+    const rawSeedEvidence = [...metadataEvidence, ...verifiedEvidence].slice(0,5);
     const brief = {
       rawSeed: {
         coreFact: asString(raw.rawSeed?.coreFact, 1000),
         educationalAngle: asString(raw.rawSeed?.educationalAngle, 1000),
         motivationalAngle: asString(raw.rawSeed?.motivationalAngle, 1000),
-        evidence: verifiedEvidence.slice(0, 5),
+        evidence: rawSeedEvidence,
       },
       workingTitle: asString(raw.workingTitle, 200) || title,
       coreAngle: asString(raw.coreAngle, 1000),
