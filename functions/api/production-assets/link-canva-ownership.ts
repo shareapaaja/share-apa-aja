@@ -28,9 +28,17 @@ export const onRequestPost: PagesFunction<LinkEnv> = async ({ request, env }) =>
     return json({ error: "Konfigurasi Supabase Preview belum lengkap." }, 503);
   }
 
+  let rotatedSessionCookie: string | undefined;
+  const respond = (data: unknown, status = 200) => {
+    const response = json(data, status);
+    if (rotatedSessionCookie) response.headers.set("Set-Cookie", rotatedSessionCookie);
+    return response;
+  };
+
   try {
     const { session, setCookie } = await getCanvaSession(request, env);
-    if (!session) return json({ error: "Hubungkan Canva melalui menu koneksi di Studio terlebih dahulu." }, 401);
+    rotatedSessionCookie = setCookie;
+    if (!session) return respond({ error: "Hubungkan Canva melalui menu koneksi di Studio terlebih dahulu." }, 401);
 
     const identityResponse = await fetch("https://api.canva.com/rest/v1/users/me", {
       headers: { Authorization: `Bearer ${session.accessToken}`, Accept: "application/json" },
@@ -42,13 +50,13 @@ export const onRequestPost: PagesFunction<LinkEnv> = async ({ request, env }) =>
     const ownerUserId = identity.team_user?.user_id;
     const ownerBrandId = identity.team_user?.team_id;
     if (!identityResponse.ok || !ownerUserId || !ownerBrandId) {
-      return json({ error: identity.message || "Identitas akun Canva tidak dapat diverifikasi." }, 502);
+      return respond({ error: identity.message || "Identitas akun Canva tidak dapat diverifikasi." }, 502);
     }
 
     const body = await request.json() as { productionId?: unknown };
     const productionId = typeof body.productionId === "string" ? body.productionId.trim() : "";
     if (!/^[A-Za-z0-9_-]{1,100}$/.test(productionId)) {
-      return json({ error: "Production ID tidak valid." }, 400);
+      return respond({ error: "Production ID tidak valid." }, 400);
     }
 
     const base = env.SUPABASE_URL.trim().replace(/\/$/, "");
@@ -80,12 +88,12 @@ export const onRequestPost: PagesFunction<LinkEnv> = async ({ request, env }) =>
     });
     const updated = await update.json().catch(() => null) as Array<{ id?: string; original_filename?: string }> | null;
     if (!update.ok) {
-      return json({ error: `Supabase gagal menautkan metadata VO (HTTP ${update.status}).` }, 502);
+      return respond({ error: `Supabase gagal menautkan metadata VO (HTTP ${update.status}).` }, 502);
     }
 
     const linked = Array.isArray(updated) ? updated.filter(row => row.id) : [];
     if (!linked.length) {
-      return json({
+      return respond({
         linked: true,
         linkedCount: 0,
         message: "Tidak ada VO dengan metadata kosong yang perlu ditautkan. Aset yang sudah memiliki metadata tidak diubah.",
@@ -108,19 +116,18 @@ export const onRequestPost: PagesFunction<LinkEnv> = async ({ request, env }) =>
     });
     const verifiedRows = await verify.json().catch(() => null) as Array<{ id?: string }> | null;
     if (!verify.ok || !Array.isArray(verifiedRows) || verifiedRows.length < linked.length) {
-      return json({ error: "Metadata kepemilikan telah diperbarui, tetapi verifikasi ulang belum lengkap. Jalankan pemeriksaan kembali sebelum impor Canva." }, 502);
+      return respond({ error: "Metadata kepemilikan telah diperbarui, tetapi verifikasi ulang belum lengkap. Jalankan pemeriksaan kembali sebelum impor Canva." }, 502);
     }
 
-    const response = json({
+    const response = respond({
       linked: true,
       linkedCount: linked.length,
       filenames: linked.map(row => row.original_filename).filter(Boolean),
       ownerVerified: true,
       message: `${linked.length} aset VO berhasil ditautkan ke akun Canva yang terverifikasi.`,
     }, 200);
-    if (setCookie) response.headers.set("Set-Cookie", setCookie);
     return response;
   } catch (error) {
-    return json({ error: error instanceof Error ? error.message : "Aset VO gagal ditautkan ke Canva." }, 502);
+    return respond({ error: error instanceof Error ? error.message : "Aset VO gagal ditautkan ke Canva." }, 502);
   }
 };
