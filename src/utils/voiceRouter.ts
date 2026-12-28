@@ -101,7 +101,7 @@ export function resolveProjectVoice(params: {
 
   const matchingArchetype = STUDIO_VOICE_SHORTLIST.filter(v => v.archetype === archetype);
   const genderCandidates = matchingArchetype.filter(v => v.gender === resolvedGender);
-  const voice = genderCandidates[0] || matchingArchetype[0] || STUDIO_VOICE_SHORTLIST.find(v => v.gender === resolvedGender) || STUDIO_VOICE_SHORTLIST[0];
+  const voice = genderCandidates[0] || STUDIO_VOICE_SHORTLIST.find(v => v.gender === resolvedGender) || matchingArchetype[0] || STUDIO_VOICE_SHORTLIST[0];
   const alternate = chooseAlternate(voice);
   return {
     voice,
