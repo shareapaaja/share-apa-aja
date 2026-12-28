@@ -11,6 +11,7 @@ export interface CategoryVoicePreset {
   archetype: string;
   gender: VoiceGender;
   reason?: string;
+  fallbackCandidateId: string;
 }
 
 export function getCategoryVoicePreset(
@@ -34,11 +35,12 @@ export function getCategoryVoicePreset(
     selectedBy: "main",
     archetype: route.archetype,
     gender: route.resolvedGender,
-    reason: route.reason
+    reason: route.reason,
+    fallbackCandidateId: route.voice.fallbackCandidateId
   };
 }
 
 export function getElevenLabsVoiceById(voiceId: string): { voiceId: string; voiceName: string } | undefined {
   const voice = getStudioVoiceById(voiceId);
-  return voice ? { voiceId: voice.voiceId, voiceName: voice.name } : undefined;
+  return voice ? { voiceId: voice.voiceId, voiceName: voice.name, fallbackCandidateId: voice.fallbackCandidateId } : undefined;
 }
