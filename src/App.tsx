@@ -613,13 +613,14 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
       setError("Preferensi gender tidak dapat diubah setelah VO dibuat. Selesaikan revisi VO terlebih dahulu agar audio lama tidak tertukar dengan Voice ID baru.");
       return;
     }
-    if (nextGender === "manual" && (!nextVoiceId || !STUDIO_VOICE_SHORTLIST.some(voice => voice.voiceId === nextVoiceId))) { setError("Pilih salah satu dari delapan suara yang tersedia."); return; }
+    const manualTarget = nextVoiceId || lockedVoiceId || scenes[0]?.voiceId || STUDIO_VOICE_SHORTLIST[0].voiceId;
+    if (nextGender === "manual" && !STUDIO_VOICE_SHORTLIST.some(voice => voice.voiceId === manualTarget)) { setError("Pilih salah satu dari delapan suara yang tersedia."); return; }
     setPreferredGender(nextGender);
-    if (nextGender === "manual" && nextVoiceId) setLockedVoiceId(nextVoiceId);
+    if (nextGender === "manual") setLockedVoiceId(manualTarget);
     if (nextGender !== "manual") setLockedVoiceId("");
-    const selection: VoiceSelectionState = { mode: nextGender, lockedVoiceId: nextGender === "manual" ? nextVoiceId : undefined };
+    const selection: VoiceSelectionState = { mode: nextGender, lockedVoiceId: nextGender === "manual" ? manualTarget : undefined };
     const route = getCategoryVoicePreset(category, narrativeStyle, idea.title, nextGender === "male" || nextGender === "female" ? nextGender : "auto", script, selection);
-    setScenes(current => current.map(scene => ({ ...scene, voiceId: route.voiceId, voiceName: route.voiceName, mainVoiceId: route.mainVoiceId, mainVoiceName: route.mainVoiceName, altVoiceId: route.altVoiceId, altVoiceName: route.altVoiceName, voiceSelection: "main", status: "pending", errorMessage: undefined })));
+    setScenes(current => current.map(scene => ({ ...scene, voiceId: route.voiceId, voiceName: route.voiceName, mainVoiceId: route.mainVoiceId, mainVoiceName: route.mainVoiceName, altVoiceId: route.altVoiceId, altVoiceName: route.altVoiceName, fallbackCandidateId: route.fallbackCandidateId, voiceSelection: "main", status: "pending", errorMessage: undefined })));
   }
 
   function changeVoice(_sceneId: number, voiceId: string) {
