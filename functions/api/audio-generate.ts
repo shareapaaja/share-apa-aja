@@ -15,25 +15,32 @@ function buildSpeechText(scene:UIScenePayload):string{
  }
  return scene.ttsText.trim();
 }
-type MappedVoiceSettings = { stability:number; style:number; similarityBoost:number; speed:number; profile:"hook"|"warning"|"story"|"cta"|"balanced" };
+type MappedVoiceSettings = { stability:number; profile:"hook"|"warning"|"story"|"cta"|"balanced" };
 function clampUnit(value:number,fallback:number):number{return Number.isFinite(value)?Math.max(0,Math.min(1,value)):fallback;}
 function mapVoiceSettings(scene:UIScenePayload):MappedVoiceSettings{
  const role=(scene.role||scene.narrativeRole||"").toLowerCase();
  const tone=scene.tone||(role==="hook"?"hook":role==="problem"?"warning":role==="payoff"?"cta":role==="explanation"||role==="shift"?"story":"balanced");
- const presets:Record<string,{stability:number;style:number;similarityBoost:number}>={
-  hook:{stability:.35,style:.50,similarityBoost:.75},
-  warning:{stability:.38,style:.45,similarityBoost:.78},
-  story:{stability:.45,style:.35,similarityBoost:.80},
-  cta:{stability:.42,style:.40,similarityBoost:.78},
-  balanced:{stability:.40,style:.42,similarityBoost:.78}
+ const presets:Record<string,{stability:number}>={
+  hook:{stability:.30},
+  warning:{stability:.34},
+  story:{stability:.42},
+  cta:{stability:.36},
+  balanced:{stability:.38}
  };
  const preset=presets[tone]||presets.balanced;
  const stability=clampUnit(scene.recommendedStability??preset.stability,preset.stability);
- const style=clampUnit(scene.recommendedStyle??preset.style,preset.style);
- const similarityBoost=clampUnit(preset.similarityBoost,preset.similarityBoost);
- const requestedSpeed=Math.max(.92,Math.min(1.08,Number(scene.speakingRate)||1));
- const speed=Math.max(.92,Math.min(1.05,Number((requestedSpeed-.01).toFixed(2))));
- return {stability,style,similarityBoost,speed,profile:tone in presets?tone as MappedVoiceSettings["profile"]:"balanced"};
+ return {stability,profile:tone in presets?tone as MappedVoiceSettings["profile"]:"balanced"};
+}
+const V3_AUDIO_TAGS=new Set(["curious","suspenseful","whispers","sighs","laughs","excited","serious","calm","sad","angry","happily","clears throat"]);
+function sanitizeV3AudioTags(text:string):string{
+ let accepted=0;
+ return text.replace(/\[([^\]]+)\]/g,(match,raw:string)=>{
+  const tag=raw.trim().toLowerCase();
+  if(!V3_AUDIO_TAGS.has(tag))return match;
+  if(accepted>=2)return "";
+  accepted+=1;
+  return "["+tag+"]";
+ });
 }
 function durationFromMp3(buffer:ArrayBuffer):number{
  const bytes=new Uint8Array(buffer);let offset=0;
@@ -74,20 +81,19 @@ export const onRequestPost:PagesFunction<Env>=async({request,env})=>{
   const speechText=buildSpeechText(scene);
   if(!speechText)throw new Error("Teks TTS kosong.");
   const pauseAfterSec=Math.max(0,Math.min(3,Number.isFinite(Number(scene.pauseAfterSec))?Number(scene.pauseAfterSec):0));
-  const ssmlSafeText=speechText.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-  const finalSpeechText=pauseAfterSec>0?ssmlSafeText+' <break time="'+pauseAfterSec.toFixed(2)+'s" />':ssmlSafeText;
   const mapped=mapVoiceSettings(scene);
+  const finalSpeechText=sanitizeV3AudioTags(speechText);
   const response=await fetch("https://api.elevenlabs.io/v1/text-to-speech/"+encodeURIComponent(selectedVoice.voiceId)+"?output_format=mp3_44100_128",{
    method:"POST",headers:{"content-type":"application/json","xi-api-key":env.ELEVENLABS_API_KEY},
-   body:JSON.stringify({text:finalSpeechText,model_id:"eleven_multilingual_v2",voice_settings:{stability:mapped.stability,similarity_boost:mapped.similarityBoost,style:mapped.style,use_speaker_boost:true,speed:mapped.speed},apply_text_normalization:"auto"})
+   body:JSON.stringify({text:finalSpeechText,model_id:"eleven_v3",voice_settings:{stability:mapped.stability},apply_text_normalization:"auto"})
   });
   if(!response.ok){const detail=extractError(await response.text());throw new Error("ElevenLabs TTS gagal pada Scene "+scene.sceneId+" (HTTP "+response.status+"): "+detail);}
   const audioBuffer=await response.arrayBuffer();if(!audioBuffer.byteLength)throw new Error("ElevenLabs mengembalikan audio kosong untuk Scene "+scene.sceneId+".");
   const durationMeasurement=measureMp3Duration(audioBuffer);
   const audioDurationSec=durationMeasurement.duration;
-  // The SSML break is part of the returned MP3, so measured audio duration already includes it.
+  // Eleven v3 does not support SSML break tags; pauseAfterSec remains timeline metadata.
   const sceneDurationSec=audioDurationSec;
   const base64=encodeBase64(audioBuffer);
-  return json({scenes:[{sceneId:scene.sceneId,audioDataUrl:"data:audio/mpeg;base64,"+base64,audioMimeType:"audio/mpeg",audioDurationSec,durationMethod:durationMeasurement.method,pauseAfterSec,sceneDurationSec,appliedVoiceSettings:{stability:mapped.stability,style:mapped.style,similarityBoost:mapped.similarityBoost,speed:mapped.speed,profile:mapped.profile}}],totalAudioDurationSec:audioDurationSec,totalTimelineDurationSec:sceneDurationSec,model:"eleven_multilingual_v2",voiceId:selectedVoice.voiceId,voiceName:selectedVoice.voiceName,api:"ElevenLabs Text-to-Speech API",audioFormat:"audio/mpeg",generationMode:"one-scene-per-request",performanceDirection:"voice-settings-mapper-and-ssml-break"});
+  return json({scenes:[{sceneId:scene.sceneId,audioDataUrl:"data:audio/mpeg;base64,"+base64,audioMimeType:"audio/mpeg",audioDurationSec,durationMethod:durationMeasurement.method,pauseAfterSec,sceneDurationSec,appliedVoiceSettings:{stability:mapped.stability,profile:mapped.profile}}],totalAudioDurationSec:audioDurationSec,totalTimelineDurationSec:sceneDurationSec,model:"eleven_v3",voiceId:selectedVoice.voiceId,voiceName:selectedVoice.voiceName,api:"ElevenLabs Text-to-Speech API",audioFormat:"audio/mpeg",generationMode:"one-scene-per-request",performanceDirection:"voice-settings-mapper-and-ssml-break"});
  }catch(error){return json({error:error instanceof Error?error.message:"ElevenLabs TTS gagal menghasilkan audio."},502);}
 };
