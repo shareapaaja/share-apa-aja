@@ -97,14 +97,14 @@ export const onRequestPost:PagesFunction<Env>=async({request,env})=>{
   let response=await fetch(ttsUrl(activeVoiceId),{method:"POST",headers:ttsHeaders,body:ttsBody});
   if(!response.ok){
    const rawErrorBody=await response.text();
-   if(isCommunityVoiceAccessDenied(response.status,rawErrorBody)&&typeof scene.fallbackCandidateId==="string"&&scene.fallbackCandidateId!==activeVoiceId){
+   if(isCommunityVoiceAccessDenied(response.status,rawErrorBody)&&typeof selectedVoice.fallbackCandidateId==="string"&&selectedVoice.fallbackCandidateId!==activeVoiceId){
     // Verify the candidate against this account before any retry. This costs no TTS credits.
-    const verify=await fetch("https://api.elevenlabs.io/v1/voices/"+encodeURIComponent(scene.fallbackCandidateId),{method:"GET",headers:{"xi-api-key":env.ELEVENLABS_API_KEY}});
+    const verify=await fetch("https://api.elevenlabs.io/v1/voices/"+encodeURIComponent(selectedVoice.fallbackCandidateId),{method:"GET",headers:{"xi-api-key":env.ELEVENLABS_API_KEY}});
     let verifiedVoice:any=null;
     if(verify.ok){try{verifiedVoice=await verify.json();}catch{verifiedVoice=null;}}
-    if(verify.ok&&verifiedVoice?.voice_id===scene.fallbackCandidateId&&String(verifiedVoice?.category||"").toLowerCase()==="premade"){
-     const retry=await fetch(ttsUrl(scene.fallbackCandidateId),{method:"POST",headers:ttsHeaders,body:ttsBody});
-     if(retry.ok){response=retry;activeVoiceId=scene.fallbackCandidateId;usedFallbackVoice=true;}
+    if(verify.ok&&verifiedVoice?.voice_id===selectedVoice.fallbackCandidateId&&String(verifiedVoice?.category||"").toLowerCase()==="premade"){
+     const retry=await fetch(ttsUrl(selectedVoice.fallbackCandidateId),{method:"POST",headers:ttsHeaders,body:ttsBody});
+     if(retry.ok){response=retry;activeVoiceId=selectedVoice.fallbackCandidateId;usedFallbackVoice=true;}
      else {const retryDetail=extractError(await retry.text());throw new Error("Voice utama ditolak dan suara cadangan terverifikasi juga gagal (HTTP "+retry.status+"): "+retryDetail);}
     }else{
      throw new Error("Akses Community Voice ditolak, tetapi suara cadangan belum terbukti tersedia sebagai Premade Voice pada akun ini. Tidak ada penggantian suara otomatis.");
