@@ -40,7 +40,7 @@ export function getCategoryVoicePreset(
   };
 }
 
-export function getElevenLabsVoiceById(voiceId: string): { voiceId: string; voiceName: string } | undefined {
+export function getElevenLabsVoiceById(voiceId: string): { voiceId: string; voiceName: string; fallbackCandidateId: string } | undefined {
   const voice = getStudioVoiceById(voiceId);
   return voice ? { voiceId: voice.voiceId, voiceName: voice.name, fallbackCandidateId: voice.fallbackCandidateId } : undefined;
 }
