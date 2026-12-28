@@ -93,6 +93,7 @@ export const onRequestPost:PagesFunction<Env>=async({request,env})=>{
   const ttsHeaders={"content-type":"application/json","xi-api-key":env.ELEVENLABS_API_KEY};
   const ttsBody=JSON.stringify({text:finalSpeechText,model_id:"eleven_v3",voice_settings:{stability:mapped.stability},apply_text_normalization:"auto"});
   let activeVoiceId=selectedVoice.voiceId;
+  let activeVoiceName=selectedVoice.voiceName;
   let usedFallbackVoice=false;
   let response=await fetch(ttsUrl(activeVoiceId),{method:"POST",headers:ttsHeaders,body:ttsBody});
   if(!response.ok){
@@ -104,7 +105,7 @@ export const onRequestPost:PagesFunction<Env>=async({request,env})=>{
     if(verify.ok){try{verifiedVoice=await verify.json();}catch{verifiedVoice=null;}}
     if(verify.ok&&verifiedVoice?.voice_id===selectedVoice.fallbackCandidateId&&String(verifiedVoice?.category||"").toLowerCase()==="premade"){
      const retry=await fetch(ttsUrl(selectedVoice.fallbackCandidateId),{method:"POST",headers:ttsHeaders,body:ttsBody});
-     if(retry.ok){response=retry;activeVoiceId=selectedVoice.fallbackCandidateId;usedFallbackVoice=true;}
+     if(retry.ok){response=retry;activeVoiceId=selectedVoice.fallbackCandidateId;activeVoiceName=cleanText(verifiedVoice?.name,120)||"Premade Voice (fallback)";usedFallbackVoice=true;}
      else {const retryDetail=extractError(await retry.text());throw new Error("Voice utama ditolak dan suara cadangan terverifikasi juga gagal (HTTP "+retry.status+"): "+retryDetail);}
     }else{
      throw new Error("Akses Community Voice ditolak, tetapi suara cadangan belum terbukti tersedia sebagai Premade Voice pada akun ini. Tidak ada penggantian suara otomatis.");
@@ -120,6 +121,6 @@ export const onRequestPost:PagesFunction<Env>=async({request,env})=>{
   // Eleven v3 does not support SSML break tags; pauseAfterSec remains timeline metadata.
   const sceneDurationSec=audioDurationSec;
   const base64=encodeBase64(audioBuffer);
-  return json({scenes:[{sceneId:scene.sceneId,audioDataUrl:"data:audio/mpeg;base64,"+base64,audioMimeType:"audio/mpeg",audioDurationSec,durationMethod:durationMeasurement.method,pauseAfterSec,sceneDurationSec,voiceId:activeVoiceId,voiceName:usedFallbackVoice?"Premade Voice (fallback)":selectedVoice.voiceName,usedFallbackVoice,fallbackReason:usedFallbackVoice?"Akses Community Voice ditolak; suara cadangan Premade telah diverifikasi pada akun ini.":undefined,appliedVoiceSettings:{stability:mapped.stability,profile:mapped.profile}}],totalAudioDurationSec:audioDurationSec,totalTimelineDurationSec:sceneDurationSec,model:"eleven_v3",voiceId:activeVoiceId,voiceName:usedFallbackVoice?"Premade Voice (fallback)":selectedVoice.voiceName,usedFallbackVoice,fallbackReason:usedFallbackVoice?"Akses Community Voice ditolak; suara cadangan Premade telah diverifikasi pada akun ini.":undefined,api:"ElevenLabs Text-to-Speech API",audioFormat:"audio/mpeg",generationMode:"one-scene-per-request",performanceDirection:"eleven-v3-audio-tags-and-stability"});
+  return json({scenes:[{sceneId:scene.sceneId,audioDataUrl:"data:audio/mpeg;base64,"+base64,audioMimeType:"audio/mpeg",audioDurationSec,durationMethod:durationMeasurement.method,pauseAfterSec,sceneDurationSec,voiceId:activeVoiceId,voiceName:activeVoiceName,usedFallbackVoice,fallbackReason:usedFallbackVoice?"Akses Community Voice ditolak; suara cadangan Premade telah diverifikasi pada akun ini.":undefined,appliedVoiceSettings:{stability:mapped.stability,profile:mapped.profile}}],totalAudioDurationSec:audioDurationSec,totalTimelineDurationSec:sceneDurationSec,model:"eleven_v3",voiceId:activeVoiceId,voiceName:usedFallbackVoice?"Premade Voice (fallback)":selectedVoice.voiceName,usedFallbackVoice,fallbackReason:usedFallbackVoice?"Akses Community Voice ditolak; suara cadangan Premade telah diverifikasi pada akun ini.":undefined,api:"ElevenLabs Text-to-Speech API",audioFormat:"audio/mpeg",generationMode:"one-scene-per-request",performanceDirection:"eleven-v3-audio-tags-and-stability"});
  }catch(error){return json({error:error instanceof Error?error.message:"ElevenLabs TTS gagal menghasilkan audio."},502);}
 };
