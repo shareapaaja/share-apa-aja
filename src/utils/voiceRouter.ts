@@ -17,7 +17,7 @@ export const STUDIO_VOICE_SHORTLIST: ShortlistVoice[] = [
   { name: "Faishol", voiceId: "V82LXkrF32ESd9TKtMnO", gender: "male", archetype: "reflective", fallbackCandidateId: "nPczCjzI2devNBz1zQrb", description: "Bariton tenang dan berwibawa untuk motivasi, alam, dan seni." },
   { name: "Mahaputra", voiceId: "v70fYBHUOrHA3AKIBjPq", gender: "male", archetype: "educator", fallbackCandidateId: "pNInz6obpgDQGcFmaJgB", description: "Formal, stabil, dan informatif untuk berita, fakta, dan tutorial." },
   { name: "Kalila", voiceId: "Vlt4jqnoS3W7eyQdofEJ", gender: "female", archetype: "investigative", fallbackCandidateId: "EXAVITQu4vr4xnSDxMaL", description: "Jernih, tenang, dan berwibawa untuk dokumenter, kesehatan, dan analisis." },
-  { name: "Afifah", voiceId: "fm3HqGDlo86gevNn5sMj", gender: "female", archetype: "storyteller", fallbackCandidateId: "XB0fDUnXU5powFXDhCwa", description: "Ramah, segar, dan natural untuk explainer, fesyen, dan gaya hidup." },
+  { name: "Afifah", voiceId: "fm3HqGDlo86gevNn5sMj", gender: "female", archetype: "storyteller", fallbackCandidateId: "bGaKvR4THReUZODDdyNB", description: "Ramah, hangat, dan natural untuk storytelling, explainer, fesyen, dan gaya hidup." },
   { name: "Serena", voiceId: "fpsPI3vlnQ0anCTPiHk5", gender: "female", archetype: "reflective", fallbackCandidateId: "XrExE9yKIg1WjnnlVkGX", description: "Hangat, lembut, dan menyentuh untuk motivasi dan refleksi." },
   { name: "Irma", voiceId: "NDafJhAiP86TdSmualT9", gender: "female", archetype: "educator", fallbackCandidateId: "EXAVITQu4vr4xnSDxMaL", description: "Pelafalan hati-hati dan bertempo jelas untuk tutorial dan edukasi." }
 ];
