@@ -1,4 +1,4 @@
-import { getStudioVoiceById, selectVoiceByNarrative, type PreferredVoiceGender } from "./utils/voiceRouter";
+import { getStudioVoiceById, selectVoiceByNarrative, resolveProjectVoice, type VoiceSelectionState, type VoiceGender } from "./utils/voiceRouter";
 
 export interface CategoryVoicePreset {
   voiceId: string;
@@ -9,16 +9,21 @@ export interface CategoryVoicePreset {
   mainVoiceName: string;
   selectedBy: "main" | "alternate";
   archetype: string;
-  gender: "male" | "female";
+  gender: VoiceGender;
+  reason?: string;
 }
 
 export function getCategoryVoicePreset(
   category: string,
   narrativeStyle = "Natural",
-  _ideaTitle = "",
-  preferredGender: PreferredVoiceGender = "auto"
+  ideaTitle = "",
+  preferredGender: VoiceGender | "auto" = "auto",
+  fullScriptText = "",
+  selectionState?: VoiceSelectionState
 ): CategoryVoicePreset {
-  const route = selectVoiceByNarrative({ category, narrativeStyle, preferredGender });
+  const route = selectionState
+    ? resolveProjectVoice({ category, narrativeStyle, fullScriptText: fullScriptText || ideaTitle, selectionState })
+    : selectVoiceByNarrative({ category, narrativeStyle, preferredGender, scriptText: fullScriptText || ideaTitle });
   return {
     voiceId: route.voice.voiceId,
     voiceName: route.voice.name,
@@ -28,7 +33,8 @@ export function getCategoryVoicePreset(
     mainVoiceName: route.voice.name,
     selectedBy: "main",
     archetype: route.archetype,
-    gender: route.resolvedGender
+    gender: route.resolvedGender,
+    reason: route.reason
   };
 }
 
