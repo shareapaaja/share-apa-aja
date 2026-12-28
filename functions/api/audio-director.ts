@@ -175,6 +175,7 @@ export const onRequestPost: PagesFunction<Env> = async ({request,env}) => {
  let body:any;try{body=await request.json()}catch{return json({error:"JSON permintaan tidak valid."},400)}
  const script=typeof body?.script==="string"?body.script:"";if(!script.trim()||script.length>22000)return json({error:"Naskah kosong atau melebihi 22.000 karakter."},400);
  const category=clean(body?.category,100)||"Umum", narrativeStyle=clean(body?.narrativeStyle,100)||"Natural";
+ const preferredGender: "male" | "female" | "auto" = body?.preferredGender === "male" || body?.preferredGender === "female" ? body.preferredGender : "auto";
  const sentences=splitSentences(script);if(!sentences.length)return json({error:"Tidak ditemukan kalimat yang dapat diproses."},422);
  const chunks=groupSentences(sentences);
  const sourceScenes=chunks.map((displayText,i)=>({sceneId:i+1,displayText,sentences:splitSentences(displayText),role:voiceRole(i,chunks.length),roleGuidance:ROLE_GUIDANCE[voiceRole(i,chunks.length)]}));
@@ -191,6 +192,8 @@ KAMUS FONETIK OTOMATIS KHUSUS ttsText:
 6. Aturan fonetik hanya berlaku pada ttsText. displayText dan sourceText wajib identik karakter demi karakter dengan naskah input.
 7. ttsText tidak boleh mengubah makna, menambah/menghapus klaim, atau membuat transliterasi berlebihan. sentenceDirections.text jika digabung wajib sama persis dengan ttsText scene.
 ARAHAN SUARA:
+- Studio memakai Eleven v3. Tambahkan maksimal dua audio tag singkat per scene hanya jika benar-benar membantu delivery; tag harus berada di ttsText / sentenceDirections.text, bukan displayText atau sourceText.
+- Audio tag yang diizinkan: [curious], [suspenseful], [whispers], [sighs], [laughs], [excited], [serious], [calm], [sad], [angry], [happily], [clears throat]. Jangan memaksakan tag pada narasi fakta yang netral, jangan membuat tag baru, dan jangan mengubah makna.
 - Buat arahan bahasa Inggris yang spesifik untuk setiap kalimat: emosi, tempo, pitch/intonasi, penekanan, jeda alami.
 - Gunakan speech metadata style untuk arahan performa; jeda sesaat boleh ditandai di ttsText dengan tanda baca atau tag <short pause>/<long pause> bila benar-benar diperlukan.
 - RATE OTOMATIS BERDASARKAN KATEGORI (speakingRate):
@@ -228,7 +231,7 @@ ARAHAN SUARA:
   Backend menghitung pitch deterministik berdasarkan kategori dan role. Jangan gunakan pitch dari model sebagai otoritas.
 - speakingRate angka 0.85–1.15; pitch natural/low/slightly-high sebagai petunjuk tekstual.
 - pauseAfterSec angka 0.2–1.2 untuk jeda antar-scene (bukan jeda internal).
-- voiceId dan voiceName harus mengikuti pasangan suara ElevenLabs dari CATEGORY_VOICE_PRESETS berdasarkan kategori, gaya narasi, dan judul ide. Backend memilih suara secara deterministik untuk seluruh scene dalam satu video; jangan memilih suara lain.
+- Jangan menentukan Voice ID sendiri. Backend Voice Router menetapkan voiceId dan voiceName dari delapan suara Indonesia berdasarkan kategori, gaya narasi, dan preferensi gender pengguna. Semua scene dalam satu proyek memakai satu pasangan suara yang konsisten.
 FORMAT OUTPUT WAJIB:
 {"scenes":[{"sceneId":1,"role":"hook","displayText":"teks sumber persis","ttsText":"teks fonetik untuk dibaca","voiceId":"ElevenLabsVoiceId","voiceName":"Nama Suara","voice_direction":"arahan umum scene","deliveryStyle":"gaya","emotion":"curious","speakingRate":1.0,"pitch":"natural","pauseAfterSec":0.45,"sentenceDirections":[{"sourceText":"kalimat sumber persis","text":"kalimat fonetik untuk TTS","voice_direction":"arahan bahasa Inggris khusus kalimat","deliveryStyle":"gaya kalimat","emotion":"curious","speakingRate":1.0,"pitch":"natural"}],"needsReview":false,"reviewNotes":[]}]}
 Setiap scene maksimal dua kalimat. Satu sentenceDirections untuk setiap kalimat sumber. Jangan menulis prosa di luar JSON. Jika pelafalan tidak pasti, pertahankan kata asli dan tandai needsReview=true beserta reviewNotes.`;
@@ -273,8 +276,8 @@ Setiap scene maksimal dua kalimat. Satu sentenceDirections untuk setiap kalimat 
   if(hasUnsupportedSymbols)reviewNotes.push("Masih ada simbol garis miring atau ampersand pada ttsText.");
   if(Boolean(tag.needsReview)&&reviewNotes.length===0)reviewNotes.push("Gemma menandai pelafalan scene ini perlu diperiksa.");
   reviewNotes.splice(5);
-  const voicePreset=getCategoryVoicePreset(category,narrativeStyle,clean(body?.ideaTitle,200));
-  return {sceneId:source.sceneId,role:source.role,tone,recommendedStability:sceneVoiceFormat.recommendedStability,recommendedStyle:sceneVoiceFormat.recommendedStyle,sentenceCount:source.sentences.length,displayText:source.displayText,ttsText,voiceId:voicePreset.voiceId,voiceName:voicePreset.voiceName,voiceSelection:voicePreset.selectedBy,altVoiceId:voicePreset.altVoiceId,altVoiceName:voicePreset.altVoiceName,voice_direction:clean(tag.voice_direction,700)||fallbackDirection(category,narrativeStyle,source.role,emotion),deliveryStyle:clean(tag.deliveryStyle,240)||"natural, expressive Indonesian narration",emotion,speakingRate:calculateSpeakingRate(category,source.role,source.displayText),pitch:calculatePitch(category,source.role),pauseAfterSec:Math.max(.2,Math.min(1.2,Number(tag.pauseAfterSec)||.45)),sentenceDirections:normalizedDirections,needsReview,reviewNotes};
+  const voicePreset=getCategoryVoicePreset(category,narrativeStyle,clean(body?.ideaTitle,200),preferredGender);
+  return {sceneId:source.sceneId,role:source.role,tone,recommendedStability:sceneVoiceFormat.recommendedStability,recommendedStyle:sceneVoiceFormat.recommendedStyle,sentenceCount:source.sentences.length,displayText:source.displayText,ttsText,voiceId:voicePreset.voiceId,voiceName:voicePreset.voiceName,voiceArchetype:voicePreset.archetype,voiceGender:voicePreset.gender,voiceSelection:voicePreset.selectedBy,altVoiceId:voicePreset.altVoiceId,altVoiceName:voicePreset.altVoiceName,voice_direction:clean(tag.voice_direction,700)||fallbackDirection(category,narrativeStyle,source.role,emotion),deliveryStyle:clean(tag.deliveryStyle,240)||"natural, expressive Indonesian narration",emotion,speakingRate:calculateSpeakingRate(category,source.role,source.displayText),pitch:calculatePitch(category,source.role),pauseAfterSec:Math.max(.2,Math.min(1.2,Number(tag.pauseAfterSec)||.45)),sentenceDirections:normalizedDirections,needsReview,reviewNotes};
  });
  if(scenes.some((s:any)=>s.sentenceDirections.length>2))return json({error:"Validasi gagal: maksimal dua kalimat per scene."},500);
  const oversizedScene=scenes.find((s:any)=>s.ttsText.length>1800);
