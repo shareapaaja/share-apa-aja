@@ -685,7 +685,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
             throw new Error(payload.error || `ElevenLabs TTS belum berhasil membuat audio untuk Scene ${sceneId}.`);
           }
           const rendered = payload.scenes[0];
-          setScenes(current => current.map(item => item.sceneId === sceneId ? { ...item, ...rendered, storageAssetId: undefined, status: "ready", errorMessage: undefined } : item));
+          setScenes(current => current.map(item => item.sceneId === sceneId ? { ...item, ...rendered, needsReview: Boolean(rendered.usedFallbackVoice) || item.needsReview, reviewNotes: rendered.usedFallbackVoice ? [...(item.reviewNotes || []), "Suara cadangan Premade digunakan setelah penolakan akses Community Voice. Dengarkan dan konfirmasi suara ini."] : item.reviewNotes, reviewAcknowledged: false, storageAssetId: undefined, status: "ready", errorMessage: undefined } : item));
           return true;
         } catch (reason) {
           lastMessage = reason instanceof Error ? reason.message : `Gagal membuat audio Scene ${sceneId}.`;
