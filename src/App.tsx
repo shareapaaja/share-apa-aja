@@ -5,6 +5,7 @@ import { renderDerivedAudioMix } from "./utils/audioMixEngine";
 import { autoMatchProductionAssets, type LibraryAssetItem } from "./utils/assetTagMatcher";
 import { Phase5TimelineEditor } from "./components/Phase5TimelineEditor";
 import { Phase4VisualStudio } from "./components/Phase4VisualStudio";
+import { getCategoryVoicePreset } from "./categoryVoicePresets";
 
 type Page = "home" | "ideas" | "story" | "library" | "voice" | "director";
 type Category = { slug: string; name: string; icon: string; description: string; coverage: string };
@@ -541,7 +542,7 @@ function StoryEngine({ idea, initialRecord, onBack, onHome, onLibrary, onVoice }
 
 
 
-type VoiceScene = { tone?: "hook" | "warning" | "story" | "cta"; recommendedStability?: number; recommendedStyle?: number; sceneId: number; sentenceCount: number; role: string; displayText: string; ttsText: string; voiceName: string; voiceId: string; mainVoiceId: string; mainVoiceName: string; altVoiceId: string; altVoiceName: string; voiceSelection?: "main" | "alternate"; emotion: string; deliveryStyle: string; voice_direction: string; narrativeRole?: string; speakingRate: number; pitch: string; pauseAfterSec: number; needsReview?: boolean; reviewNotes?: string[]; reviewAcknowledged?: boolean; durationMethod?: string; sentenceDirections?: Array<{ sourceText: string; text: string; voice_direction?: string; deliveryStyle?: string; emotion?: string; speakingRate?: number; pitch?: string }>; appliedVoiceSettings?: { stability: number; style: number; similarityBoost: number; speed: number; profile: string }; audioDataUrl?: string; audioDurationSec?: number; sceneDurationSec?: number; storageAssetId?: string; status?: string; errorMessage?: string };
+type VoiceScene = { tone?: "hook" | "warning" | "story" | "cta"; recommendedStability?: number; recommendedStyle?: number; sceneId: number; sentenceCount: number; role: string; displayText: string; ttsText: string; voiceName: string; voiceId: string; mainVoiceId: string; mainVoiceName: string; altVoiceId: string; altVoiceName: string; voiceSelection?: "main" | "alternate"; emotion: string; deliveryStyle: string; voice_direction: string; narrativeRole?: string; speakingRate: number; pitch: string; pauseAfterSec: number; needsReview?: boolean; reviewNotes?: string[]; reviewAcknowledged?: boolean; durationMethod?: string; sentenceDirections?: Array<{ sourceText: string; text: string; voice_direction?: string; deliveryStyle?: string; emotion?: string; speakingRate?: number; pitch?: string }>; appliedVoiceSettings?: { stability: number; profile: string }; audioDataUrl?: string; audioDurationSec?: number; sceneDurationSec?: number; storageAssetId?: string; status?: string; errorMessage?: string };
 function formatDuration(seconds: number): string {
   const safe = Math.max(0, Math.round(seconds));
   const minutes = Math.floor(safe / 60);
@@ -550,6 +551,7 @@ function formatDuration(seconds: number): string {
 }
 function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack, onHome, onDirector }: { script: string; duration: number; idea: Idea; category: string; narrativeStyle: string; onBack: () => void; onHome: () => void; onDirector: (script: string, duration: number, audioTimeline: VoiceScene[]) => void }) {
   const [scenes, setScenes] = useState<VoiceScene[]>([]);
+  const [preferredGender, setPreferredGender] = useState<"male" | "female" | "auto">("auto");
   const [activeSceneId, setActiveSceneId] = useState(1);
   const [isDirecting, setIsDirecting] = useState(false);
   const [isGeneratingAll, setIsGeneratingAll] = useState(false);
@@ -599,6 +601,16 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
     return payload.assetId;
   }
 
+  function changePreferredGender(nextGender: "male" | "female" | "auto") {
+    if (scenes.some(scene => Boolean(scene.audioDataUrl))) {
+      setError("Preferensi gender tidak dapat diubah setelah VO dibuat. Selesaikan revisi VO terlebih dahulu agar audio lama tidak tertukar dengan Voice ID baru.");
+      return;
+    }
+    setPreferredGender(nextGender);
+    const route = getCategoryVoicePreset(category, narrativeStyle, idea.title, nextGender);
+    setScenes(current => current.map(scene => ({ ...scene, voiceId: route.voiceId, voiceName: route.voiceName, mainVoiceId: route.mainVoiceId, mainVoiceName: route.mainVoiceName, altVoiceId: route.altVoiceId, altVoiceName: route.altVoiceName, voiceSelection: "main", status: "pending", errorMessage: undefined })));
+  }
+
   function changeVoice(sceneId: number, voiceId: string) {
     setApproved(false);
     setScenes(current => current.map(item => {
@@ -612,7 +624,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
   async function directScenes() {
     if (isDirecting || isGeneratingAll || !script.trim()) return;
     setIsDirecting(true); setError(""); setApproved(false);
-    try {      const response = await fetch("/api/audio-director", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ script, ideaTitle: idea.title, category, narrativeStyle }) });
+    try {      const response = await fetch("/api/audio-director", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ script, ideaTitle: idea.title, category, narrativeStyle, preferredGender }) });
       const payload = await response.json() as { scenes?: VoiceScene[]; error?: string; integrityVerified?: boolean };
       if (!response.ok || !Array.isArray(payload.scenes) || !payload.scenes.length || !payload.integrityVerified) throw new Error(payload.error || "AI Audio Director belum menghasilkan pemecahan scene yang valid.");
       setScenes(payload.scenes.map(scene => ({ ...scene, status: "pending", reviewAcknowledged: false })));
@@ -662,7 +674,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
               speakingRate: scene.speakingRate, pitch: scene.pitch, sentenceDirections: scene.sentenceDirections
             }] })
           });
-          const payload = await response.json() as { scenes?: Array<{ sceneId: number; audioDataUrl: string; audioDurationSec: number; sceneDurationSec: number; appliedVoiceSettings?: { stability: number; style: number; similarityBoost: number; speed: number; profile: string } }>; error?: string };
+          const payload = await response.json() as { scenes?: Array<{ sceneId: number; audioDataUrl: string; audioDurationSec: number; sceneDurationSec: number; appliedVoiceSettings?: { stability: number; profile: string } }>; error?: string };
           if (!response.ok || !Array.isArray(payload.scenes) || !payload.scenes.length) {
             throw new Error(payload.error || `ElevenLabs TTS belum berhasil membuat audio untuk Scene ${sceneId}.`);
           }
@@ -800,10 +812,10 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
         <button className="button-primary" onClick={linkStoredVoToCanva} disabled={isBusy}>{isLinkingStoredVo ? "Memverifikasi akun Canva..." : "Tautkan VO tersimpan ke Canva"}</button>
       </section>
       <section className="voice-steps voice-pipeline"><article><b>3A</b><strong>AI Audio Director</strong><span>Pemecahan 1–2 kalimat dan arahan baca per scene.</span></article><article><b>3B</b><strong>ElevenLabs TTS</strong><span>Render scene satu per satu secara otomatis setelah scene sebelumnya selesai.</span></article><article><b>3C</b><strong>Precision Duration</strong><span>Ukur durasi dari data MP3 aktual.</span></article></section>
-      <section className="voice-action-panel voice-director-card"><div><span className="eyebrow">STEP 3A · SCENE & DELIVERY PLAN</span><h2>{scenes.length ? scenes.length + " scene siap diperiksa" : "Siapkan arahan suara"}</h2><p>Pemotongan hanya pada titik atau tanda tanya. Tidak memotong klausa, tidak menulis ulang naskah.</p></div><button className="button-primary" onClick={directScenes} disabled={isDirecting || isBusy}>{isDirecting ? "Gemma sedang menganalisis..." : scenes.length ? "Analisis ulang scene ↻" : "Buat pembagian scene ✦"}</button></section>
+      <section className="voice-action-panel voice-director-card"><div><span className="eyebrow">STEP 3A · SCENE & DELIVERY PLAN</span><h2>{scenes.length ? scenes.length + " scene siap diperiksa" : "Siapkan arahan suara"}</h2><p>Pemotongan hanya pada titik atau tanda tanya. Tidak memotong klausa, tidak menulis ulang naskah.</p><label className="voice-picker"><span>GENDER PEMBACA</span><select value={preferredGender} onChange={event => changePreferredGender(event.target.value as "male" | "female" | "auto")} disabled={isBusy || scenes.some(scene => Boolean(scene.audioDataUrl))}><option value="auto">Auto · Sesuai kategori</option><option value="male">Pria</option><option value="female">Wanita</option></select></label><small>Voice Router memilih satu suara konsisten untuk semua scene berdasarkan mood, kategori, gaya narasi, dan gender ini.</small></div><button className="button-primary" onClick={directScenes} disabled={isDirecting || isBusy}>{isDirecting ? "Gemma sedang menganalisis..." : scenes.length ? "Analisis ulang scene ↻" : "Buat pembagian scene ✦"}</button></section>
       {error && <div className="voice-error" role="alert" style={{ whiteSpace: "pre-line" }}>{error}</div>}
       {scenes.length > 0 && <>
-        <section className="voice-action-panel voice-tts-panel voice-render-card"><div><span className="eyebrow">STEP 3B · ELEVENLABS TTS</span><h2>Generate seluruh voice-over</h2><p>Satu tombol menjalankan antrean otomatis satu per satu dengan jeda 10 detik antar-scene. Jika ElevenLabs mengirim HTTP 429, sistem mengikuti waktu retry dari server lalu mencoba ulang scene yang sama. Scene yang sudah berhasil tidak dibuat ulang. Model: eleven_multilingual_v2. Peran, arahan scene, dan arahan per kalimat dirangkum menjadi satu profil voice settings per scene; rate diterapkan melalui speed; jeda SSML dimasukkan ke file audio. Multilingual v2 tidak memberi kontrol pitch langsung, sehingga karakter pitch mengikuti Voice ID.</p></div></section>
+        <section className="voice-action-panel voice-tts-panel voice-render-card"><div><span className="eyebrow">STEP 3B · ELEVENLABS TTS</span><h2>Generate seluruh voice-over</h2><p>Satu tombol menjalankan antrean otomatis satu per satu dengan jeda 10 detik antar-scene. Jika ElevenLabs mengirim HTTP 429, sistem mengikuti waktu retry dari server lalu mencoba ulang scene yang sama. Scene yang sudah berhasil tidak dibuat ulang. Model: eleven_v3. Voice Router mencocokkan mood narasi dengan suara Indonesia; arahan ekspresif memakai audio tags. Model v3 mendukung pengaturan stability, tetapi tidak mendukung speed, speaker boost, atau SSML break; jeda antar-scene tetap diatur pada timeline.</p></div></section>
         <section className="voice-summary voice-metrics"><div><strong>{scenes.length}</strong><span>SCENE</span></div><div><strong>{scenes.filter(scene => Boolean(scene.storageAssetId)).length}/{scenes.length}</strong><span>TERSIMPAN</span></div><div><strong>{totalAudio.toFixed(2)}s</strong><span>DURASI VO</span></div></section>
         <section className="voice-batch-actions voice-sticky-actions voice-control-dock">
           <button className="button-primary" onClick={generateAllVo} disabled={isBusy || audioGeneratedReady}>{isGeneratingAll ? "Sedang generate semua VO..." : audioGeneratedReady ? "Semua VO berhasil dibuat ✓" : scenes.some(scene => scene.audioDataUrl) ? "Lanjutkan Generate VO yang belum selesai" : "Generate Semua VO ♫"}</button>
@@ -821,7 +833,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
           <p className="voice-scene-text">{scene.displayText}</p>
           <div className="voice-compact-row"><strong>{scene.voiceName}</strong><span>· {scene.role || scene.narrativeRole || "scene"}</span><span>· {scene.emotion || "natural"}</span><span>· {scene.speakingRate.toFixed(2)}×</span><details className="voice-settings-drawer"><summary>Atur Suara</summary><div className="voice-settings-content">
             <label className="voice-picker"><span>TOKOH SUARA</span><select value={scene.voiceId} onChange={event => changeVoice(scene.sceneId, event.target.value)} disabled={isBusy || approved}><option value={scene.mainVoiceId}>{scene.mainVoiceName} · Utama</option><option value={scene.altVoiceId}>{scene.altVoiceName} · Alternatif</option></select></label>
-            <div className="voice-delivery"><span>PERAN: {scene.role || scene.narrativeRole || "scene"}</span><span>ARAHAN: {scene.voice_direction}</span><span>GAYA: {scene.deliveryStyle}</span><span>RATE: {scene.speakingRate.toFixed(2)}×</span><span>PITCH: mengikuti karakter Voice ID (tanpa kontrol langsung)</span>{scene.appliedVoiceSettings && <span>VOICE SETTINGS: {scene.appliedVoiceSettings.profile} · stability {scene.appliedVoiceSettings.stability.toFixed(2)} · style {scene.appliedVoiceSettings.style.toFixed(2)} · speed {scene.appliedVoiceSettings.speed.toFixed(2)}</span>}<span>VOICE: {scene.voiceName}</span><span>JEDA: {scene.pauseAfterSec.toFixed(2)}s</span></div>
+            <div className="voice-delivery"><span>PERAN: {scene.role || scene.narrativeRole || "scene"}</span><span>ARAHAN: {scene.voice_direction}</span><span>GAYA: {scene.deliveryStyle}</span><span>RATE: {scene.speakingRate.toFixed(2)}×</span><span>PITCH: mengikuti karakter Voice ID (tanpa kontrol langsung)</span>{scene.appliedVoiceSettings && <span>VOICE SETTINGS: Eleven v3 · {scene.appliedVoiceSettings.profile} · stability {scene.appliedVoiceSettings.stability.toFixed(2)}</span>}<span>VOICE: {scene.voiceName}</span><span>JEDA: {scene.pauseAfterSec.toFixed(2)}s</span></div>
             <details className="voice-json-details"><summary>Lihat JSON lengkap untuk ElevenLabs TTS</summary><pre>{JSON.stringify({ ...scene, audioDataUrl: undefined }, null, 2)}</pre></details>
           </div></details></div>
           {scene.needsReview && <><div className="voice-error">Perlu pemeriksaan fonetik: {(scene.reviewNotes || []).join(" · ") || "Dengarkan hasil audio untuk memastikan pelafalan istilah."}</div><label className="voice-review-ack"><input type="checkbox" checked={Boolean(scene.reviewAcknowledged)} onChange={event => { setApproved(false); setScenes(current => current.map(item => item.sceneId === scene.sceneId ? { ...item, reviewAcknowledged: event.target.checked } : item)); }} disabled={!scene.audioDataUrl || isBusy || approved} /><span>Saya sudah mendengarkan dan memeriksa pelafalan scene ini.</span></label></>}
