@@ -557,7 +557,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
   const [voiceSelectionLoaded, setVoiceSelectionLoaded] = useState(false);
   const voiceSelection: VoiceSelectionState = { mode: preferredGender, lockedVoiceId: preferredVoiceId() };
   function preferredVoiceId(): string | undefined { return preferredGender === "manual" ? lockedVoiceId : undefined; }
-  useEffect(() => { let active = true; void loadWorkspace<VoiceSelectionState>("voice-selection:" + idea.id).then(saved => { if (!active || !saved) return; setPreferredGender(saved.mode); setLockedVoiceId(saved.lockedVoiceId || ""); }).catch(() => {}).finally(() => { if (active) setVoiceSelectionLoaded(true); }); return () => { active = false; }; }, [idea.id]);
+  useEffect(() => { let active = true; void loadWorkspace<VoiceSelectionState>("voice-selection:" + idea.id).then(saved => { if (!active || !saved) return; const savedManualVoiceIsValid = saved.mode !== "manual" || STUDIO_VOICE_SHORTLIST.some(voice => voice.voiceId === saved.lockedVoiceId); if (!savedManualVoiceIsValid) { setPreferredGender("auto"); setLockedVoiceId(""); return; } setPreferredGender(saved.mode); setLockedVoiceId(saved.lockedVoiceId || ""); }).catch(() => {}).finally(() => { if (active) setVoiceSelectionLoaded(true); }); return () => { active = false; }; }, [idea.id]);
   useEffect(() => { if (voiceSelectionLoaded) void saveWorkspace("voice-selection:" + idea.id, voiceSelection).catch(() => setError("Preferensi suara proyek gagal disimpan. Jangan tutup tab sebelum mencoba lagi.")); }, [voiceSelectionLoaded, idea.id, preferredGender, lockedVoiceId]);
   const [activeSceneId, setActiveSceneId] = useState(1);
   const [isDirecting, setIsDirecting] = useState(false);
@@ -614,7 +614,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
       return;
     }
     const manualTarget = nextVoiceId || lockedVoiceId || scenes[0]?.voiceId || STUDIO_VOICE_SHORTLIST[0].voiceId;
-    if (nextGender === "manual" && !STUDIO_VOICE_SHORTLIST.some(voice => voice.voiceId === manualTarget)) { setError("Pilih salah satu dari delapan suara yang tersedia."); return; }
+    if (nextGender === "manual" && !STUDIO_VOICE_SHORTLIST.some(voice => voice.voiceId === manualTarget)) { setError("Pilih salah satu dari 20 suara favorit yang tersedia."); return; }
     setPreferredGender(nextGender);
     if (nextGender === "manual") setLockedVoiceId(manualTarget);
     if (nextGender !== "manual") setLockedVoiceId("");
