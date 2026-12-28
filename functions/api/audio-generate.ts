@@ -20,13 +20,7 @@ function clampUnit(value:number,fallback:number):number{return Number.isFinite(v
 function mapVoiceSettings(scene:UIScenePayload):MappedVoiceSettings{
  const role=(scene.role||scene.narrativeRole||"").toLowerCase();
  const tone=scene.tone||(role==="hook"?"hook":role==="problem"?"warning":role==="payoff"?"cta":role==="explanation"||role==="shift"?"story":"balanced");
- const presets:Record<string,{stability:number}>={
-  hook:{stability:.30},
-  warning:{stability:.34},
-  story:{stability:.42},
-  cta:{stability:.36},
-  balanced:{stability:.38}
- };
+ const presets:Record<string,{stability:number}>={hook:{stability:.30},warning:{stability:.34},story:{stability:.42},cta:{stability:.36},balanced:{stability:.38}};
  const preset=presets[tone]||presets.balanced;
  const stability=clampUnit(scene.recommendedStability??preset.stability,preset.stability);
  return {stability,profile:tone in presets?tone as MappedVoiceSettings["profile"]:"balanced"};
@@ -66,12 +60,6 @@ function measureMp3Duration(buffer:ArrayBuffer):{duration:number;method:"mp3-fra
 }
 function encodeBase64(buffer:ArrayBuffer):string{const bytes=new Uint8Array(buffer);let binary="";const chunkSize=0x8000;for(let i=0;i<bytes.length;i+=chunkSize)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+chunkSize,bytes.length)));return btoa(binary);}
 function extractError(payload:string):string{try{const data=JSON.parse(payload);return cleanText(data?.detail?.message||data?.detail||data?.message||data?.error,payload.length?500:120)||payload.slice(0,500);}catch{return payload.slice(0,500);}}
-function isCommunityVoiceAccessDenied(status:number,rawErrorBody:string):boolean{
- if(status===401||status===429||status>=500)return false;
- if(status!==400&&status!==402&&status!==403)return false;
- const body=rawErrorBody.toLowerCase();
- return body.includes("voice_not_found")||body.includes("library_voice")||body.includes("paid_plan_required")||body.includes("not permitted to use this voice")||body.includes("subscription")||body.includes("voice is not available");
-}
 export const onRequestPost:PagesFunction<Env>=async({request,env})=>{
  const origin=request.headers.get("Origin");if(origin&&new URL(origin).host!==new URL(request.url).host)return json({error:"Origin tidak diizinkan."},403);
  if(!env.ELEVENLABS_API_KEY)return json({error:"Secret ELEVENLABS_API_KEY belum dipasang pada Cloudflare Pages Preview."},503);
@@ -82,7 +70,7 @@ export const onRequestPost:PagesFunction<Env>=async({request,env})=>{
  if(!Number.isInteger(scene.sceneId)||typeof scene.displayText!=="string"||!scene.displayText.trim()||typeof scene.ttsText!=="string"||!scene.ttsText.trim()||scene.ttsText.length>1800)return json({error:"Scene tidak memiliki displayText/ttsText valid atau melebihi 1.800 karakter."},400);
  if(!Array.isArray(scene.sentenceDirections)||!scene.sentenceDirections.length)return json({error:"Arahan fonetik per kalimat tidak tersedia. Jalankan ulang Step 3A sebelum membuat audio."},400);
  const selectedVoice=typeof scene.voiceId==="string"?getElevenLabsVoiceById(scene.voiceId):undefined;
- if(!selectedVoice)return json({error:"Voice ID tidak dikenal atau tidak termasuk preset ElevenLabs Share Apa Aja."},400);
+ if(!selectedVoice)return json({error:"Voice ID tidak dikenal atau tidak termasuk 20 voice favorit ElevenLabs Share Apa Aja."},400);
  try{
   const speechText=buildSpeechText(scene);
   if(!speechText)throw new Error("Teks TTS kosong.");
@@ -92,35 +80,16 @@ export const onRequestPost:PagesFunction<Env>=async({request,env})=>{
   const ttsUrl=(voiceId:string)=>"https://api.elevenlabs.io/v1/text-to-speech/"+encodeURIComponent(voiceId)+"?output_format=mp3_44100_128";
   const ttsHeaders={"content-type":"application/json","xi-api-key":env.ELEVENLABS_API_KEY};
   const ttsBody=JSON.stringify({text:finalSpeechText,model_id:"eleven_v3",voice_settings:{stability:mapped.stability},apply_text_normalization:"auto"});
-  let activeVoiceId=selectedVoice.voiceId;
-  let activeVoiceName=selectedVoice.voiceName;
-  let usedFallbackVoice=false;
-  let response=await fetch(ttsUrl(activeVoiceId),{method:"POST",headers:ttsHeaders,body:ttsBody});
+  const response=await fetch(ttsUrl(selectedVoice.voiceId),{method:"POST",headers:ttsHeaders,body:ttsBody});
   if(!response.ok){
-   const rawErrorBody=await response.text();
-   if(isCommunityVoiceAccessDenied(response.status,rawErrorBody)&&typeof selectedVoice.fallbackCandidateId==="string"&&selectedVoice.fallbackCandidateId!==activeVoiceId){
-    // Verify the candidate against this account before any retry. This costs no TTS credits.
-    const verify=await fetch("https://api.elevenlabs.io/v1/voices/"+encodeURIComponent(selectedVoice.fallbackCandidateId),{method:"GET",headers:{"xi-api-key":env.ELEVENLABS_API_KEY}});
-    let verifiedVoice:any=null;
-    if(verify.ok){try{verifiedVoice=await verify.json();}catch{verifiedVoice=null;}}
-    if(verify.ok&&verifiedVoice?.voice_id===selectedVoice.fallbackCandidateId&&String(verifiedVoice?.category||"").toLowerCase()==="premade"){
-     const retry=await fetch(ttsUrl(selectedVoice.fallbackCandidateId),{method:"POST",headers:ttsHeaders,body:ttsBody});
-     if(retry.ok){response=retry;activeVoiceId=selectedVoice.fallbackCandidateId;activeVoiceName=cleanText(verifiedVoice?.name,120)||"Premade Voice (fallback)";usedFallbackVoice=true;}
-     else {const retryDetail=extractError(await retry.text());throw new Error("Voice utama ditolak dan suara cadangan terverifikasi juga gagal (HTTP "+retry.status+"): "+retryDetail);}
-    }else{
-     throw new Error("Akses Community Voice ditolak, tetapi suara cadangan belum terbukti tersedia sebagai Premade Voice pada akun ini. Tidak ada penggantian suara otomatis.");
-    }
-   }else{
-    const detail=extractError(rawErrorBody);
-    throw new Error("ElevenLabs TTS gagal pada Scene "+scene.sceneId+" (HTTP "+response.status+"): "+detail);
-   }
+   const detail=extractError(await response.text());
+   throw new Error("ElevenLabs TTS gagal pada Scene "+scene.sceneId+" dengan voice "+selectedVoice.voiceName+" (HTTP "+response.status+"): "+detail+". Tidak ada penggantian suara otomatis.");
   }
   const audioBuffer=await response.arrayBuffer();if(!audioBuffer.byteLength)throw new Error("ElevenLabs mengembalikan audio kosong untuk Scene "+scene.sceneId+".");
   const durationMeasurement=measureMp3Duration(audioBuffer);
   const audioDurationSec=durationMeasurement.duration;
-  // Eleven v3 does not support SSML break tags; pauseAfterSec remains timeline metadata.
   const sceneDurationSec=audioDurationSec;
   const base64=encodeBase64(audioBuffer);
-  return json({scenes:[{sceneId:scene.sceneId,audioDataUrl:"data:audio/mpeg;base64,"+base64,audioMimeType:"audio/mpeg",audioDurationSec,durationMethod:durationMeasurement.method,pauseAfterSec,sceneDurationSec,voiceId:activeVoiceId,voiceName:activeVoiceName,usedFallbackVoice,fallbackReason:usedFallbackVoice?"Akses Community Voice ditolak; suara cadangan Premade telah diverifikasi pada akun ini.":undefined,appliedVoiceSettings:{stability:mapped.stability,profile:mapped.profile}}],totalAudioDurationSec:audioDurationSec,totalTimelineDurationSec:sceneDurationSec,model:"eleven_v3",voiceId:activeVoiceId,voiceName:usedFallbackVoice?"Premade Voice (fallback)":selectedVoice.voiceName,usedFallbackVoice,fallbackReason:usedFallbackVoice?"Akses Community Voice ditolak; suara cadangan Premade telah diverifikasi pada akun ini.":undefined,api:"ElevenLabs Text-to-Speech API",audioFormat:"audio/mpeg",generationMode:"one-scene-per-request",performanceDirection:"eleven-v3-audio-tags-and-stability"});
+  return json({scenes:[{sceneId:scene.sceneId,audioDataUrl:"data:audio/mpeg;base64,"+base64,audioMimeType:"audio/mpeg",audioDurationSec,durationMethod:durationMeasurement.method,pauseAfterSec,sceneDurationSec,voiceId:selectedVoice.voiceId,voiceName:selectedVoice.voiceName,usedFallbackVoice:false,appliedVoiceSettings:{stability:mapped.stability,profile:mapped.profile}}],totalAudioDurationSec:audioDurationSec,totalTimelineDurationSec:sceneDurationSec,model:"eleven_v3",voiceId:selectedVoice.voiceId,voiceName:selectedVoice.voiceName,usedFallbackVoice:false,api:"ElevenLabs Text-to-Speech API",audioFormat:"audio/mpeg",generationMode:"one-scene-per-request",performanceDirection:"eleven-v3-audio-tags-and-stability"});
  }catch(error){return json({error:error instanceof Error?error.message:"ElevenLabs TTS gagal menghasilkan audio."},502);}
 };

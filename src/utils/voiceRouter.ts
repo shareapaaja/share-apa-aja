@@ -7,19 +7,32 @@ export interface ShortlistVoice {
   voiceId: string;
   gender: VoiceGender;
   archetype: NarrativeArchetype;
+  /** Empty by design: the Studio must never silently substitute an unapproved voice. */
   fallbackCandidateId: string;
   description: string;
 }
 
 export const STUDIO_VOICE_SHORTLIST: ShortlistVoice[] = [
-  { name: "Arya", voiceId: "4Fbha95RE4o9qMqI0ZYA", gender: "male", archetype: "investigative", fallbackCandidateId: "pNInz6obpgDQGcFmaJgB", description: "Artikulasi tajam dan percaya diri untuk investigasi, teknologi, dan sains." },
-  { name: "Razaq", voiceId: "vNEgkFQwCXKBqEmf9GPq", gender: "male", archetype: "storyteller", fallbackCandidateId: "N2lVS1w4EtoT3dr4eOWO", description: "Hangat, akrab, dan ekspresif untuk storytelling, humor, dan gaya hidup." },
-  { name: "Faishol", voiceId: "V82LXkrF32ESd9TKtMnO", gender: "male", archetype: "reflective", fallbackCandidateId: "nPczCjzI2devNBz1zQrb", description: "Bariton tenang dan berwibawa untuk motivasi, alam, dan seni." },
-  { name: "Mahaputra", voiceId: "v70fYBHUOrHA3AKIBjPq", gender: "male", archetype: "educator", fallbackCandidateId: "pNInz6obpgDQGcFmaJgB", description: "Formal, stabil, dan informatif untuk berita, fakta, dan tutorial." },
-  { name: "Kalila", voiceId: "Vlt4jqnoS3W7eyQdofEJ", gender: "female", archetype: "investigative", fallbackCandidateId: "EXAVITQu4vr4xnSDxMaL", description: "Jernih, tenang, dan berwibawa untuk dokumenter, kesehatan, dan analisis." },
-  { name: "Afifah", voiceId: "fm3HqGDlo86gevNn5sMj", gender: "female", archetype: "storyteller", fallbackCandidateId: "XrExE9yKIg1WjnnlVkGX", description: "Ramah, hangat, dan natural untuk storytelling, explainer, fesyen, dan gaya hidup." },
-  { name: "Serena", voiceId: "fpsPI3vlnQ0anCTPiHk5", gender: "female", archetype: "reflective", fallbackCandidateId: "XrExE9yKIg1WjnnlVkGX", description: "Hangat, lembut, dan menyentuh untuk motivasi dan refleksi." },
-  { name: "Irma", voiceId: "NDafJhAiP86TdSmualT9", gender: "female", archetype: "educator", fallbackCandidateId: "EXAVITQu4vr4xnSDxMaL", description: "Pelafalan hati-hati dan bertempo jelas untuk tutorial dan edukasi." }
+  { name: "Anjani", voiceId: "52LXmmR0nGnIcDs1TL3f", gender: "female", archetype: "storyteller", fallbackCandidateId: "", description: "Ramah, muda, dan natural untuk storytelling yang terasa dekat." },
+  { name: "Gavrila", voiceId: "gjhfBUoH6DHh0DG1X4u0", gender: "female", archetype: "educator", fallbackCandidateId: "", description: "Jelas, tenang, dan suportif untuk penjelasan edukatif." },
+  { name: "Kira", voiceId: "gmnazjXOFoOcWA59sd5m", gender: "female", archetype: "storyteller", fallbackCandidateId: "", description: "Muda, cerah, dan ekspresif untuk cerita serta konten ringan." },
+  { name: "Mila", voiceId: "JHVoEhIATOgU9MXpfMYg", gender: "female", archetype: "reflective", fallbackCandidateId: "", description: "Hangat, lembut, dan tenang untuk narasi reflektif." },
+  { name: "Aita", voiceId: "k5eTzx1VYYlp6BE39Qrj", gender: "female", archetype: "educator", fallbackCandidateId: "", description: "Netral dan jelas untuk informasi serta edukasi." },
+  { name: "Maya", voiceId: "U3dExJoUNcmTY5H6GMuG", gender: "female", archetype: "storyteller", fallbackCandidateId: "", description: "Hangat dan bersahabat untuk storytelling dan narasi promosi." },
+  { name: "Meraki", voiceId: "OKanSStS6li6xyU1WdXa", gender: "female", archetype: "reflective", fallbackCandidateId: "", description: "Tenang dan lembut untuk kisah emosional dan refleksi." },
+  { name: "Nilasari", voiceId: "NPDHDOOQCSyifTJZOe6J", gender: "female", archetype: "investigative", fallbackCandidateId: "", description: "Artikulasi natural dan jelas untuk dokumenter, fakta, dan analisis." },
+  { name: "Cahaya", voiceId: "iWydkXKoiVtvdn4vLKp9", gender: "female", archetype: "storyteller", fallbackCandidateId: "", description: "Segar, muda, dan engaging untuk narasi media sosial." },
+  { name: "Putri Maharani", voiceId: "I7sakys8pBZ1Z5f0UhT9", gender: "female", archetype: "storyteller", fallbackCandidateId: "", description: "Hangat dan ekspresif; memiliki label aksen Jawa." },
+  { name: "Zephlyn", voiceId: "3mAVBNEqop5UbHtD8oxQ", gender: "male", archetype: "investigative", fallbackCandidateId: "", description: "Tenang dan terukur untuk berita serta narasi dokumenter; memiliki label aksen Bali." },
+  { name: "Dakocan", voiceId: "plgKUYgnlZ1DCNh54DwJ", gender: "male", archetype: "storyteller", fallbackCandidateId: "", description: "Ekspresif dan ceria untuk storytelling serta konten kasual." },
+  { name: "Pratama", voiceId: "q8qwd1jY2jS3AWOBeq25", gender: "male", archetype: "storyteller", fallbackCandidateId: "", description: "Percaya diri dan hangat untuk hiburan serta narasi sosial media." },
+  { name: "Bram", voiceId: "X8n8hOy3e8VLQnHTUcc5", gender: "male", archetype: "storyteller", fallbackCandidateId: "", description: "Hangat dan ekspresif untuk cerita yang terasa akrab." },
+  { name: "Bian", voiceId: "1k39YpzqXZn52BgyLyGO", gender: "male", archetype: "educator", fallbackCandidateId: "", description: "Netral, tenang, dan jelas untuk penjelasan informatif." },
+  { name: "Mahaputra", voiceId: "v70fYBHUOrHA3AKIBjPq", gender: "male", archetype: "educator", fallbackCandidateId: "", description: "Stabil dan formal untuk berita, fakta, serta tutorial." },
+  { name: "Putra", voiceId: "RWiGLY9uXI70QL540WNd", gender: "male", archetype: "storyteller", fallbackCandidateId: "", description: "Lancar, jelas, dan engaging untuk narasi." },
+  { name: "Andi", voiceId: "TMvmhlKUioQA4U7LOoko", gender: "male", archetype: "educator", fallbackCandidateId: "", description: "Ramah, jelas, dan tenang untuk penjelasan profesional." },
+  { name: "Fahri", voiceId: "m7NzQFdnASMlK36dQy11", gender: "male", archetype: "storyteller", fallbackCandidateId: "", description: "Storyteller Indonesia yang jelas, hangat, dan ekspresif." },
+  { name: "Vik", voiceId: "DxHSoSfqjcPfPbzWJ8Va", gender: "male", archetype: "storyteller", fallbackCandidateId: "", description: "Narator Indonesia yang ekspresif dan energik." }
 ];
 
 export interface VoiceSelectionState {
@@ -43,6 +56,11 @@ function normalize(value: string): string {
 function countMatches(value: string, pattern: RegExp): number {
   return Math.min(2, (value.match(pattern) || []).length);
 }
+function chooseAlternate(voice: ShortlistVoice): ShortlistVoice {
+  return STUDIO_VOICE_SHORTLIST.find(v => v.archetype === voice.archetype && v.gender !== voice.gender && v.voiceId !== voice.voiceId)
+    || STUDIO_VOICE_SHORTLIST.find(v => v.gender !== voice.gender && v.voiceId !== voice.voiceId)
+    || STUDIO_VOICE_SHORTLIST.find(v => v.voiceId !== voice.voiceId)!;
+}
 
 export function resolveProjectVoice(params: {
   category: string;
@@ -55,7 +73,7 @@ export function resolveProjectVoice(params: {
     ? STUDIO_VOICE_SHORTLIST.find(v => v.voiceId === selectionState.lockedVoiceId)
     : undefined;
   if (locked) {
-    const alternate = STUDIO_VOICE_SHORTLIST.find(v => v.archetype === locked.archetype && v.gender !== locked.gender)!;
+    const alternate = chooseAlternate(locked);
     return { voice: locked, alternate, archetype: locked.archetype, preferredGender: locked.gender, resolvedGender: locked.gender, reason: "Suara dikunci secara manual pada proyek.", isManual: true };
   }
 
@@ -80,9 +98,20 @@ export function resolveProjectVoice(params: {
   const resolvedGender: VoiceGender = mode === "male" || mode === "female"
     ? mode
     : /(fesyen|fashion|kecantikan|makanan|minuman|hewan|pets|parenting|kuliner)/.test(cat) ? "female" : "male";
-  const voice = STUDIO_VOICE_SHORTLIST.find(v => v.archetype === archetype && v.gender === resolvedGender)!;
-  const alternate = STUDIO_VOICE_SHORTLIST.find(v => v.archetype === archetype && v.gender !== resolvedGender)!;
-  return { voice, alternate, archetype, preferredGender: mode === "manual" ? "auto" : mode, resolvedGender, reason: "Kategori dan gaya narasi berbobot +3; indikator naskah menjadi penyesuaian pendukung maksimal +2.", isManual: false };
+
+  const matchingArchetype = STUDIO_VOICE_SHORTLIST.filter(v => v.archetype === archetype);
+  const genderCandidates = matchingArchetype.filter(v => v.gender === resolvedGender);
+  const voice = genderCandidates[0] || matchingArchetype[0] || STUDIO_VOICE_SHORTLIST.find(v => v.gender === resolvedGender) || STUDIO_VOICE_SHORTLIST[0];
+  const alternate = chooseAlternate(voice);
+  return {
+    voice,
+    alternate,
+    archetype,
+    preferredGender: mode === "manual" ? "auto" : mode,
+    resolvedGender: voice.gender,
+    reason: "Kategori dan gaya narasi berbobot +3; indikator naskah menjadi penyesuaian pendukung maksimal +2. Pemilihan dibatasi pada 20 voice favorit.",
+    isManual: false
+  };
 }
 
 export function selectVoiceByNarrative(params: { category: string; narrativeStyle: string; preferredGender?: VoiceGender | "auto"; scriptText?: string }): VoiceRoute {
