@@ -1,5 +1,5 @@
 import { getCategoryVoicePreset } from "../../src/categoryVoicePresets";
-import type { VoiceSelectionState } from "../../src/utils/voiceRouter";
+import { getStudioVoiceById, type VoiceSelectionState } from "../../src/utils/voiceRouter";
 import { formatTtsText, formatSceneForElevenLabs, type TtsTone } from "../../src/utils/ttsScriptFormatter";
 interface Env { AI?: { run: (model: string, input: Record<string, unknown>) => Promise<any> } }
 const MODEL = "@cf/google/gemma-4-26b-a4b-it";
@@ -180,7 +180,7 @@ export const onRequestPost: PagesFunction<Env> = async ({request,env}) => {
  const mode = rawSelection?.mode === "manual" || rawSelection?.mode === "male" || rawSelection?.mode === "female" ? rawSelection.mode : "auto";
  const voiceSelection: VoiceSelectionState = { mode, lockedVoiceId: typeof rawSelection?.lockedVoiceId === "string" ? rawSelection.lockedVoiceId : undefined };
  const preferredGender: "male" | "female" | "auto" = mode === "male" || mode === "female" ? mode : "auto";
- if (mode === "manual" && (!voiceSelection.lockedVoiceId || !getCategoryVoicePreset(category, narrativeStyle, clean(body?.ideaTitle,200), "auto", script, voiceSelection))) return json({error:"Pilihan suara manual tidak valid. Pilih salah satu dari delapan suara Studio."},400);
+ if (mode === "manual" && (!voiceSelection.lockedVoiceId || !getStudioVoiceById(voiceSelection.lockedVoiceId))) return json({error:"Pilihan suara manual tidak valid. Pilih salah satu dari delapan suara Studio."},400);
  const sentences=splitSentences(script);if(!sentences.length)return json({error:"Tidak ditemukan kalimat yang dapat diproses."},422);
  const chunks=groupSentences(sentences);
  const sourceScenes=chunks.map((displayText,i)=>({sceneId:i+1,displayText,sentences:splitSentences(displayText),role:voiceRole(i,chunks.length),roleGuidance:ROLE_GUIDANCE[voiceRole(i,chunks.length)]}));
@@ -282,7 +282,7 @@ Setiap scene maksimal dua kalimat. Satu sentenceDirections untuk setiap kalimat 
   if(Boolean(tag.needsReview)&&reviewNotes.length===0)reviewNotes.push("Gemma menandai pelafalan scene ini perlu diperiksa.");
   reviewNotes.splice(5);
   const voicePreset=getCategoryVoicePreset(category,narrativeStyle,clean(body?.ideaTitle,200),preferredGender,script,voiceSelection);
-  return {sceneId:source.sceneId,role:source.role,tone,recommendedStability:sceneVoiceFormat.recommendedStability,recommendedStyle:sceneVoiceFormat.recommendedStyle,sentenceCount:source.sentences.length,displayText:source.displayText,ttsText,voiceId:voicePreset.voiceId,voiceName:voicePreset.voiceName,voiceArchetype:voicePreset.archetype,voiceGender:voicePreset.gender,voiceSelection:voicePreset.selectedBy,voiceSelectionMode:voiceSelection.mode,voiceReason:voicePreset.reason,altVoiceId:voicePreset.altVoiceId,altVoiceName:voicePreset.altVoiceName,fallbackCandidateId:(await Promise.resolve(undefined)),voice_direction:clean(tag.voice_direction,700)||fallbackDirection(category,narrativeStyle,source.role,emotion),deliveryStyle:clean(tag.deliveryStyle,240)||"natural, expressive Indonesian narration",emotion,speakingRate:calculateSpeakingRate(category,source.role,source.displayText),pitch:calculatePitch(category,source.role),pauseAfterSec:Math.max(.2,Math.min(1.2,Number(tag.pauseAfterSec)||.45)),sentenceDirections:normalizedDirections,needsReview,reviewNotes};
+  return {sceneId:source.sceneId,role:source.role,tone,recommendedStability:sceneVoiceFormat.recommendedStability,recommendedStyle:sceneVoiceFormat.recommendedStyle,sentenceCount:source.sentences.length,displayText:source.displayText,ttsText,voiceId:voicePreset.voiceId,voiceName:voicePreset.voiceName,voiceArchetype:voicePreset.archetype,voiceGender:voicePreset.gender,voiceSelection:voicePreset.selectedBy,voiceSelectionMode:voiceSelection.mode,voiceReason:voicePreset.reason,altVoiceId:voicePreset.altVoiceId,altVoiceName:voicePreset.altVoiceName,fallbackCandidateId:getStudioVoiceById(voicePreset.voiceId)?.fallbackCandidateId,voice_direction:clean(tag.voice_direction,700)||fallbackDirection(category,narrativeStyle,source.role,emotion),deliveryStyle:clean(tag.deliveryStyle,240)||"natural, expressive Indonesian narration",emotion,speakingRate:calculateSpeakingRate(category,source.role,source.displayText),pitch:calculatePitch(category,source.role),pauseAfterSec:Math.max(.2,Math.min(1.2,Number(tag.pauseAfterSec)||.45)),sentenceDirections:normalizedDirections,needsReview,reviewNotes};
  });
  if(scenes.some((s:any)=>s.sentenceDirections.length>2))return json({error:"Validasi gagal: maksimal dua kalimat per scene."},500);
  const oversizedScene=scenes.find((s:any)=>s.ttsText.length>1800);
