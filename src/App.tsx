@@ -2117,7 +2117,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
           asset_required: phase5Blueprint?.bgm.some((_, index) => !phase5AssetSelection["bgm-" + index]) ?? true,
           cues: phase5Blueprint?.bgm.map((cue, index) => {
             const slotKey = "bgm-" + index; const libraryAssetId = phase5BoundAssets[slotKey]?.assetId || phase5AssetSelection[slotKey] || null;
-            return { ...cue, libraryAssetId, boundAsset: cueIndex >= 0 ? phase5BoundAssets[slotKey] || null : null, assetRequired: !libraryAssetId, assetStatus: libraryAssetId ? "bound_from_library" : "asset_required" };
+            return { ...cue, libraryAssetId, boundAsset: phase5BoundAssets[slotKey] || null, assetRequired: !libraryAssetId, assetStatus: libraryAssetId ? "bound_from_library" : "asset_required" };
           }) || []
         },
         sfx: {
@@ -2166,7 +2166,8 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
               ...(phase5Blueprint.visualEffects.some(item => item.shotId === shot.shotId)
                 ? (() => {
                     const cueIndex = phase5Blueprint.visualEffects.findIndex(item => item.shotId === shot.shotId);
-                    const libraryAssetId = cueIndex >= 0 ? phase5AssetSelection["vfx-" + cueIndex] || null : null;
+                    const slotKey = "vfx-" + cueIndex;
+                    const libraryAssetId = cueIndex >= 0 ? phase5BoundAssets[slotKey]?.assetId || phase5AssetSelection[slotKey] || null : null;
                     return { libraryAssetId, boundAsset: phase5BoundAssets[slotKey] || null, assetRequired: !libraryAssetId, assetStatus: libraryAssetId ? "bound_from_library" : "asset_required" };
                   })()
                 : {})
