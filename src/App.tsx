@@ -1430,12 +1430,16 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
       const visualPrompt = (visualScene?.shots || []).map(shot =>
         [shot.composition, shot.lighting, shot.cameraMovement, shot.imagePrompt].join(" ")
       ).join(" ");
+      const sfxRoles = blueprint.sfx
+        .filter(cue => cue.sceneId === scene.sceneId)
+        .map(cue => cue.role || "accent");
       return {
         sceneId: scene.sceneId,
         narrationText: scene.displayText,
         visualPrompt,
         mood: scene.emotion,
         voDurationMs: Math.round((scene.audioDurationSec || 0) * 1000),
+        sfxRoles,
       };
     });
     const matcherLibrary: LibraryAssetItem[] = catalog.map(asset => ({
@@ -2088,7 +2092,8 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
       },
       timeline: {
         timebase: "seconds",
-        estimatedDurationSec: Number((cursor + 1).toFixed(3)),
+        estimatedDurationSec: Number(cursor.toFixed(3)),
+        outroTailSec: 0,
         voiceTracks,
         visualTracks,
         transitions: project.scenes.filter(scene => scene.transitionToNext).map(scene => ({
@@ -2097,19 +2102,28 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
           durationSec: scene.transitionToNext?.durationSec
         })),
         bgm: {
-          status: phase5Blueprint ? "blueprint_ready_asset_required" : "phase_5_pending",
-          asset_required: true,
-          cues: phase5Blueprint?.bgm.map((cue, index) => ({ ...cue, libraryAssetId: phase5AssetSelection["bgm-" + index] || null, assetRequired: !phase5AssetSelection["bgm-" + index] })) || []
+          status: phase5Blueprint ? "blueprint_ready" : "phase_5_pending",
+          asset_required: phase5Blueprint?.bgm.some((_, index) => !phase5AssetSelection["bgm-" + index]) ?? true,
+          cues: phase5Blueprint?.bgm.map((cue, index) => {
+            const libraryAssetId = phase5AssetSelection["bgm-" + index] || null;
+            return { ...cue, libraryAssetId, assetRequired: !libraryAssetId, assetStatus: libraryAssetId ? "bound_from_library" : "asset_required" };
+          }) || []
         },
         sfx: {
-          status: phase5Blueprint ? "blueprint_ready_asset_required" : "phase_5_pending",
-          asset_required: true,
-          cues: phase5Blueprint?.sfx.map((cue, index) => ({ ...cue, libraryAssetId: phase5AssetSelection["sfx-" + index] || null, assetRequired: !phase5AssetSelection["sfx-" + index] })) || []
+          status: phase5Blueprint ? "blueprint_ready" : "phase_5_pending",
+          asset_required: phase5Blueprint?.sfx.some((_, index) => !phase5AssetSelection["sfx-" + index]) ?? true,
+          cues: phase5Blueprint?.sfx.map((cue, index) => {
+            const libraryAssetId = phase5AssetSelection["sfx-" + index] || null;
+            return { ...cue, libraryAssetId, assetRequired: !libraryAssetId, assetStatus: libraryAssetId ? "bound_from_library" : "asset_required" };
+          }) || []
         },
         visualEffects: {
-          status: phase5Blueprint ? "blueprint_ready_asset_required" : "phase_5_pending",
-          asset_required: true,
-          instructions: phase5Blueprint?.visualEffects.map((cue, index) => ({ ...cue, libraryAssetId: phase5AssetSelection["vfx-" + index] || null, assetRequired: !phase5AssetSelection["vfx-" + index] })) || []
+          status: phase5Blueprint ? "blueprint_ready" : "phase_5_pending",
+          asset_required: phase5Blueprint?.visualEffects.some((_, index) => !phase5AssetSelection["vfx-" + index]) ?? true,
+          instructions: phase5Blueprint?.visualEffects.map((cue, index) => {
+            const libraryAssetId = phase5AssetSelection["vfx-" + index] || null;
+            return { ...cue, libraryAssetId, assetRequired: !libraryAssetId, assetStatus: libraryAssetId ? "bound_from_library" : "asset_required" };
+          }) || []
         },
         derivedMix: {
           status: phase5MixAssetId ? "stored_in_supabase" : "stale_or_asset_required",
@@ -2122,6 +2136,30 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
           schema: phase5Blueprint.schema,
           schemaVersion: phase5Blueprint.schemaVersion,
           summary: phase5Blueprint.summary,
+          bgmGlobal: {
+            ...phase5Blueprint.bgmGlobal,
+            libraryAssetId: phase5AssetSelection["bgm-0"] || null,
+            assetRequired: !phase5AssetSelection["bgm-0"],
+            assetStatus: phase5AssetSelection["bgm-0"] ? "bound_from_library" : "asset_required"
+          },
+          shotTimeline: phase5Blueprint.shotTimeline.map(shot => ({
+            ...shot,
+            sfxCues: shot.sfxCues.map(cue => {
+              const cueIndex = phase5Blueprint.sfx.findIndex(item => item.cueId === cue.cueId);
+              const libraryAssetId = cueIndex >= 0 ? phase5AssetSelection["sfx-" + cueIndex] || null : null;
+              return { ...cue, libraryAssetId, assetRequired: !libraryAssetId, assetStatus: libraryAssetId ? "bound_from_library" : "asset_required" };
+            }),
+            visualOverlay: {
+              ...shot.visualOverlay,
+              ...(phase5Blueprint.visualEffects.some(item => item.shotId === shot.shotId)
+                ? (() => {
+                    const cueIndex = phase5Blueprint.visualEffects.findIndex(item => item.shotId === shot.shotId);
+                    const libraryAssetId = cueIndex >= 0 ? phase5AssetSelection["vfx-" + cueIndex] || null : null;
+                    return { libraryAssetId, assetRequired: !libraryAssetId, assetStatus: libraryAssetId ? "bound_from_library" : "asset_required" };
+                  })()
+                : {})
+            }
+          })),
           catalogPolicy: "canonical-vocabulary-only",
           catalogNotice: phase5Blueprint.catalogNotice,
           reviewNotes: phase5Blueprint.reviewNotes,
