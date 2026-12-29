@@ -133,7 +133,7 @@ Aturan:
 Input terverifikasi:
 ${JSON.stringify(context)}`;
   try{
-    const response=await env.AI.run(MODEL,{messages:[{role:"system",content:"Keluarkan JSON valid saja. Jangan menciptakan nama efek atau field tambahan."},{role:"user",content:prompt}],max_tokens:3000,temperature:0.1,top_p:0.2});
+    const response=await env.AI.run(MODEL,{messages:[{role:"system",content:"Keluarkan JSON valid saja. Jangan menciptakan nama efek atau field tambahan."},{role:"user",content:prompt}],max_tokens:3000,temperature:0.1,top_p:0.2,response_format:{type:"json_object"},chat_template_kwargs:{enable_thinking:false}});
     const raw=extractModelText(response);
     if(!raw) {
       const responseKeys = response && typeof response === "object" ? Object.keys(response).join(", ") : typeof response;
