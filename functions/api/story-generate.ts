@@ -441,6 +441,14 @@ RAW SEED & CATATAN RISET INTERNAL:
 ${ideaContext.creativeBrief || "Tidak tersedia. Gunakan konteks sumber/ide yang ada dan jangan mengarang fakta."}
 Catatan riset adalah konteks editorial, bukan sumber fakta baru. Pertahankan fakta, batasan bukti, dan ketidakpastian. Jangan mengarang dampak, opini publik, sebab-akibat, angka, atau pengalaman.
 
+CREATIVE BLUEPRINT & EMOTIONAL JOURNEY (WAJIB):
+- Tetapkan primaryMood dan supportingMoods berdasarkan karakter cerita dan sumber, bukan sensasi yang tidak didukung fakta.
+- Rancang emotionalJourney lima fase yang berkembang secara logis: hook, stakes, penjelasan inti, turning point, payoff. Jangan gunakan satu mood datar untuk seluruh video.
+- Untuk setiap fase, isi emotion, intensity 1–10, performanceIntent, visualIntent, dan soundIntent. Arahan ini menjadi kontrak lintas Phase 3, 4, dan 5.
+- Narasi harus terasa ekspresif lewat pilihan kata, ritme kalimat, kontras, dan penekanan gagasan; jangan mengandalkan tanda seru atau dramatisasi kosong.
+- Untuk berita dan isu sensitif, jangan mengarang perasaan, tindakan, atau pengalaman korban/subjek. Emosi mengatur cara bercerita, bukan mengubah fakta.
+- Pertahankan continuityNotes dan factualGuardrails agar seluruh fase menjaga identitas cerita dan batas bukti.
+
 GAYA BAHASA & VO:
 ATURAN PENULISAN & FORMATTING SKRIP UNTUK VOICE OVER:
 - Gunakan spoken Indonesian yang hangat dan natural; pilih diksi sehari-hari seperti kelihatan, bisa aja, ternyata, nggak, dan pas jika sesuai konteks.
