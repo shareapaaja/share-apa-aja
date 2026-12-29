@@ -251,7 +251,7 @@ export function mapHybridToLegacyArrays(input: {
   const visualEffects: LegacyCue[] = shotTimeline.flatMap(shot => {
     if (shot.visualOverlay.preset === "none") return [];
     const effectId = PRESET_TO_EFFECT[shot.visualOverlay.preset];
-    if (!effectId || !(effectId in VFX_CATALOG)) return [];
+    if (!effectId || !Object.prototype.hasOwnProperty.call(VFX_CATALOG, effectId)) return [];
     return [{
       effectId,
       name: VFX_CATALOG[effectId as keyof typeof VFX_CATALOG],
@@ -298,10 +298,17 @@ export function buildHybridBlueprintFromGemma(params: {
   }
 
   const bgmRaw = getRawBgm(rawGemmaJson);
-  const bgmEffectId = typeof bgmRaw.effectId === "string" && bgmRaw.effectId in BGM_CATALOG
+  const bgmEffectId = typeof bgmRaw.effectId === "string" && Object.prototype.hasOwnProperty.call(BGM_CATALOG, bgmRaw.effectId)
     ? bgmRaw.effectId
     : "cinematic_ambient";
   const bgmMood = allowed(bgmRaw?.soundzaQuery?.mood, VALID_MOODS, "cinematic");
+  const normalizedBgmQuery = normalizeSoundzaQuery(bgmRaw.soundzaQuery, {
+    q: "cinematic ambient underscore",
+    type: "music",
+    mood: bgmMood,
+    fitSeconds: totalDurationSec,
+    loop: true
+  });
   const bgmGlobal: HybridBlueprint["bgmGlobal"] = {
     id: "bgm_global_main",
     effectId: bgmEffectId,
@@ -309,15 +316,10 @@ export function buildHybridBlueprintFromGemma(params: {
     baseVolume: round2(clamp(finite(bgmRaw.baseVolume ?? bgmRaw.volume, 0.15), 0.08, 0.25)),
     swellVolume: round2(clamp(finite(bgmRaw.swellVolume, 0.4), 0.25, 0.55)),
     soundzaQuery: {
-      ...normalizeSoundzaQuery(bgmRaw.soundzaQuery, {
-        q: "cinematic ambient underscore",
-        type: "music",
-        mood: bgmMood,
-        fitSeconds: totalDurationSec,
-        loop: true
-      }),
+      ...normalizedBgmQuery,
       type: "music",
-      loop_seamless: true
+      loop_seamless: true,
+      fit_seconds: round2(clamp(totalDurationSec, 0.1, 3600))
     }
   };
 
@@ -352,7 +354,7 @@ export function buildHybridBlueprintFromGemma(params: {
     const sfxCues = cues.slice(0, 2).flatMap((rawCue: unknown, index: number) => {
       if (!isRecord(rawCue)) return [];
       const effectId = String(rawCue.effectId || "");
-      if (!(effectId in SFX_CATALOG)) return [];
+      if (!Object.prototype.hasOwnProperty.call(SFX_CATALOG, effectId)) return [];
       const remaining = shot.endSec - shot.startSec;
       if (remaining < 0.1) return [];
       const trigger = clamp(finite(rawCue.triggerAtSec ?? rawCue.startSec, shot.startSec), shot.startSec, shot.endSec - 0.1);
@@ -374,6 +376,7 @@ export function buildHybridBlueprintFromGemma(params: {
         goodFor,
         fitSeconds: duration
       });
+      query.fit_seconds = round2(clamp(duration, 0.1, 3600));
       return [{
         cueId,
         effectId,
