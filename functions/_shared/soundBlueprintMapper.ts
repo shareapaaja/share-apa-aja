@@ -327,10 +327,14 @@ export function buildHybridBlueprintFromGemma(params: {
     baseVolume: round2(clamp(finite(bgmRaw.baseVolume ?? bgmRaw.volume, 0.15), 0.08, 0.25)),
     swellVolume: round2(clamp(finite(bgmRaw.swellVolume, 0.4), 0.25, 0.55)),
     musicDirection: cleanText(bgmRaw.musicDirection, "Ikuti perkembangan emosi cerita tanpa menutupi VO.", 300),
-    emotionalArc: (Array.isArray(bgmRaw.emotionalArc) ? bgmRaw.emotionalArc : []).slice(0, 80).flatMap((item: any, index: number) => {
-      const sceneId = Math.round(finite(item?.sceneId, index + 1));
-      if (sceneId < 1) return [];
-      return [{ sceneId, emotion: cleanText(item?.emotion, "neutral", 80), intensity: Math.round(clamp(finite(item?.intensity, 5), 1, 10)), direction: cleanText(item?.direction, "Maintain a restrained cinematic bed.", 200) }];
+    emotionalArc: [...new Set(phase4Shots.map(shot => shot.sceneId))].sort((a, b) => a - b).map(sceneId => {
+      const item = (Array.isArray(bgmRaw.emotionalArc) ? bgmRaw.emotionalArc : []).find((candidate: any) => Number(candidate?.sceneId) === sceneId);
+      return {
+        sceneId,
+        emotion: cleanText(item?.emotion, "neutral", 80),
+        intensity: Math.round(clamp(finite(item?.intensity, 5), 1, 10)),
+        direction: cleanText(item?.direction, "Maintain a restrained cinematic bed beneath the narration.", 200)
+      };
     }),
     soundzaQuery: {
       ...normalizedBgmQuery,
