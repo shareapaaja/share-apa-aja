@@ -37,7 +37,7 @@ export function SoundzaAssetPicker({studioKey,onStudioKeyChange,onImported,slots
    <button type="submit" disabled={loading}>{loading?"Mencari...":"Cari Soundza"}</button>
   </form>
   {error&&<p className="soundza-error" role="alert">{error}</p>}{status&&<p className="soundza-status" role="status">{status}</p>}
-  {sounds.length>0&&<label className="field-label soundza-target-slot">Tujuan aset (opsional)
+  {sounds.length>0&&<><label className="field-label soundza-target-slot">Tujuan aset (opsional)
     <select value={targetSlot} onChange={event=>setTargetSlot(event.target.value)} disabled={Boolean(importingId)}>
      <option value="">Simpan ke Pustaka saja</option>
      {slots.map(slot=><option key={slot.key} value={slot.key}>{slot.label}</option>)}
@@ -49,7 +49,7 @@ export function SoundzaAssetPicker({studioKey,onStudioKeyChange,onImported,slots
     {sound.previewUrl?<audio controls preload="none" src={sound.previewUrl}>Browser tidak mendukung preview audio.</audio>:<small>Preview belum tersedia untuk suara ini.</small>}
    </div><div className="soundza-result-action"><button type="button" onClick={()=>void addSound(sound)} disabled={Boolean(importingId)}>{importingId===sound.id?"Menyimpan...":targetSlot?"Tambahkan & Ikat":"Simpan ke Pustaka"}</button>
     {sound.soundUrl&&<a href={sound.soundUrl} target="_blank" rel="noreferrer">Detail suara ↗</a>}<small>{sound.licenseName}</small>
-   </div></article>)}</div>}
+   </div></article>)}</div></>}
   <small className="soundza-picker-footnote">Suara mengikuti Soundza Standard License. File pilihan disimpan privat untuk proyek ini; tidak dibagikan sebagai file lepas. <a href="https://soundza.com/license" target="_blank" rel="noreferrer">Baca lisensi</a>.</small>
  </section>;
 }
