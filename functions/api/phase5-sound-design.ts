@@ -221,6 +221,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const category = cleanText(body.category, 100);
   const narrative = cleanText(body.narrativeStyle, 100);
   const title = cleanText(body.ideaTitle, 240);
+  const creativeDirection = body?.creativeDirection && typeof body.creativeDirection === "object" ? body.creativeDirection : null;
   const projectId = cleanText(body.projectId, 100);
   const sceneGapValue = finite(body.sceneGapMs ?? 500);
   if (!category || !projectId) return json({ error: "Kategori dan projectId wajib diisi." }, 400);
@@ -270,6 +271,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const context = {
     category,
     narrativeStyle: narrative,
+    creativeDirection,
     ideaTitle: title,
     voiceScenes: scenes.map(scene => ({
       sceneId: scene.sceneId,
