@@ -6,7 +6,7 @@ const CAMERA_MOVEMENTS = ["slow_zoom_in", "slow_zoom_out", "pan_left", "pan_righ
 const TRANSITIONS = ["hard_cut", "cross_dissolve", "whip_pan_left", "zoom_through", "fade_to_black"] as const;
 type CameraMovement = typeof CAMERA_MOVEMENTS[number];
 type TransitionType = typeof TRANSITIONS[number];
-type AudioScene = { sceneId: number; displayText: string; audioDurationSec: number; emotion?: string; role?: string };
+type AudioScene = { sceneId: number; displayText: string; audioDurationSec: number; emotion?: string; role?: string; deliveryStyle?: string; voiceDirection?: string; narrativeRole?: string };
 type MoodBoard = { aspectRatio: "9:16"; colorPalette: string; lightingStyle: string; visualConsistencyRule: string; categoryDirection: string; narrativeStyleDirection: string };
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
@@ -142,7 +142,10 @@ function validAudioScenes(value: unknown): AudioScene[] {
     displayText: typeof item?.displayText === "string" ? item.displayText : "",
     audioDurationSec: Number(item?.audioDurationSec),
     emotion: clean(item?.emotion, 120),
-    role: clean(item?.role, 60)
+    role: clean(item?.role, 60),
+    deliveryStyle: clean(item?.deliveryStyle, 120),
+    voiceDirection: clean(item?.voiceDirection, 500),
+    narrativeRole: clean(item?.narrativeRole, 120)
   }));
   if (scenes.some((scene, index) => !Number.isInteger(scene.sceneId) || scene.sceneId !== index + 1 || !scene.displayText.trim() || !Number.isFinite(scene.audioDurationSec) || scene.audioDurationSec <= 0 || scene.audioDurationSec > 180)) {
     throw new Error("Setiap scene wajib memiliki nomor berurutan, naskah, dan durasi audio aktual yang valid.");
@@ -159,6 +162,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const category = clean(body?.category, 100);
   const narrativeStyle = clean(body?.narrativeStyle, 100) || "Natural";
   const ideaTitle = clean(body?.ideaTitle, 250);
+  const creativeDirection = body?.creativeDirection && typeof body.creativeDirection === "object" ? body.creativeDirection : null;
   if (!projectId || !category) return json({ error: "Project ID dan kategori wajib tersedia." }, 400);
   let audioScenes: AudioScene[];
   try { audioScenes = validAudioScenes(body?.audioScenes); } catch (error) { return json({ error: error instanceof Error ? error.message : "Data audio tidak valid." }, 422); }
@@ -174,6 +178,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       narrativeStyle,
       ideaTitle,
       visualMoodBoard,
+      creativeDirection,
       scenes: audioScenes.map(scene => ({ sceneId: scene.sceneId, displayText: scene.displayText, totalSceneDurationSec: round2(scene.audioDurationSec), emotion: scene.emotion, role: scene.role, status: "pending" })),
       integrityVerified: true,
       model: "moodboard-deterministic"
@@ -205,6 +210,9 @@ KATEGORI: ${category}
 NARRATIVE STYLE: ${narrativeStyle}
 JUDUL: ${ideaTitle}
 VISUAL MOODBOARD PROYEK (WAJIB DIPATUHI): ${JSON.stringify(visualMoodBoard)}
+CREATIVE DIRECTION FASE 2: ${JSON.stringify(creativeDirection || {})}
+ARAHAN PERFORMA VO FASE 3: ${JSON.stringify({ emotion: target.emotion, role: target.role, deliveryStyle: target.deliveryStyle, voiceDirection: target.voiceDirection, narrativeRole: target.narrativeRole })}
+Pastikan aksi visual benar-benar dapat dibaca dan memberi detail konkret yang bisa diterjemahkan menjadi foley/ambience, bukan hanya gambar dekoratif. Jangan menambahkan aksi yang tidak didukung narasi.
 ATURAN PACING WAJIB: durasi scene ${target.audioDurationSec} detik berarti tepat ${count} shot. Durasi shot yang harus dipakai berurutan adalah ${JSON.stringify(durations)} detik. Jangan menghitung ulang, mengubah, atau menambah shot.
 PEMETAAN NARASI KE SHOT: gunakan pembagian berikut sebagai dasar cerita setiap shot: ${JSON.stringify(shotNarrativeBeats)}. Jika ada dua kalimat dan dua shot, shot pertama harus memvisualkan kalimat pertama dan shot kedua harus memvisualkan kalimat kedua. Jangan mengulang satu ide visual yang sama untuk mengisi dua shot. Jika jumlah kalimat dan shot berbeda, pecah perkembangan sebab-akibat secara logis tanpa mengubah makna.
 ATURAN ANTI-KLISÉ VISUAL (WAJIB, TIDAK BOLEH DILANGGAR):
@@ -219,12 +227,13 @@ IMAGE PROMPT: tulis dalam bahasa Inggris, konkret, detail, sinematik, menggambar
 VIDEO PROMPT: tulis dalam bahasa Inggris; jelaskan aksi fisik yang terlihat, pergerakan kamera sesuai cameraMovement, gerak lingkungan, dan kontinuitas. Tampilkan hubungan sebab-akibat/emosi yang sama dengan imagePrompt. Tidak boleh mengubah fakta atau identitas subjek.
 NEGATIVE PROMPT: tulis dalam bahasa Inggris; selain text, watermark, logo, anatomi cacat, objek duplikat, wajah berubah, flicker, morphing, dan artefak, masukkan juga klise yang tidak relevan seperti empty server racks, generic audio waveform, abstract data streams jika tidak disebut secara spesifik oleh narasi.
 FAKTA & KONTINUITAS: jangan menambah klaim visual yang tidak didukung naskah. Jangan membuat lambang, logo, seragam resmi, tata letak atau detail fasilitas yang diklaim akurat jika tidak ada sumbernya. Untuk sains/kesehatan gunakan visualisasi ilustratif yang masuk akal, bukan seolah rekaman klinis nyata. Pertahankan karakter, pakaian, objek, lokasi, waktu, dan palet antarshot.
-KELUARKAN HANYA JSON valid dengan bentuk {"shots":[{"composition":"...","lighting":"...","cameraMovement":"...","imagePrompt":"...","videoPrompt":"...","negativePrompt":"..."}]}. Jangan sertakan shotId atau durationSec; backend akan menambahkannya. Jumlah elemen shots harus tepat ${count}. Jangan menulis prosa di luar JSON.`;
+KELUARKAN HANYA JSON valid dengan bentuk {"shots":[{"composition":"...","lighting":"...","cameraMovement":"...","imagePrompt":"...","videoPrompt":"...","negativePrompt":"...","phase5Guidance":{"soundEvents":[{"event":"keyboard_typing","role":"foley","priority":"high","intensity":"medium","character":"close, realistic","timingHint":"during visible typing"}],"soundAtmosphere":"...","musicDirection":"...","vfxDirection":"...","avoidSounds":["..."]}}]}. phase5Guidance adalah petunjuk untuk Phase 5, bukan perintah mutlak. SoundEvents harus berasal dari objek/aksi yang benar-benar tampak atau dinyatakan dalam narasi. Jangan sertakan shotId atau durationSec; backend akan menambahkannya. Jumlah elemen shots harus tepat ${count}. Jangan menulis prosa di luar JSON.`;
   const userPrompt = {
-    requestedScene: { sceneId: target.sceneId, displayText: target.displayText, totalSceneDurationSec: round2(target.audioDurationSec), emotion: target.emotion, role: target.role },
+    requestedScene: { sceneId: target.sceneId, displayText: target.displayText, totalSceneDurationSec: round2(target.audioDurationSec), emotion: target.emotion, role: target.role, deliveryStyle: target.deliveryStyle, voiceDirection: target.voiceDirection, narrativeRole: target.narrativeRole },
+    creativeDirection,
     shotNarrativeBeats,
     visualThreatLevel: hasThreatCue ? "high: dramatic dark shadows with red/amber warning accents required" : "narrative-appropriate, not automatically cyber-blue",
-    wholeStoryContext: audioScenes.map(scene => ({ sceneId: scene.sceneId, displayText: scene.displayText, totalSceneDurationSec: round2(scene.audioDurationSec), emotion: scene.emotion, role: scene.role })),
+    wholeStoryContext: audioScenes.map(scene => ({ sceneId: scene.sceneId, displayText: scene.displayText, totalSceneDurationSec: round2(scene.audioDurationSec), emotion: scene.emotion, role: scene.role, deliveryStyle: scene.deliveryStyle, voiceDirection: scene.voiceDirection })),
     nextSceneContext: nextScene ? { sceneId: nextScene.sceneId, displayText: nextScene.displayText, emotion: nextScene.emotion } : null,
     requiredShotDurations: durations
   };
@@ -251,6 +260,19 @@ KELUARKAN HANYA JSON valid dengan bentuk {"shots":[{"composition":"...","lightin
       const imagePrompt = clean(shot?.imagePrompt, 5000);
       const videoPrompt = clean(shot?.videoPrompt, 5000);
       const negativePrompt = clean(shot?.negativePrompt, 1600);
+      const guidanceRaw = shot?.phase5Guidance && typeof shot.phase5Guidance === "object" ? shot.phase5Guidance : {};
+      const soundEvents = (Array.isArray(guidanceRaw.soundEvents) ? guidanceRaw.soundEvents : []).slice(0, 8).flatMap((event: any) => {
+        const name = clean(event?.event, 80);
+        if (!name) return [];
+        return [{ event: name, role: clean(event?.role, 40) || "foley", priority: clean(event?.priority, 20) || "medium", intensity: clean(event?.intensity, 20) || "subtle", character: clean(event?.character, 160), timingHint: clean(event?.timingHint, 160) }];
+      });
+      const phase5Guidance = {
+        soundEvents,
+        soundAtmosphere: clean(guidanceRaw.soundAtmosphere, 300),
+        musicDirection: clean(guidanceRaw.musicDirection, 300),
+        vfxDirection: clean(guidanceRaw.vfxDirection, 300),
+        avoidSounds: (Array.isArray(guidanceRaw.avoidSounds) ? guidanceRaw.avoidSounds : []).slice(0, 6).map((item: unknown) => clean(item, 120)).filter(Boolean)
+      };
       if (!composition || !lighting || !imagePrompt || !videoPrompt || !negativePrompt) throw new Error("Salah satu shot tidak memiliki composition, lighting, imagePrompt, videoPrompt, atau negativePrompt lengkap.");
       const prompt = imagePrompt.toLowerCase();
       if (!prompt.includes("vertical 9:16") || !prompt.includes("no text") || !prompt.includes("no watermark")) throw new Error("Image prompt belum memuat instruksi wajib vertical 9:16, no text, no watermark.");
@@ -262,7 +284,8 @@ KELUARKAN HANYA JSON valid dengan bentuk {"shots":[{"composition":"...","lightin
         lighting,
         imagePrompt,
         videoPrompt,
-        negativePrompt
+        negativePrompt,
+        phase5Guidance
       };
     });
     const sumCents = shots.reduce((sum: number, shot: any) => sum + Math.round(shot.durationSec * 100), 0);
