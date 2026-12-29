@@ -9,6 +9,7 @@ export type Phase4Shot = {
   imagePrompt: string;
   videoPrompt: string;
   negativePrompt: string;
+  phase5Guidance?: { soundEvents?: Array<{ event: string; role?: string; priority?: string; intensity?: string; character?: string; timingHint?: string }>; soundAtmosphere?: string; musicDirection?: string; vfxDirection?: string; avoidSounds?: string[] };
   imageJobId?: string;
   imageUrl?: string;
   canvaAssetId?: string;
