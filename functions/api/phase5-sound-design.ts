@@ -17,6 +17,9 @@ type Scene = {
   displayText: string;
   audioDurationSec: number;
   emotion?: string;
+  deliveryStyle?: string;
+  voiceDirection?: string;
+  narrativeRole?: string;
 };
 
 type ShotInput = {
@@ -26,6 +29,10 @@ type ShotInput = {
   composition?: string;
   lighting?: string;
   cameraMovement?: string;
+  imagePrompt?: string;
+  videoPrompt?: string;
+  negativePrompt?: string;
+  phase5Guidance?: { soundEvents?: Array<{ event: string; role?: string; priority?: string; intensity?: string; character?: string; timingHint?: string }>; soundAtmosphere?: string; musicDirection?: string; vfxDirection?: string; avoidSounds?: string[] };
 };
 
 function json(data: unknown, status = 200): Response {
@@ -226,7 +233,10 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     sceneId: raw?.sceneId,
     displayText: raw?.displayText,
     audioDurationSec: finite(raw?.audioDurationSec) ?? NaN,
-    emotion: cleanText(raw?.emotion, 120)
+    emotion: cleanText(raw?.emotion, 120),
+    deliveryStyle: cleanText(raw?.deliveryStyle, 120),
+    voiceDirection: cleanText(raw?.voiceDirection, 500),
+    narrativeRole: cleanText(raw?.narrativeRole, 120)
   }));
   const shots: ShotInput[] = body.shots.map((raw: any) => ({
     shotId: raw?.shotId,
@@ -234,7 +244,17 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     durationSec: finite(raw?.durationSec) ?? NaN,
     composition: cleanText(raw?.composition, 1400),
     lighting: cleanText(raw?.lighting, 500),
-    cameraMovement: cleanText(raw?.cameraMovement, 80)
+    cameraMovement: cleanText(raw?.cameraMovement, 80),
+    imagePrompt: cleanText(raw?.imagePrompt, 2500),
+    videoPrompt: cleanText(raw?.videoPrompt, 1500),
+    negativePrompt: cleanText(raw?.negativePrompt, 800),
+    phase5Guidance: raw?.phase5Guidance && typeof raw.phase5Guidance === "object" ? {
+      soundEvents: (Array.isArray(raw.phase5Guidance.soundEvents) ? raw.phase5Guidance.soundEvents : []).slice(0, 8).map((event: any) => ({ event: cleanText(event?.event, 80), role: cleanText(event?.role, 40), priority: cleanText(event?.priority, 20), intensity: cleanText(event?.intensity, 20), character: cleanText(event?.character, 160), timingHint: cleanText(event?.timingHint, 160) })).filter((event: any) => event.event),
+      soundAtmosphere: cleanText(raw.phase5Guidance.soundAtmosphere, 300),
+      musicDirection: cleanText(raw.phase5Guidance.musicDirection, 300),
+      vfxDirection: cleanText(raw.phase5Guidance.vfxDirection, 300),
+      avoidSounds: (Array.isArray(raw.phase5Guidance.avoidSounds) ? raw.phase5Guidance.avoidSounds : []).slice(0, 6).map((item: unknown) => cleanText(item, 120)).filter(Boolean)
+    } : undefined
   }));
 
   let canonicalTimeline: ReturnType<typeof buildAuthoritativeShotTimeline>;
@@ -252,7 +272,10 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       sceneId: scene.sceneId,
       text: scene.displayText,
       durationSec: scene.audioDurationSec,
-      emotion: scene.emotion || ""
+      emotion: scene.emotion || "",
+      deliveryStyle: scene.deliveryStyle || "",
+      voiceDirection: scene.voiceDirection || "",
+      narrativeRole: scene.narrativeRole || ""
     })),
     authoritativeShotTimeline: canonicalTimeline.phase4Shots.map(shot => ({
       sceneId: shot.sceneId,
@@ -262,7 +285,10 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       durationSec: shot.durationSec,
       composition: shot.composition || "",
       lighting: shot.lighting || "",
-      cameraMovement: shot.cameraMovement || ""
+      cameraMovement: shot.cameraMovement || "",
+      imagePrompt: shot.imagePrompt || "",
+      videoPrompt: shot.videoPrompt || "",
+      phase5Guidance: shot.phase5Guidance || null
     })),
     sceneGapMs: Math.round(sceneGapValue),
     timelineEndSec: canonicalTimeline.totalDurationSec
@@ -279,13 +305,15 @@ PRESET VISUAL OVERLAY YANG DIIZINKAN: vfx_film_grain, vfx_vignette_dark, vfx_red
 ATURAN WAJIB:
 - Kembalikan tepat satu objek JSON tanpa markdown.
 - Satu BGM global untuk seluruh video pada bgmGlobal. Pilih effectId dari KATALOG BGM. Sertakan label, baseVolume (0.08–0.25), swellVolume (0.25–0.55), dan soundzaQuery {q,mood}. Query BGM harus instrumental tanpa vokal; backend akan menambahkan type=music, vocals=none melalui endpoint pencarian, loop_seamless=true, dan fit_seconds sesuai durasi video.
-- Maksimal 2 SFX per shot. Setiap cue harus memakai effectId dari KATALOG SFX, role salah satu transition/foley/ambient/accent, triggerAtSec di dalam shot, volume 0.15–0.8, soundzaQuery {q,type,good_for,mood}. type hanya sound_effect atau ambience. good_for dan mood harus dari allowlist di atas. q singkat, deskriptif, maksimal 60 karakter.
+- Rancang 2–5 lapisan SFX per shot bila aksi dan konteks mendukung; jangan memaksakan jumlah jika shot memang sederhana. Maksimal 5 cue per shot. Prioritaskan foley spesifik dari aksi/objek yang terlihat, texture, ambience, lalu accent/transition bila ada momen yang tepat. role salah satu transition/foley/ambient/accent/texture. Jangan membuat aktivitas yang tidak tampak atau tidak disebut. Setiap cue harus memakai effectId dari KATALOG SFX, triggerAtSec di dalam shot, volume 0.10–0.8, soundzaQuery {q,type,good_for,mood}. type hanya sound_effect atau ambience. good_for dan mood harus dari allowlist. q singkat, deskriptif, maksimal 60 karakter.
 - Maksimal satu visualOverlay per shot. preset harus salah satu dari allowlist. intensity 0–1. Gunakan none bila tidak ada alasan visual yang jelas.
 - Jangan mengembalikan startSec/endSec untuk shot atau mengubah timing. Backend mengunci waktu dari authoritativeShotTimeline Fase 4 dan VO aktual. triggerAtSec hanya titik di dalam shot.
-- SFX tidak boleh menutupi kata VO. Hindari cue dekoratif berlebihan.
+- Gunakan phase5Guidance dari Phase 4 sebagai petunjuk utama, lalu cocokkan dengan imagePrompt, videoPrompt, composition, aksi visual, narasi, mood, dan arahan delivery VO. Boleh memperkaya, menggabungkan, atau mengabaikan petunjuk yang tidak relevan.
+- BGM tetap satu musik global, tetapi sertakan musicDirection dan emotionalArc per scene agar intensitas/mood berkembang sesuai cerita.
+- SFX tidak boleh menutupi kata VO. Hindari cue dekoratif berlebihan; gunakan lapisan yang punya fungsi naratif.
 - Jika tidak ada efek yang sesuai, gunakan sfxCues: [] dan preset none.
 - Format JSON:
-{"summary":"...","bgmGlobal":{"effectId":"cinematic_ambient","label":"Main Background Music","baseVolume":0.15,"swellVolume":0.4,"soundzaQuery":{"q":"cinematic ambient underscore","mood":"cinematic"}},"shotTimeline":[{"shotId":"1A","visualOverlay":{"preset":"vfx_film_grain","intensity":0.25},"sfxCues":[{"cueId":"sfx_1A_1","effectId":"soft_whoosh","role":"transition","triggerAtSec":1.2,"durationSec":0.8,"volume":0.35,"soundzaQuery":{"q":"soft air whoosh transition","type":"sound_effect","good_for":"transition","mood":"airy"}}]}],"reviewNotes":[]}
+{"summary":"...","bgmGlobal":{"effectId":"cinematic_ambient","label":"Main Background Music","baseVolume":0.15,"swellVolume":0.4,"musicDirection":"...", "emotionalArc":[{"sceneId":1,"emotion":"curiosity","intensity":6,"direction":"restrained pulse"}],"soundzaQuery":{"q":"cinematic ambient underscore","mood":"cinematic"}},"shotTimeline":[{"shotId":"1A","visualOverlay":{"preset":"vfx_film_grain","intensity":0.25},"sfxCues":[{"cueId":"sfx_1A_1","effectId":"soft_whoosh","role":"transition","triggerAtSec":1.2,"durationSec":0.8,"volume":0.35,"soundzaQuery":{"q":"soft air whoosh transition","type":"sound_effect","good_for":"transition","mood":"airy"}}]}],"reviewNotes":[]}
 Input tervalidasi dan authoritative (gunakan hanya untuk memahami konteks; jangan mengubah timing):
 ${JSON.stringify(context)}`;
 
