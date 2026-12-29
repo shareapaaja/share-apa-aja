@@ -905,6 +905,7 @@ type VisualProject = {
 type Phase5SoundzaQuery = { q:string; type:"music"|"sound_effect"|"ambience"; mood:string; good_for?:string; loop_seamless?:boolean; fit_seconds:number };
 type Phase5Cue = { effectId:string; name:string; sceneId:number|null; shotId:string|null; startSec:number; endSec:number; durationSec:number; volume:number; intensity:number; reason:string; soundzaQuery?:Phase5SoundzaQuery; swellVolume?:number; preset?:string; cueId?:string; role?:string };
 type Phase5HybridShot = { shotId:string; sceneId:number; startSec:number; endSec:number; visualOverlay:{preset:string;intensity:number}; sfxCues:Array<{cueId:string;effectId:string;role:string;triggerAtSec:number;durationSec:number;volume:number;soundzaQuery:Phase5SoundzaQuery;aiFallbackPrompt?:string}> };
+type Phase5BoundAsset = { assetId:string; storagePath:string; storageBucket:string; soundzaId:string; title:string; category:"sfx"|"bgm"|"vfx" };
 type Phase5LibraryAsset = { id:string; category:"sfx"|"bgm"|"vfx"; slug:string; title:string; tags:string[]; mimeType:string; durationMs:number; fileSizeBytes:number; defaultGain:number; metadata:Record<string,unknown>; signedUrl:string; expiresAt:string };
 type Phase5Blueprint = { schema:string; schemaVersion:"2.0-hybrid"; projectId:string; summary:string; timelineEndSec:number; bgmGlobal:{id:string;effectId:string;label:string;baseVolume:number;swellVolume:number;soundzaQuery:Phase5SoundzaQuery}; shotTimeline:Phase5HybridShot[]; bgm:Phase5Cue[]; sfx:Phase5Cue[]; visualEffects:Phase5Cue[]; reviewNotes:string[]; catalogNotice:string; validation:{inputScenes:number;inputShots:number;acceptedCueCount:number;rejectedUnknownEffectNames:boolean;timingSource:"phase4_storyboard_plus_actual_vo"} };
 function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle, onBack, onHome }: {
@@ -942,6 +943,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
   const [phase5Error, setPhase5Error] = useState("");
   const [phase5LibraryAssets, setPhase5LibraryAssets] = useState<Phase5LibraryAsset[]>([]);
   const [phase5AssetSelection, setPhase5AssetSelection] = useState<Record<string,string>>({});
+  const [phase5BoundAssets, setPhase5BoundAssets] = useState<Record<string,Phase5BoundAsset>>({});
   const [phase5StudioUploadKey, setPhase5StudioUploadKey] = useState("");
   const previewRefreshAttemptedRef = useRef<Set<string>>(new Set());
   useEffect(() => {
@@ -1508,6 +1510,15 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
           : 0.12,
       });
     }
+  }
+
+  async function bindImportedSoundzaAsset(slot:string, asset:Phase5BoundAsset) {
+    if (!slot) return;
+    const expected = slot === "bgm-0" ? "bgm" : slot.startsWith("sfx-") ? "sfx" : slot.startsWith("vfx-") ? "vfx" : "";
+    if (!expected || expected !== asset.category) throw new Error("Kategori aset tidak cocok dengan slot blueprint.");
+    if (phase5Blueprint && !phase5EditorDirty) await markPhase5TimelineDirty("soundza_asset_bound");
+    setPhase5BoundAssets(current => ({ ...current, [slot]:asset }));
+    setPhase5AssetSelection(current => ({ ...current, [slot]:asset.assetId }));
   }
 
   async function loadPhase5Library(uploadKeyOverride?: string) {
@@ -2105,15 +2116,15 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
           status: phase5Blueprint ? "blueprint_ready" : "phase_5_pending",
           asset_required: phase5Blueprint?.bgm.some((_, index) => !phase5AssetSelection["bgm-" + index]) ?? true,
           cues: phase5Blueprint?.bgm.map((cue, index) => {
-            const libraryAssetId = phase5AssetSelection["bgm-" + index] || null;
-            return { ...cue, libraryAssetId, assetRequired: !libraryAssetId, assetStatus: libraryAssetId ? "bound_from_library" : "asset_required" };
+            const slotKey = "bgm-" + index; const libraryAssetId = phase5BoundAssets[slotKey]?.assetId || phase5AssetSelection[slotKey] || null;
+            return { ...cue, libraryAssetId, boundAsset: cueIndex >= 0 ? phase5BoundAssets[slotKey] || null : null, assetRequired: !libraryAssetId, assetStatus: libraryAssetId ? "bound_from_library" : "asset_required" };
           }) || []
         },
         sfx: {
           status: phase5Blueprint ? "blueprint_ready" : "phase_5_pending",
           asset_required: phase5Blueprint?.sfx.some((_, index) => !phase5AssetSelection["sfx-" + index]) ?? true,
           cues: phase5Blueprint?.sfx.map((cue, index) => {
-            const libraryAssetId = phase5AssetSelection["sfx-" + index] || null;
+            const slotKey = "sfx-" + index; const libraryAssetId = phase5BoundAssets[slotKey]?.assetId || phase5AssetSelection[slotKey] || null;
             return { ...cue, libraryAssetId, assetRequired: !libraryAssetId, assetStatus: libraryAssetId ? "bound_from_library" : "asset_required" };
           }) || []
         },
@@ -2121,7 +2132,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
           status: phase5Blueprint ? "blueprint_ready" : "phase_5_pending",
           asset_required: phase5Blueprint?.visualEffects.some((_, index) => !phase5AssetSelection["vfx-" + index]) ?? true,
           instructions: phase5Blueprint?.visualEffects.map((cue, index) => {
-            const libraryAssetId = phase5AssetSelection["vfx-" + index] || null;
+            const slotKey = "vfx-" + index; const libraryAssetId = phase5BoundAssets[slotKey]?.assetId || phase5AssetSelection[slotKey] || null;
             return { ...cue, libraryAssetId, assetRequired: !libraryAssetId, assetStatus: libraryAssetId ? "bound_from_library" : "asset_required" };
           }) || []
         },
@@ -2138,7 +2149,8 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
           summary: phase5Blueprint.summary,
           bgmGlobal: {
             ...phase5Blueprint.bgmGlobal,
-            libraryAssetId: phase5AssetSelection["bgm-0"] || null,
+            libraryAssetId: phase5BoundAssets["bgm-0"]?.assetId || phase5AssetSelection["bgm-0"] || null,
+            boundAsset: phase5BoundAssets["bgm-0"] || null,
             assetRequired: !phase5AssetSelection["bgm-0"],
             assetStatus: phase5AssetSelection["bgm-0"] ? "bound_from_library" : "asset_required"
           },
@@ -2146,7 +2158,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
             ...shot,
             sfxCues: shot.sfxCues.map(cue => {
               const cueIndex = phase5Blueprint.sfx.findIndex(item => item.cueId === cue.cueId);
-              const libraryAssetId = cueIndex >= 0 ? phase5AssetSelection["sfx-" + cueIndex] || null : null;
+              const slotKey = "sfx-" + cueIndex; const libraryAssetId = cueIndex >= 0 ? phase5BoundAssets[slotKey]?.assetId || phase5AssetSelection[slotKey] || null : null;
               return { ...cue, libraryAssetId, assetRequired: !libraryAssetId, assetStatus: libraryAssetId ? "bound_from_library" : "asset_required" };
             }),
             visualOverlay: {
@@ -2155,7 +2167,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
                 ? (() => {
                     const cueIndex = phase5Blueprint.visualEffects.findIndex(item => item.shotId === shot.shotId);
                     const libraryAssetId = cueIndex >= 0 ? phase5AssetSelection["vfx-" + cueIndex] || null : null;
-                    return { libraryAssetId, assetRequired: !libraryAssetId, assetStatus: libraryAssetId ? "bound_from_library" : "asset_required" };
+                    return { libraryAssetId, boundAsset: phase5BoundAssets[slotKey] || null, assetRequired: !libraryAssetId, assetStatus: libraryAssetId ? "bound_from_library" : "asset_required" };
                   })()
                 : {})
             }
@@ -2278,7 +2290,15 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
             <SoundzaAssetPicker
               studioKey={phase5StudioUploadKey}
               onStudioKeyChange={setPhase5StudioUploadKey}
-              onImported={async key => { await loadPhase5Library(key); }}
+              slots={phase5Blueprint ? [
+                ...(phase5Blueprint.bgm.length ? [{key:"bgm-0",label:"BGM Global · "+phase5Blueprint.bgm[0].name,category:"bgm" as const}] : []),
+                ...phase5Blueprint.sfx.map((cue,index)=>({key:"sfx-"+index,label:"Shot "+(cue.shotId||cue.sceneId)+" · "+cue.name+" ("+cue.effectId+")",category:"sfx" as const})),
+                ...phase5Blueprint.visualEffects.map((cue,index)=>({key:"vfx-"+index,label:"Shot "+(cue.shotId||cue.sceneId)+" · VFX "+cue.name,category:"vfx" as const}))
+              ] : []}
+              onImported={async (key,slot,asset) => {
+                if (slot) await bindImportedSoundzaAsset(slot,{assetId:asset.assetId,storagePath:asset.storagePath,storageBucket:asset.storageBucket,soundzaId:asset.soundzaId,title:asset.title,category:asset.category});
+                await loadPhase5Library(key);
+              }}
             />
             <Phase5TimelineEditor
               scenes={(audioTimeline || []).map(scene => {
