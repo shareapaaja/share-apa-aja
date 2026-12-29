@@ -147,6 +147,7 @@ function calculatePitch(category:string,role:string):"low"|"natural"|"slightly-h
  return profile.body;
 }
 function clampRate(rate:number):number{return Math.max(.92,Math.min(1.10,Number(rate.toFixed(2))));}
+function expressiveStability(base:number, emotion:string):number { const value=emotion.toLowerCase(); const expressive=/suspense|tense|urgent|excited|angry|surpris|fear|curious|concern/.test(value); const restrained=/sad|grief|reflective|solemn|calm|hopeful|gentle/.test(value); return Math.max(0.25,Math.min(0.65,Number((base+(expressive?-0.08:restrained?0.04:0)).toFixed(2)))); }
 function categoryRate(category:string):number{return CATEGORY_RATE_PROFILE[normalizeCategory(category)]?.base??1.00;}
 function calculateSpeakingRate(category:string,role:string,sourceText:string):number{
  const profile=CATEGORY_RATE_PROFILE[normalizeCategory(category)]||{base:1,hook:1.04,body:1,payoff:.96};
@@ -276,6 +277,8 @@ Setiap scene maksimal dua kalimat. Satu sentenceDirections untuk setiap kalimat 
   const hasUnsupportedSymbols=/[\\/&]/.test(ttsText);
   const needsReview=Boolean(tag.needsReview)||!directionsValid||!modelTextMatches||hasDigits||hasUnsupportedSymbols;
   const emotion=clean(tag.emotion,40)||"curious";
+  const recommendedStability=expressiveStability(sceneVoiceFormat.recommendedStability,emotion);
+  const recommendedStyle=Math.max(0.25,Math.min(0.75,Number((sceneVoiceFormat.recommendedStyle+(/suspense|tense|urgent|excited|angry|surpris|fear/.test(emotion.toLowerCase())?0.15:0)).toFixed(2))));
   const reviewNotes=Array.isArray(tag.reviewNotes)?tag.reviewNotes.filter((x:any)=>typeof x==="string").slice(0,5):[];
   if(!modelTextMatches)reviewNotes.push("Teks fonetik scene tidak sama dengan gabungan arahan per kalimat; sistem memakai gabungan per kalimat.");
   if(hasDigits)reviewNotes.push("Masih ada angka numerik pada ttsText; periksa ejaan angka.");
@@ -283,7 +286,7 @@ Setiap scene maksimal dua kalimat. Satu sentenceDirections untuk setiap kalimat 
   if(Boolean(tag.needsReview)&&reviewNotes.length===0)reviewNotes.push("Gemma menandai pelafalan scene ini perlu diperiksa.");
   reviewNotes.splice(5);
   const voicePreset=getCategoryVoicePreset(category,narrativeStyle,clean(body?.ideaTitle,200),preferredGender,script,voiceSelection);
-  return {sceneId:source.sceneId,role:source.role,tone,recommendedStability:sceneVoiceFormat.recommendedStability,recommendedStyle:sceneVoiceFormat.recommendedStyle,sentenceCount:source.sentences.length,displayText:source.displayText,ttsText,voiceId:voicePreset.voiceId,voiceName:voicePreset.voiceName,voiceArchetype:voicePreset.archetype,voiceGender:voicePreset.gender,voiceSelection:voicePreset.selectedBy,voiceSelectionMode:voiceSelection.mode,voiceReason:voicePreset.reason,altVoiceId:voicePreset.altVoiceId,altVoiceName:voicePreset.altVoiceName,fallbackCandidateId:getStudioVoiceById(voicePreset.voiceId)?.fallbackCandidateId,voice_direction:clean(tag.voice_direction,700)||fallbackDirection(category,narrativeStyle,source.role,emotion),deliveryStyle:clean(tag.deliveryStyle,240)||"natural, expressive Indonesian narration",emotion,speakingRate:calculateSpeakingRate(category,source.role,source.displayText),pitch:calculatePitch(category,source.role),pauseAfterSec:Math.max(.2,Math.min(1.2,Number(tag.pauseAfterSec)||.45)),sentenceDirections:normalizedDirections,needsReview,reviewNotes};
+  return {sceneId:source.sceneId,role:source.role,tone,recommendedStability,recommendedStyle,sentenceCount:source.sentences.length,displayText:source.displayText,ttsText,voiceId:voicePreset.voiceId,voiceName:voicePreset.voiceName,voiceArchetype:voicePreset.archetype,voiceGender:voicePreset.gender,voiceSelection:voicePreset.selectedBy,voiceSelectionMode:voiceSelection.mode,voiceReason:voicePreset.reason,altVoiceId:voicePreset.altVoiceId,altVoiceName:voicePreset.altVoiceName,fallbackCandidateId:getStudioVoiceById(voicePreset.voiceId)?.fallbackCandidateId,voice_direction:clean(tag.voice_direction,700)||fallbackDirection(category,narrativeStyle,source.role,emotion),deliveryStyle:clean(tag.deliveryStyle,240)||"natural, expressive Indonesian narration",emotion,speakingRate:calculateSpeakingRate(category,source.role,source.displayText),pitch:calculatePitch(category,source.role),pauseAfterSec:Math.max(.2,Math.min(1.2,Number(tag.pauseAfterSec)||.45)),sentenceDirections:normalizedDirections,needsReview,reviewNotes};
  });
  if(scenes.some((s:any)=>s.sentenceDirections.length>2))return json({error:"Validasi gagal: maksimal dua kalimat per scene."},500);
  const oversizedScene=scenes.find((s:any)=>s.ttsText.length>1800);
