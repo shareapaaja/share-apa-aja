@@ -940,6 +940,62 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
   const [phase5LibraryAssets, setPhase5LibraryAssets] = useState<Phase5LibraryAsset[]>([]);
   const [phase5AssetSelection, setPhase5AssetSelection] = useState<Record<string,string>>({});
   const [phase5StudioUploadKey, setPhase5StudioUploadKey] = useState("");
+  const previewRefreshAttemptedRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!projectRestored || !project) return;
+    const staleManualImages = project.scenes.flatMap(scene => (scene.shots || []).map(shot => ({ scene, shot }))).filter(({ shot }) => {
+      if (shot.imageSource !== "manual_upload" || !shot.storageAssetId || !shot.imageUrl) return false;
+      try {
+        const parsed = new URL(shot.imageUrl);
+        return parsed.hostname.endsWith(".supabase.co") && parsed.pathname.startsWith("/object/sign/");
+      } catch {
+        return false;
+      }
+    });
+    if (!staleManualImages.length) return;
+    let uploadKey = phase5StudioUploadKey;
+    if (!uploadKey) {
+      uploadKey = window.prompt("Gambar Shot tersimpan ditemukan dengan alamat pratinjau lama. Masukkan kunci akses Studio untuk memperbarui alamat pratinjau (tanpa mengunggah ulang):")?.trim() || "";
+      if (!uploadKey) return;
+      setPhase5StudioUploadKey(uploadKey);
+    }
+    for (const { scene, shot } of staleManualImages) {
+      const assetId = shot.storageAssetId as string;
+      if (previewRefreshAttemptedRef.current.has(assetId)) continue;
+      previewRefreshAttemptedRef.current.add(assetId);
+      const query = new URLSearchParams({
+        assetId,
+        productionId: idea.id.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 100) || "share-apa-aja"
+      });
+      void fetch("/api/production-assets/upload?" + query.toString(), {
+        method: "GET",
+        headers: { "X-Studio-Upload-Key": uploadKey },
+        cache: "no-store"
+      }).then(async response => {
+        const payload = await response.json() as { refreshed?: boolean; assetId?: string; signedUrl?: string; error?: string };
+        if (!response.ok || !payload.refreshed || !payload.signedUrl) throw new Error(payload.error || "URL pratinjau gagal diperbarui.");
+        setProject(current => current ? {
+          ...current,
+          scenes: current.scenes.map(item => item.sceneId === scene.sceneId
+            ? { ...item, shots: item.shots?.map(candidate => candidate.storageAssetId === assetId
+              ? { ...candidate, imageUrl: payload.signedUrl, imageStatus: "ready", imageError: undefined }
+              : candidate) }
+            : item)
+        } : current);
+        setImageHandoffStatus("Alamat pratinjau Shot " + shot.shotId + " berhasil diperbarui tanpa mengunggah ulang gambar.");
+      }).catch(error => {
+        const message = error instanceof Error ? error.message : "URL pratinjau gagal diperbarui.";
+        setProject(current => current ? {
+          ...current,
+          scenes: current.scenes.map(item => item.sceneId === scene.sceneId
+            ? { ...item, shots: item.shots?.map(candidate => candidate.storageAssetId === assetId
+              ? { ...candidate, imageError: message }
+              : candidate) }
+            : item)
+        } : current);
+      });
+    }
+  }, [projectRestored, project, phase5StudioUploadKey, idea.id]);
   const [isLoadingPhase5Library, setIsLoadingPhase5Library] = useState(false);
   const [isRenderingPhase5Mix, setIsRenderingPhase5Mix] = useState(false);
   const [phase5MixStatus, setPhase5MixStatus] = useState("");
