@@ -1022,16 +1022,16 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         shotId: shot.shotId,
         filename: file.name || ("VISUAL_" + shot.shotId + ".png"),
         sourceProvider: "manual_upload",
-        metadata: JSON.stringify({
-          projectId: project.projectId,
-          ideaTitle: project.ideaTitle,
-          visualMoodBoard: project.visualMoodBoard,
-          imageSource: "manual_upload",
-          shotPrompt: shot.imagePrompt,
-          composition: shot.composition,
-          lighting: shot.lighting,
-          cameraMovement: shot.cameraMovement
-        })
+      });
+      const uploadMetadata = JSON.stringify({
+        projectId: project.projectId,
+        ideaTitle: project.ideaTitle,
+        visualMoodBoard: project.visualMoodBoard,
+        imageSource: "manual_upload",
+        shotPrompt: shot.imagePrompt,
+        composition: shot.composition,
+        lighting: shot.lighting,
+        cameraMovement: shot.cameraMovement
       });
       const endpoint = "/api/production-assets/upload";
       let healthResponse: Response;
@@ -1058,7 +1058,11 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
           method: "POST",
           credentials: "same-origin",
           cache: "no-store",
-          headers: { "Content-Type": file.type, "X-Studio-Upload-Key": uploadKey },
+          headers: {
+            "Content-Type": file.type,
+            "X-Studio-Upload-Key": uploadKey,
+            "X-Studio-Asset-Metadata": uploadMetadata
+          },
           body: file
         });
       } catch (networkError) {
