@@ -23,7 +23,7 @@ type IdeaBrief = {
   research: { status: string; crossCheckSummary: string; sources: Array<{ title: string; publisher: string; url: string; publishedAt: string; excerpt: string }> };
   warnings: string[];
 };
-type Idea = { id: string; title: string; hook: string; summary: string; format: string; score: number; reason: string; category: string; sourceType?: "trend" | "news" | "api"; publishedAt?: string; source?: string; sourceUrl?: string; evidenceUrl?: string; articleUrl?: string; url?: string; link?: string; sourceExcerpt?: string; hashtag?: string; posts?: number; views?: number; rank?: number; trendPeriod?: string; checkedAt?: string; strongTrend?: boolean; freshnessLabel?: string; ageDays?: number | null; publisherScore?: number; contextSource?: string; contextUrl?: string; trendTopic?: string; trendDescription?: string; sampleCaptions?: string[]; categoryLabel?: string; trendLevel?: string; creativeBrief?: IdeaBrief; selectedHook?: { type: string; text: string }; subcategories?: string[] };
+type Idea = { id: string; title: string; hook: string; summary: string; format: string; score: number; reason: string; category: string; sourceType?: "trend" | "news" | "api"; publishedAt?: string; source?: string; sourceUrl?: string; evidenceUrl?: string; articleUrl?: string; url?: string; link?: string; sourceExcerpt?: string; hashtag?: string; posts?: number; views?: number; rank?: number; trendPeriod?: string; checkedAt?: string; strongTrend?: boolean; freshnessLabel?: string; ageDays?: number | null; publisherScore?: number; contextSource?: string; contextUrl?: string; trendTopic?: string; trendDescription?: string; sampleCaptions?: string[]; categoryLabel?: string; trendLevel?: string; creativeBrief?: IdeaBrief; selectedHook?: { type: string; text: string }; subcategories?: string[]; creativeDirection?: { schemaVersion: string; primaryMood: string; supportingMoods: string[]; storytellingStyle: string; emotionalJourney: Array<{ phaseId: string; emotion: string; intensity: number; performanceIntent: string; visualIntent: string; soundIntent: string }>; continuityNotes: string[]; factualGuardrails: string[] } };
 
 const categories: Category[] = [
   { slug: "alam", name: "Alam", icon: "🏞️", description: "Fenomena alam, bumi, iklim, lingkungan, dan ekosistem.", coverage: "Alam & lingkungan" },
@@ -393,7 +393,7 @@ function ScriptLibrary({ onHome, onOpen }: { onHome: () => void; onOpen: (record
 const previewSectionWeights = [10, 20, 40, 15, 15];
 
 type StorySection = { id: string; title?: string; duration: number; script: string; narrative: string; transition: string; subBeats: Array<{ id: string; label: string; duration: number }> };
-type StoryDraft = { sections: StorySection[]; totalSeconds: number; title?: string; premise?: string; audiencePromise?: string; warnings?: string[]; isAutoRewritten?: boolean; narrativeStyle?: { modeId: string; modeLabel: string; strategyId: string; strategyLabel: string } };
+type StoryDraft = { sections: StorySection[]; totalSeconds: number; title?: string; premise?: string; audiencePromise?: string; creativeDirection?: NonNullable<Idea["creativeDirection"]>; warnings?: string[]; isAutoRewritten?: boolean; narrativeStyle?: { modeId: string; modeLabel: string; strategyId: string; strategyLabel: string } };
 
 
 type NarrativeModeId = "detective_mystery" | "object_pov" | "contrarian" | "raw_slice_of_life";
@@ -448,7 +448,7 @@ function buildPreviewDraft(idea: Idea, totalSeconds: number): StoryDraft {  cons
   return { sections, totalSeconds: safeDuration };
 }
 
-function StoryEngine({ idea, initialRecord, onBack, onHome, onLibrary, onVoice }: { idea: Idea; initialRecord: ScriptRecord | null; onBack: () => void; onHome: () => void; onLibrary: () => void; onVoice: (script: string, duration: number, category: string, narrativeStyle: string) => void }) {
+function StoryEngine({ idea, initialRecord, onBack, onHome, onLibrary, onVoice }: { idea: Idea; initialRecord: ScriptRecord | null; onBack: () => void; onHome: () => void; onLibrary: () => void; onVoice: (script: string, duration: number, category: string, narrativeStyle: string, creativeDirection?: StoryDraft["creativeDirection"]) => void }) {
   const [duration, setDuration] = useState(initialRecord ? String(initialRecord.durationSeconds) : "120");
   const [targetAudience, setTargetAudience] = useState("Pemula umum di Indonesia");
   const [narrativeModeChoice, setNarrativeModeChoice] = useState("auto");
@@ -536,7 +536,7 @@ function StoryEngine({ idea, initialRecord, onBack, onHome, onLibrary, onVoice }
         {aiGenerated && <details className="script-version-history"><summary>Riwayat versi ({versions.length})</summary><div className="script-version-list">{[...versions].reverse().map((version, index) => <article className="script-version-item" key={version.id}><div><strong>{version.label}</strong><small>{new Date(version.createdAt).toLocaleString("id-ID")} · Versi {versions.length - index}</small><p>{version.script.slice(0, 180)}{version.script.length > 180 ? "…" : ""}</p></div><button className="back-home" onClick={() => restoreVersion(version)}>Pulihkan versi</button></article>)}</div></details>}
       </section>
       <section className="story-revision-panel story-ai-revision-card"><div><span className="eyebrow">REVISI NASKAH</span><h2>Perkuat keseluruhan cerita</h2><p>Minta AI memperbaiki alur, konflik, emosi, rasa penasaran, atau penutup tanpa menampilkan teknik internal.</p></div><textarea aria-label="Instruksi revisi naskah" rows={3} disabled={!aiGenerated || isGenerating} value={revisionInstruction} onChange={(event) => setRevisionInstruction(event.target.value)} placeholder="Contoh: buat pembukaan lebih mengejutkan, konflik lebih kuat, dan penutup lebih memuaskan." /><button className="button-primary" onClick={reviseWholeScript} disabled={!aiGenerated || isGenerating || revisionInstruction.trim().length < 5}>{isGenerating ? "AI sedang merevisi..." : "Revisi naskah dengan AI ✦"}</button></section>
-      <section className="story-engine-footer story-sticky-actions story-approval-dock"><div><span className="eyebrow">REVIEW & APPROVAL</span><h2>{approved ? "Naskah disetujui" : "Tinjau naskah sebelum lanjut"}</h2><p>Status persetujuan ikut tersimpan otomatis di Riwayat Naskah. Persetujuan belum mengirim naskah ke AI berikutnya.</p></div><div className="story-approval-actions"><button className="back-home" onClick={() => setApproved(false)}>Tandai perlu revisi</button><button className="button-primary" onClick={() => setApproved(true)} disabled={!aiGenerated || isGenerating}>Setujui naskah ✓</button><button className="button-primary" onClick={() => onVoice(fullScript, draft.totalSeconds, idea.category, draft.narrativeStyle?.modeLabel || draft.narrativeStyle?.modeId || narrativeModeChoice)} disabled={!aiGenerated || !approved || isGenerating || !Number.isFinite(draft.totalSeconds) || draft.totalSeconds < 15 || draft.totalSeconds > 900}>Lanjut ke Fase 3 · Pencetak Suara →</button></div></section>
+      <section className="story-engine-footer story-sticky-actions story-approval-dock"><div><span className="eyebrow">REVIEW & APPROVAL</span><h2>{approved ? "Naskah disetujui" : "Tinjau naskah sebelum lanjut"}</h2><p>Status persetujuan ikut tersimpan otomatis di Riwayat Naskah. Persetujuan belum mengirim naskah ke AI berikutnya.</p></div><div className="story-approval-actions"><button className="back-home" onClick={() => setApproved(false)}>Tandai perlu revisi</button><button className="button-primary" onClick={() => setApproved(true)} disabled={!aiGenerated || isGenerating}>Setujui naskah ✓</button><button className="button-primary" onClick={() => onVoice(fullScript, draft.totalSeconds, idea.category, draft.narrativeStyle?.modeLabel || draft.narrativeStyle?.modeId || narrativeModeChoice, draft.creativeDirection)} disabled={!aiGenerated || !approved || isGenerating || !Number.isFinite(draft.totalSeconds) || draft.totalSeconds < 15 || draft.totalSeconds > 900}>Lanjut ke Fase 3 · Pencetak Suara →</button></div></section>
       <p className="story-scope-note">Ruang lingkup Penulis Narasi: menulis naskah edukasi dan motivasi berdasarkan ide terpilih saja. Fase berikutnya mengolah suara, visual, storyboard, sinematografi, dan produksi.</p>
     </main>
   </div>;
@@ -632,7 +632,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
   async function directScenes() {
     if (isDirecting || isGeneratingAll || !script.trim()) return;
     setIsDirecting(true); setError(""); setApproved(false);
-    try {      const response = await fetch("/api/audio-director", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ script, ideaTitle: idea.title, category, narrativeStyle, preferredGender: preferredGender === "male" || preferredGender === "female" ? preferredGender : "auto", voiceSelection }) });
+    try {      const response = await fetch("/api/audio-director", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ script, ideaTitle: idea.title, category, narrativeStyle, creativeDirection: idea.creativeDirection || null, preferredGender: preferredGender === "male" || preferredGender === "female" ? preferredGender : "auto", voiceSelection }) });
       const payload = await response.json() as { scenes?: VoiceScene[]; error?: string; integrityVerified?: boolean };
       if (!response.ok || !Array.isArray(payload.scenes) || !payload.scenes.length || !payload.integrityVerified) throw new Error(payload.error || "AI Audio Director belum menghasilkan pemecahan scene yang valid.");
       setScenes(payload.scenes.map(scene => ({ ...scene, status: "pending", reviewAcknowledged: false })));
@@ -868,6 +868,7 @@ type VisualShot = {
   imagePrompt: string;
   videoPrompt: string;
   negativePrompt: string;
+  phase5Guidance?: { soundEvents?: Array<{ event: string; role?: string; priority?: string; intensity?: string; character?: string; timingHint?: string }>; soundAtmosphere?: string; musicDirection?: string; vfxDirection?: string; avoidSounds?: string[] };
   imageJobId?: string;
   imageUrl?: string;
   canvaAssetId?: string;
@@ -1315,7 +1316,10 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
       displayText: scene.displayText,
       audioDurationSec: Number(scene.audioDurationSec || 0),
       emotion: scene.emotion,
-      role: scene.role
+      role: scene.role,
+      deliveryStyle: scene.deliveryStyle,
+      voiceDirection: scene.voice_direction,
+      narrativeRole: scene.narrativeRole
     }));
   }
 
@@ -1339,7 +1343,9 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
           script,
           category,
           narrativeStyle,
-          ideaTitle: idea.title,          audioScenes
+          ideaTitle: idea.title,
+          creativeDirection: idea.creativeDirection || null,
+          audioScenes
         })
       });
       const payload = await response.json() as VisualProject & { error?: string; integrityVerified?: boolean };
@@ -1384,7 +1390,11 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
             displayText: item.displayText,
             audioDurationSec: item.totalSceneDurationSec,
             emotion: item.emotion,
-            role: item.role          })),
+            role: item.role,
+            deliveryStyle: audioTimeline?.find(scene => scene.sceneId === item.sceneId)?.deliveryStyle,
+            voiceDirection: audioTimeline?.find(scene => scene.sceneId === item.sceneId)?.voice_direction,
+            narrativeRole: audioTimeline?.find(scene => scene.sceneId === item.sceneId)?.narrativeRole
+          })),
           sceneId
         })
       });
@@ -1946,7 +1956,11 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         durationSec: Number(shot.durationSec),
         composition: shot.composition,
         lighting: shot.lighting,
-        cameraMovement: shot.cameraMovement
+        cameraMovement: shot.cameraMovement,
+        imagePrompt: shot.imagePrompt,
+        videoPrompt: shot.videoPrompt,
+        negativePrompt: shot.negativePrompt,
+        phase5Guidance: shot.phase5Guidance
       })));
 
       if (!audioScenes.length || audioScenes.some(scene => !Number.isFinite(scene.audioDurationSec) || scene.audioDurationSec <= 0)) {
@@ -1996,7 +2010,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
           !Number.isFinite(shot.endSec) ||
           shot.endSec <= shot.startSec ||
           !Array.isArray(shot.sfxCues) ||
-          shot.sfxCues.length > 2 ||
+          shot.sfxCues.length > 5 ||
           shot.sfxCues.some(cue =>
             !Number.isFinite(cue.triggerAtSec) ||
             cue.triggerAtSec < shot.startSec ||
@@ -2435,6 +2449,6 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
   if (page === "library") return <ScriptLibrary onHome={goHome} onOpen={openSavedScript} />;
   if (page === "voice" && voiceSource) return <VoiceEngine script={voiceSource.script} duration={voiceSource.duration} idea={voiceSource.idea} category={voiceSource.category} narrativeStyle={voiceSource.narrativeStyle} onBack={() => setPage("story")} onHome={goHome} onDirector={(script, duration, audioTimeline) => { setDirectorSource({ script, duration, idea: voiceSource.idea, audioTimeline, category: voiceSource.category, narrativeStyle: voiceSource.narrativeStyle }); setVoiceSource(current => current ? { ...current, audioTimeline } : current); setPage("director"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />;
   if (page === "director" && directorSource) return <DirectorEngine script={directorSource.script} idea={directorSource.idea} audioTimeline={directorSource.audioTimeline} category={directorSource.category} narrativeStyle={directorSource.narrativeStyle} onBack={() => setPage("voice")} onHome={goHome} />;
-  if (page === "story" && savedIdea) return <StoryEngine key={selectedScript?.id || savedIdea.id} idea={savedIdea} initialRecord={selectedScript} onBack={startDiscovery} onHome={goHome} onLibrary={openLibrary} onVoice={(script, duration, category, narrativeStyle) => { setVoiceSource({ script, duration, idea: savedIdea, category, narrativeStyle, audioTimeline: [] }); setPage("voice"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />;
+  if (page === "story" && savedIdea) return <StoryEngine key={selectedScript?.id || savedIdea.id} idea={savedIdea} initialRecord={selectedScript} onBack={startDiscovery} onHome={goHome} onLibrary={openLibrary} onVoice={(script, duration, category, narrativeStyle, creativeDirection) => { setVoiceSource({ script, duration, idea: { ...savedIdea, creativeDirection: creativeDirection || savedIdea.creativeDirection }, category, narrativeStyle, audioTimeline: [] }); setPage("voice"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />;
   return <IdeaDiscovery onHome={goHome} onSaveIdea={chooseIdea} onContinue={continueToStory} onLibrary={openLibrary} savedIdea={savedIdea} />;
 }
