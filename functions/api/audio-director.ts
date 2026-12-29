@@ -176,6 +176,7 @@ export const onRequestPost: PagesFunction<Env> = async ({request,env}) => {
  let body:any;try{body=await request.json()}catch{return json({error:"JSON permintaan tidak valid."},400)}
  const script=typeof body?.script==="string"?body.script:"";if(!script.trim()||script.length>22000)return json({error:"Naskah kosong atau melebihi 22.000 karakter."},400);
  const category=clean(body?.category,100)||"Umum", narrativeStyle=clean(body?.narrativeStyle,100)||"Natural";
+ const creativeDirection=body?.creativeDirection&&typeof body.creativeDirection==="object"?JSON.stringify(body.creativeDirection).slice(0,6000):"Tidak tersedia; tentukan emosi hanya dari makna naskah dan konteks kategori.";
  const rawSelection = body?.voiceSelection && typeof body.voiceSelection === "object" ? body.voiceSelection : null;
  const mode = rawSelection?.mode === "manual" || rawSelection?.mode === "male" || rawSelection?.mode === "female" ? rawSelection.mode : "auto";
  const voiceSelection: VoiceSelectionState = { mode, lockedVoiceId: typeof rawSelection?.lockedVoiceId === "string" ? rawSelection.lockedVoiceId : undefined };
@@ -185,7 +186,7 @@ export const onRequestPost: PagesFunction<Env> = async ({request,env}) => {
  const chunks=groupSentences(sentences);
  const sourceScenes=chunks.map((displayText,i)=>({sceneId:i+1,displayText,sentences:splitSentences(displayText),role:voiceRole(i,chunks.length),roleGuidance:ROLE_GUIDANCE[voiceRole(i,chunks.length)]}));
  const systemPrompt=`Kamu adalah GEMMA 4 26B, AI AUDIO DIRECTOR untuk Fase 3. Keluarkan JSON valid saja. Jangan pernah mengubah, meringkas, menghapus, menambah fakta, atau mengubah urutan naskah sumber.
-KONTEKS: kategori ${category}; persona narasi Fase 2 ${narrativeStyle}.
+KONTEKS: kategori ${category}; persona narasi Fase 2 ${narrativeStyle}.\nCREATIVE DIRECTION FASE 2 (WAJIB DIIKUTI, JANGAN MENGUBAH FAKTA): ${creativeDirection}\nGunakan emotionalJourney untuk mengatur perkembangan emosi antarbagian. Jangan membacakan seluruh scene dengan satu emosi datar. Beri kontras yang terukur: hook lebih hidup dan jelas, stakes lebih manusiawi, penjelasan tetap kredibel dengan penekanan pada kata penting, turning point lebih intens bila didukung fakta, payoff hangat dan meyakinkan.
 PERSONA KATEGORI: Alam/Perjalanan = takjub, sinematik, tenang; Fesyen/Kecantikan/Gaya Hidup/Makanan = akrab, modern, stylish; Hewan/Humor = ceria, hangat, ekspresif; Kesehatan/Kebugaran/AI/Ekonomi/Berita = kredibel, tajam, meyakinkan; Olahraga/Seni/Tarian = energik, passionate, membumi.
 PERSONA GAYA: Object POV = intim dan karakterful; Detective/Mystery = investigatif dan suspenseful; Contrarian = tegas, ringkas, berbasis fakta; Raw Slice-of-Life = jujur, santai, sedikit jenaka. Gabungkan persona kategori dan gaya.
 KAMUS FONETIK OTOMATIS KHUSUS ttsText:
