@@ -902,9 +902,11 @@ type VisualProject = {
   visualMoodBoard: VisualMoodBoard;
   scenes: VisualScene[];
 };
-type Phase5Cue = { effectId:string; name:string; sceneId:number|null; shotId:string|null; startSec:number; endSec:number; durationSec:number; volume:number; intensity:number; reason:string };
+type Phase5SoundzaQuery = { q:string; type:"music"|"sound_effect"|"ambience"; mood:string; good_for?:string; loop_seamless?:boolean; fit_seconds:number };
+type Phase5Cue = { effectId:string; name:string; sceneId:number|null; shotId:string|null; startSec:number; endSec:number; durationSec:number; volume:number; intensity:number; reason:string; soundzaQuery?:Phase5SoundzaQuery; swellVolume?:number; preset?:string; cueId?:string; role?:string };
+type Phase5HybridShot = { shotId:string; sceneId:number; startSec:number; endSec:number; visualOverlay:{preset:string;intensity:number}; sfxCues:Array<{cueId:string;effectId:string;role:string;triggerAtSec:number;durationSec:number;volume:number;soundzaQuery:Phase5SoundzaQuery;aiFallbackPrompt?:string}> };
 type Phase5LibraryAsset = { id:string; category:"sfx"|"bgm"|"vfx"; slug:string; title:string; tags:string[]; mimeType:string; durationMs:number; fileSizeBytes:number; defaultGain:number; metadata:Record<string,unknown>; signedUrl:string; expiresAt:string };
-type Phase5Blueprint = { schema:string; schemaVersion:string; projectId:string; summary:string; timelineEndSec:number; bgm:Phase5Cue[]; sfx:Phase5Cue[]; visualEffects:Phase5Cue[]; reviewNotes:string[]; catalogNotice:string; validation:{inputScenes:number;inputShots:number;acceptedCueCount:number;rejectedUnknownEffectNames:boolean} };
+type Phase5Blueprint = { schema:string; schemaVersion:"2.0-hybrid"; projectId:string; summary:string; timelineEndSec:number; bgmGlobal:{id:string;effectId:string;label:string;baseVolume:number;swellVolume:number;soundzaQuery:Phase5SoundzaQuery}; shotTimeline:Phase5HybridShot[]; bgm:Phase5Cue[]; sfx:Phase5Cue[]; visualEffects:Phase5Cue[]; reviewNotes:string[]; catalogNotice:string; validation:{inputScenes:number;inputShots:number;acceptedCueCount:number;rejectedUnknownEffectNames:boolean;timingSource:"phase4_storyboard_plus_actual_vo"} };
 function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle, onBack, onHome }: {
   script: string;
   idea: Idea;  audioTimeline?: VoiceScene[];
@@ -1916,44 +1918,85 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         }
         phase5MixInvalidatedRef.current = true;
       }
+
+      const audioScenes = (audioTimeline || []).map(scene => ({
+        sceneId: scene.sceneId,
+        displayText: scene.displayText,
+        audioDurationSec: Number(scene.audioDurationSec || 0),
+        emotion: scene.emotion
+      }));
+      const shots = project.scenes.flatMap(scene => (scene.shots || []).map(shot => ({
+        shotId: shot.shotId,
+        sceneId: scene.sceneId,
+        durationSec: Number(shot.durationSec),
+        composition: shot.composition,
+        lighting: shot.lighting,
+        cameraMovement: shot.cameraMovement
+      })));
+
+      if (!audioScenes.length || audioScenes.some(scene => !Number.isFinite(scene.audioDurationSec) || scene.audioDurationSec <= 0)) {
+        throw new Error("Durasi VO aktual Fase 3 belum lengkap. Kembali ke Fase 3 dan pastikan semua scene memiliki audio.");
+      }
+      if (!shots.length || shots.some(shot => !Number.isFinite(shot.durationSec) || shot.durationSec <= 0)) {
+        throw new Error("Storyboard Fase 4 belum memiliki durasi shot yang valid.");
+      }
+
+      const response = await fetch("/api/phase5-sound-design", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          projectId: project.projectId,
+          category: project.category,
+          narrativeStyle: project.narrativeStyle,
+          ideaTitle: project.ideaTitle,
+          audioScenes,
+          shots,
+          sceneGapMs: phase5SceneGapMs
+        })
+      });
+      const payload = await response.json() as Phase5Blueprint & { error?: string };
+      if (
+        !response.ok ||
+        payload.schemaVersion !== "2.0-hybrid" ||
+        !payload.bgmGlobal ||
+        !Array.isArray(payload.shotTimeline) ||
+        !Array.isArray(payload.bgm) ||
+        payload.bgm.length !== 1 ||
+        !Array.isArray(payload.sfx) ||
+        !Array.isArray(payload.visualEffects) ||
+        !payload.validation?.rejectedUnknownEffectNames ||
+        payload.validation?.timingSource !== "phase4_storyboard_plus_actual_vo"
+      ) {
+        throw new Error(payload.error || "Blueprint Hybrid Fase 5 tidak lolos validasi kontrak.");
+      }
+
+      const expectedShotIds = shots.map(shot => shot.shotId);
+      const actualShotIds = payload.shotTimeline.map(shot => shot.shotId);
+      if (
+        actualShotIds.length !== expectedShotIds.length ||
+        new Set(actualShotIds).size !== actualShotIds.length ||
+        expectedShotIds.some(shotId => !actualShotIds.includes(shotId)) ||
+        payload.shotTimeline.some(shot =>
+          !Number.isFinite(shot.startSec) ||
+          !Number.isFinite(shot.endSec) ||
+          shot.endSec <= shot.startSec ||
+          !Array.isArray(shot.sfxCues) ||
+          shot.sfxCues.length > 2 ||
+          shot.sfxCues.some(cue =>
+            !Number.isFinite(cue.triggerAtSec) ||
+            cue.triggerAtSec < shot.startSec ||
+            cue.triggerAtSec >= shot.endSec ||
+            !Number.isFinite(cue.volume)
+          )
+        )
+      ) {
+        throw new Error("Timeline hybrid tidak cocok dengan daftar shot Fase 4 atau memiliki timing/cue tidak valid.");
+      }
+
       phase5DirtyRef.current = true;
       setPhase5EditorDirty(true);
       setPhase5MixStatus("");
-      let voiceCursor = 0;
-      const sceneStarts = new Map<number, number>();
-      const audioScenes = (audioTimeline || []).map((scene, index, all) => {
-        const startSec = Number(voiceCursor.toFixed(3));
-        sceneStarts.set(scene.sceneId, startSec);
-        voiceCursor += Number(scene.audioDurationSec || 0) + (index < all.length - 1 ? 0.5 : 0);
-        return { sceneId: scene.sceneId, displayText: scene.displayText, audioDurationSec: Number(scene.audioDurationSec || 0), emotion: scene.emotion };
-      });
-      const shots = project.scenes.flatMap(scene => {
-        let offset = 0;
-        const base = sceneStarts.get(scene.sceneId) || 0;
-        return (scene.shots || []).map(shot => {
-          const startSec = Number((base + offset).toFixed(3));
-          offset += shot.durationSec;
-          return { shotId: shot.shotId, sceneId: scene.sceneId, startSec, endSec: Number((startSec + shot.durationSec).toFixed(3)), durationSec: shot.durationSec, composition: shot.composition, lighting: shot.lighting, cameraMovement: shot.cameraMovement };
-        });
-      });
-      const response = await fetch("/api/phase5-sound-design", { method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({ projectId:project.projectId, category:project.category, narrativeStyle:project.narrativeStyle, ideaTitle:project.ideaTitle, audioScenes, shots }) });
-      const payload = await response.json() as Phase5Blueprint & { error?:string };
-      if(!response.ok || !payload.schema || !Array.isArray(payload.bgm) || !Array.isArray(payload.sfx) || !Array.isArray(payload.visualEffects) || !payload.validation?.rejectedUnknownEffectNames) throw new Error(payload.error || "Blueprint Fase 5 tidak lolos validasi.");
-      const sfxPerScene = new Map<number, number>();
-      const vfxPerScene = new Set<number>();
-      const cappedSfx = payload.sfx.filter(cue => {
-        if (cue.sceneId == null) return false;
-        const count = sfxPerScene.get(cue.sceneId) || 0;
-        if (count >= 2) return false;
-        sfxPerScene.set(cue.sceneId, count + 1);
-        return true;
-      });
-      const cappedVfx = payload.visualEffects.filter(cue => {
-        if (cue.sceneId == null || vfxPerScene.has(cue.sceneId)) return false;
-        vfxPerScene.add(cue.sceneId);
-        return true;
-      });
-      const normalizedBlueprint = { ...payload, bgm: payload.bgm.slice(0, 1), sfx: cappedSfx, visualEffects: cappedVfx };
+      const normalizedBlueprint = payload;
       setPhase5Blueprint(normalizedBlueprint);
       setPhase5RenderedBlob(null);
       setPhase5PreviewDurationMs(0);
@@ -1961,14 +2004,19 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
       setPhase5PreviewUrl(null);
       setPhase5CueEdits({});
       setPhase5AssetSelection({});
-      setPhase5BgmEdit({ volume: 0.25, duckingVolume: 0.12 });
+      setPhase5BgmEdit({
+        volume: Math.min(0.25, Math.max(0.08, payload.bgmGlobal.baseVolume)),
+        duckingVolume: 0.12
+      });
       setPhase5MixAssetId("");
       setPhase5MixDurationMs(0);
       if (phase5LibraryAssets.length) applyPhase5AutoMatches(normalizedBlueprint, phase5LibraryAssets, true);
-      setPhase5MixStatus("Blueprint siap. Pencocokan leksikal memilih maksimal 2 SFX dan 1 VFX per scene jika tag katalog cocok.");
-    } catch(reason) {
+      setPhase5MixStatus("Hybrid Blueprint siap. BGM global dan timeline per-shot tervalidasi; array legacy diturunkan otomatis untuk editor dan mixer.");
+    } catch (reason) {
       setPhase5Error(reason instanceof Error ? reason.message : "Generate blueprint Fase 5 gagal.");
-    } finally { setIsGeneratingPhase5(false); }
+    } finally {
+      setIsGeneratingPhase5(false);
+    }
   }
 
   function exportMasterTimeline() {    if (!project) return;
