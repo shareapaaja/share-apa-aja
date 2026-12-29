@@ -239,7 +239,7 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
       imageError: undefined, storageAssetId: undefined, approvalStatus: "pending",
       imageJobId: undefined, canvaAssetId: undefined
     });
-    setNotice("Upload manual siap ditinjau. File baru akan dikirim ke Supabase setelah kamu menyetujui shot ini.");
+    setNotice("Gambar berhasil dipilih dan siap diunggah. Tekan “Upload & Simpan Gambar” untuk mengirimnya ke Supabase.");
   }
 
   function savePrompt() {
@@ -261,7 +261,13 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
         const localUrl = objectUrlsRef.current.get(key);
         if (localUrl) { URL.revokeObjectURL(localUrl); objectUrlsRef.current.delete(key); }
         setNotice("Shot " + shot.shotId + " disetujui dan tersimpan di Supabase Storage.");
+      } else {
+        setNotice("Upload belum berhasil. Baca pesan error pada shot ini sebelum mencoba lagi.");
       }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Upload gambar gagal karena kesalahan yang tidak diketahui.";
+      setShotStatus(scene.sceneId, shot.shotId, { imageStatus: "error", imageError: message });
+      setNotice(message);
     } finally {
       setSavingKeys(current => current.filter(value => value !== key));
     }
@@ -318,7 +324,7 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
           <strong>SHOT {shot.shotId}</strong><span>{shot.storageAssetId ? "✓ Disetujui" : shot.imageUrl ? "Siap review" : shot.imageStatus === "queued" ? "Antrean" : shot.imageStatus === "generating" ? "Membuat…" : shot.imageStatus === "error" ? "Gagal" : "Kosong"}</span>
         </button>)}
       </div>
-      {activeScene && !activeShot ? <article className="phase4-shot-editor">
+      {activeScene && !activeShot ? <article className="phase4-shot-editor" aria-busy={savingKeys.includes(activeKey)}>
         <div className="phase4-shot-heading"><div><span>SCENE {activeScene.sceneId} · {activeScene.emotion}</span><h3>Blueprint Visual</h3></div><span>{activeScene.totalSceneDurationSec.toFixed(2)} detik audio</span></div>
         <p className="phase4-shot-meta">Scene ini belum memiliki JSON shot. Buat blueprint terlebih dahulu agar daftar shot dan generator gambar tersedia.</p>
         {activeScene.errorMessage && <div className="phase4-error">{activeScene.errorMessage}</div>}
@@ -345,10 +351,11 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
           <button type="button" className="phase4-primary" onClick={() => void generateSingle()} disabled={busy || queueRunning || cooldownRemaining > 0 || savingKeys.length > 0 || Boolean(activeShot.storageAssetId)}>
             {activeShot.imageUrl ? "↻ Regenerate Shot Ini" : "⚡ Generate Shot Ini"}
           </button>
-          <label className="phase4-upload">⬆ Upload Manual<input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy || queueRunning || Boolean(activeShot.storageAssetId)} onChange={event => { handleManualFile(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} /></label>
+          <label className="phase4-upload">⬆ Pilih Gambar<input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy || queueRunning || Boolean(activeShot.storageAssetId)} onChange={event => { handleManualFile(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} /></label>
           {activeShot.imageUrl && !activeShot.storageAssetId && <button type="button" className="phase4-approve" onClick={() => void approveOne(activeScene, activeShot)} disabled={busy || savingKeys.includes(activeKey)}>
-            {savingKeys.includes(activeKey) ? "Menyimpan…" : "✓ Setujui & Simpan Shot Ini"}
+            {savingKeys.includes(activeKey) ? "Mengunggah gambar…" : manualFilesRef.current.has(activeKey) ? "⬆ Upload & Simpan Gambar" : "✓ Setujui & Simpan Shot Ini"}
           </button>}
+          {savingKeys.includes(activeKey) && <span className="phase4-countdown" role="status" aria-live="polite">Upload sedang berlangsung. Jangan tutup halaman sampai proses selesai.</span>}
         </div>
         {activeShot.storageAssetId && <p className="phase4-saved-note">Aset tersimpan di Supabase · ID {activeShot.storageAssetId}</p>}
         <details className="phase4-json"><summary>JSON lengkap Shot {activeShot.shotId}</summary>
