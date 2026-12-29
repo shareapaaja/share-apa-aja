@@ -1,42 +1,94 @@
+import {
+  BGM_CATALOG,
+  SFX_CATALOG,
+  VFX_CATALOG,
+  buildHybridBlueprintFromGemma,
+  type Phase4ShotTiming
+} from "../_shared/soundBlueprintMapper";
+
 interface Env {
   AI?: { run: (model: string, input: Record<string, unknown>) => Promise<any> };
 }
+
 const MODEL = "@cf/google/gemma-4-26b-a4b-it";
-const SFX = {
-  soft_whoosh: "Whoosh", short_whoosh: "Short Whoosh", impact_hit: "Impact Hit",
-  soft_click: "Click", pop: "Pop", footsteps: "Footsteps", rain: "Rain",
-  wind: "Wind", thunder: "Thunder", birds: "Birds", crowd_ambience: "Crowd Ambience",
-  room_tone: "Room Tone", water_splash: "Water Splash", paper_rustle: "Paper Rustle",
-  heartbeat: "Heartbeat", riser: "Riser", reverse_cymbal: "Reverse Cymbal"
-} as const;
-const BGM = {
-  cinematic_ambient: "Cinematic Ambient", inspirational_piano: "Inspirational Piano",
-  orchestral_cinematic: "Orchestral Cinematic", suspense_drone: "Suspense Drone",
-  tension_pulse: "Tension Pulse", lo_fi: "Lo-fi", acoustic_guitar: "Acoustic Guitar",
-  corporate_ambient: "Corporate Ambient", electronic_beat: "Electronic Beat",
-  upbeat_pop: "Upbeat Pop", documentary_ambient: "Documentary Ambient",
-  nature_ambient: "Nature Ambient", minimal_piano: "Minimal Piano"
-} as const;
-const VFX = {
-  film_grain: "Film Grain", vignette: "Vignette", light_leak: "Light Leak",
-  lens_flare: "Lens Flare", glow: "Glow", motion_blur: "Motion Blur",
-  gaussian_blur: "Blur", glitch: "Glitch", chromatic_aberration: "Chromatic Aberration",
-  dust_particles: "Dust / Particles", smoke_overlay: "Smoke Overlay",
-  color_grade_warm: "Warm Color Grade", color_grade_cool: "Cool Color Grade",
-  fade_in: "Fade In", fade_out: "Fade Out"
-} as const;
-type Scene = { sceneId: number; displayText: string; audioDurationSec: number; emotion?: string };
-type Shot = { shotId: string; sceneId: number; startSec: number; endSec: number; durationSec: number; composition?: string; lighting?: string; cameraMovement?: string };
-function json(data: unknown, status=200): Response {
-  return new Response(JSON.stringify(data), { status, headers: { "content-type":"application/json; charset=utf-8", "cache-control":"no-store", "x-content-type-options":"nosniff" } });
+
+type Scene = {
+  sceneId: number;
+  displayText: string;
+  audioDurationSec: number;
+  emotion?: string;
+};
+
+type ShotInput = {
+  shotId: string;
+  sceneId: number;
+  durationSec: number;
+  composition?: string;
+  lighting?: string;
+  cameraMovement?: string;
+};
+
+function json(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff"
+    }
+  });
 }
-function parseObject(raw: string): any {
-  try { return JSON.parse(raw); } catch {}
-  const start=raw.indexOf("{"); if(start<0) throw new Error("Gemma tidak mengembalikan objek JSON.");
-  let depth=0, quoted=false, escaped=false;
-  for(let i=start;i<raw.length;i++){const c=raw[i];if(quoted){if(escaped)escaped=false;else if(c==="\\")escaped=true;else if(c==='"')quoted=false;continue;}if(c==='"')quoted=true;else if(c==="{")depth++;else if(c==="}"&&--depth===0)return JSON.parse(raw.slice(start,i+1));}
+
+function finite(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  const parsed = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function round3(value: number): number {
+  return Number(value.toFixed(3));
+}
+
+function cleanText(value: unknown, max: number): string {
+  return typeof value === "string"
+    ? value.trim().replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, max)
+    : "";
+}
+
+function parseObject(raw: string): Record<string, any> {
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+  } catch {}
+  const start = raw.indexOf("{");
+  if (start < 0) throw new Error("Gemma tidak mengembalikan objek JSON.");
+  let depth = 0;
+  let quoted = false;
+  let escaped = false;
+  for (let i = start; i < raw.length; i++) {
+    const char = raw[i];
+    if (quoted) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === '"') quoted = false;
+      continue;
+    }
+    if (char === '"') quoted = true;
+    else if (char === "{") depth++;
+    else if (char === "}") {
+      depth--;
+      if (depth === 0) {
+        const parsed = JSON.parse(raw.slice(start, i + 1));
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          throw new Error("Respons Gemma bukan objek JSON.");
+        }
+        return parsed;
+      }
+    }
+  }
   throw new Error("JSON Fase 5 terpotong atau tidak valid.");
 }
+
 function extractModelText(result: any): string {
   const candidates = [
     result?.response,
@@ -60,7 +112,7 @@ function extractModelText(result: any): string {
         typeof part === "string" ? part :
         typeof part?.text === "string" ? part.text :
         typeof part?.content === "string" ? part.content : ""
-      ).filter(Boolean).join("\\n").trim();
+      ).filter(Boolean).join("\n").trim();
       if (text) return text;
     }
     if (candidate && typeof candidate === "object" && !Array.isArray(candidate)) {
@@ -71,80 +123,202 @@ function extractModelText(result: any): string {
           typeof part === "string" ? part :
           typeof part?.text === "string" ? part.text :
           typeof part?.content === "string" ? part.content : ""
-        ).filter(Boolean).join("\\n").trim();
+        ).filter(Boolean).join("\n").trim();
         if (text) return text;
       }
-      if (candidate.scenes || candidate.bgm || candidate.sfx || candidate.visualEffects) return JSON.stringify(candidate);
+      if (candidate.bgmGlobal || candidate.shotTimeline || candidate.timelineEvents || candidate.bgm || candidate.sfx) {
+        return JSON.stringify(candidate);
+      }
     }
   }
   return "";
 }
-function num(value: unknown, fallback=0): number { const n=Number(value); return Number.isFinite(n)?n:fallback; }
-function clamp(value:number,min:number,max:number):number{return Math.max(min,Math.min(max,value));}
-function normalizeCue<T extends Record<string,string>>(items:unknown, catalog:T, max:number, timelineEnd:number, shots:Shot[]) {
-  if(!Array.isArray(items)) return [];
-  const result:any[]=[];
-  for(const raw of items.slice(0,max)){
-    if(!raw||typeof raw!=="object")continue;
-    const cue=raw as Record<string,unknown>, effectId=String(cue.effectId||"");
-    if(!(effectId in catalog))continue;
-    const sceneId=cue.sceneId==null?-1:Math.floor(num(cue.sceneId,-1));
-    const shotId=cue.shotId==null?"":String(cue.shotId);
-    const shot=sceneId>=0?shots.find(s=>s.sceneId===sceneId&&s.shotId===shotId):undefined;
-    if(sceneId>=0&&!shot)continue;
-    const lower=shot?shot.startSec:0;
-    const upper=shot?shot.endSec:timelineEnd;
-    if(upper-lower<0.1)continue;
-    const startSec=clamp(num(cue.startSec,lower),lower,upper-0.1);
-    const durationSec=clamp(num(cue.durationSec,1),0.1,Math.min(30,upper-startSec));
-    result.push({effectId,name:catalog[effectId as keyof T],assetRequired:true,assetStatus:"asset_required",sceneId:sceneId>=0?sceneId:null,shotId:shot?shotId:null,startSec:Number(startSec.toFixed(3)),endSec:Number((startSec+durationSec).toFixed(3)),durationSec:Number(durationSec.toFixed(3)),volume:clamp(num(cue.volume,0.35),0.05,1),intensity:clamp(num(cue.intensity,0.25),0.05,1),reason:typeof cue.reason==="string"?cue.reason.slice(0,220):""});
+
+function buildAuthoritativeShotTimeline(
+  scenes: Scene[],
+  shots: ShotInput[],
+  sceneGapMs: number
+): { phase4Shots: Phase4ShotTiming[]; totalDurationSec: number } {
+  const sceneIds = new Set<number>();
+  for (const scene of scenes) {
+    if (!Number.isInteger(scene.sceneId) || sceneIds.has(scene.sceneId) ||
+        !Number.isFinite(scene.audioDurationSec) || scene.audioDurationSec <= 0 ||
+        typeof scene.displayText !== "string" || scene.displayText.length > 5000) {
+      throw new Error("Data scene VO aktual tidak valid atau memiliki sceneId duplikat.");
+    }
+    sceneIds.add(scene.sceneId);
   }
-  return result;
+
+  const shotIds = new Set<string>();
+  for (const shot of shots) {
+    if (typeof shot.shotId !== "string" || !shot.shotId.trim() || shot.shotId.length > 100 ||
+        !Number.isInteger(shot.sceneId) || !Number.isFinite(shot.durationSec) || shot.durationSec <= 0 ||
+        !sceneIds.has(shot.sceneId) || shotIds.has(shot.shotId)) {
+      throw new Error("Data shot Fase 4 tidak valid, tidak dikenal, atau memiliki shotId duplikat.");
+    }
+    shotIds.add(shot.shotId);
+  }
+
+  const gapSec = sceneGapMs / 1000;
+  let sceneCursor = 0;
+  const phase4Shots: Phase4ShotTiming[] = [];
+
+  for (const scene of scenes) {
+    const sceneShots = shots.filter(shot => shot.sceneId === scene.sceneId);
+    if (!sceneShots.length) throw new Error("Scene " + scene.sceneId + " belum memiliki shot Fase 4.");
+    const shotDuration = sceneShots.reduce((sum, shot) => sum + shot.durationSec, 0);
+    if (Math.abs(shotDuration - scene.audioDurationSec) > 0.02) {
+      throw new Error(
+        "Jumlah durasi shot Fase 4 pada Scene " + scene.sceneId +
+        " (" + shotDuration.toFixed(2) + " dtk) tidak sama dengan durasi VO aktual (" +
+        scene.audioDurationSec.toFixed(2) + " dtk). Periksa ulang storyboard sebelum membuat blueprint."
+      );
+    }
+
+    let shotCursor = sceneCursor;
+    for (const shot of sceneShots) {
+      const startSec = round3(shotCursor);
+      const endSec = round3(startSec + shot.durationSec);
+      phase4Shots.push({
+        shotId: shot.shotId,
+        sceneId: shot.sceneId,
+        startSec,
+        endSec,
+        durationSec: round3(endSec - startSec),
+        composition: cleanText(shot.composition, 1400),
+        lighting: cleanText(shot.lighting, 500),
+        cameraMovement: cleanText(shot.cameraMovement, 80)
+      });
+      shotCursor = endSec;
+    }
+    sceneCursor = round3(shotCursor + gapSec);
+  }
+
+  const totalDurationSec = phase4Shots[phase4Shots.length - 1]?.endSec || 0;
+  return { phase4Shots, totalDurationSec };
 }
+
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
-  if(!env.AI?.run)return json({error:"Workers AI belum tersedia pada Preview."},503);
-  let body:any;try{body=await request.json();}catch{return json({error:"Body request bukan JSON valid."},400);}
-  const category=typeof body.category==="string"?body.category.slice(0,100):"";
-  const narrative=typeof body.narrativeStyle==="string"?body.narrativeStyle.slice(0,100):"";
-  const title=typeof body.ideaTitle==="string"?body.ideaTitle.slice(0,240):"";
-  const scenes=(Array.isArray(body.audioScenes)?body.audioScenes:[]) as Scene[];
-  const shots=(Array.isArray(body.shots)?body.shots:[]) as Shot[];
-  if(!category||!scenes.length||scenes.length>80||!shots.length||shots.length>240)return json({error:"Input wajib Fase 5 tidak lengkap atau melewati batas scene/shot."},400);
-  const cleanScenes=scenes.filter(s=>Number.isInteger(s.sceneId)&&typeof s.displayText==="string"&&s.displayText.length<=5000&&num(s.audioDurationSec)>0).map(s=>({...s,audioDurationSec:num(s.audioDurationSec)}));
-  const cleanShots=shots.filter(s=>typeof s.shotId==="string"&&s.shotId.length<=100&&Number.isInteger(s.sceneId)&&num(s.durationSec)>0&&num(s.startSec)>=0&&num(s.endSec)>num(s.startSec));
-  if(cleanScenes.length!==scenes.length||cleanShots.length!==shots.length)return json({error:"Ada scene atau shot dengan struktur/durasi tidak valid."},400);
-  const sceneIds=new Set(cleanScenes.map(s=>s.sceneId));
-  if(cleanShots.some(s=>!sceneIds.has(s.sceneId)))return json({error:"Shot merujuk scene yang tidak tersedia."},400);
-  const timelineEnd=Math.max(...cleanShots.map(s=>s.endSec),...cleanScenes.map(s=>s.audioDurationSec));
-  const context={category,narrativeStyle:narrative,ideaTitle:title,voiceScenes:cleanScenes.map(s=>({sceneId:s.sceneId,text:s.displayText,durationSec:s.audioDurationSec,emotion:s.emotion||""})),visualShots:cleanShots.map(s=>({sceneId:s.sceneId,shotId:s.shotId,startSec:s.startSec,endSec:s.endSec,durationSec:s.durationSec,composition:s.composition||"",lighting:s.lighting||"",cameraMovement:s.cameraMovement||""})),timelineEndSec:timelineEnd};
-  const prompt=`Anda adalah Sound Design & Visual Post-Processing Director untuk video edukasi/motivasi. Buat cue timeline yang sederhana, fungsional, dan tepat sasaran. Jangan mengarang nama efek. Pilih effectId HANYA dari katalog ID di bawah. Jika tidak ada yang cocok, jangan buat cue.
-KATALOG SFX: ${JSON.stringify(SFX)}
-KATALOG BGM: ${JSON.stringify(BGM)}
-KATALOG VFX: ${JSON.stringify(VFX)}
-Aturan:
-- Timeline memakai detik absolut yang sama dengan VO/shot. Jangan mengubah durasi atau timing input.
-- SFX hanya untuk aksen/foley/ambience yang jelas didukung kejadian atau konteks. Maksimal 2 cue per shot. Hindari efek suara dekoratif berlebihan.
-- BGM maksimal 1 track utama untuk seluruh video; pilih satu mood utama. Jangan menutupi VO. Volume saat VO aktif 0.12-0.22; jeda 0.25-0.40.
-- VFX maksimal 1-2 instruksi per shot. Pilih efek sederhana; jangan menambah glitch, smoke, flare, atau particles tanpa alasan visual yang nyata.
-- Cue yang terkait shot harus memakai sceneId dan shotId yang benar. BGM global gunakan sceneId:null dan shotId:null.
-- startSec/endSec berada dalam timeline. durationSec realistis. Volume/intensity 0..1.
-- Hindari cue pada setiap detik; gunakan hanya momen yang bermakna. SFX tidak boleh menutupi kata VO.
-- Balas SATU objek JSON tanpa markdown dengan bentuk: {"summary":"...","bgm":[{"effectId":"...","sceneId":null,"shotId":null,"startSec":0,"durationSec":10,"volume":0.18,"reason":"..."}],"sfx":[{"effectId":"...","sceneId":1,"shotId":"...","startSec":2,"durationSec":1,"volume":0.3,"reason":"..."}],"visualEffects":[{"effectId":"...","sceneId":1,"shotId":"...","startSec":2,"durationSec":3,"intensity":0.2,"reason":"..."}],"reviewNotes":["..."]}
-Input terverifikasi:
+  if (!env.AI?.run) return json({ error: "Workers AI belum tersedia pada Preview." }, 503);
+
+  let body: any;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: "Body request bukan JSON valid." }, 400);
+  }
+
+  const category = cleanText(body.category, 100);
+  const narrative = cleanText(body.narrativeStyle, 100);
+  const title = cleanText(body.ideaTitle, 240);
+  const projectId = cleanText(body.projectId, 100);
+  const sceneGapValue = finite(body.sceneGapMs ?? 500);
+  if (!category || !projectId) return json({ error: "Kategori dan projectId wajib diisi." }, 400);
+  if (sceneGapValue === null || sceneGapValue < 0 || sceneGapValue > 2000) {
+    return json({ error: "Jeda antar-scene harus berupa angka 0–2000 ms." }, 400);
+  }
+  if (!Array.isArray(body.audioScenes) || !body.audioScenes.length || body.audioScenes.length > 80 ||
+      !Array.isArray(body.shots) || !body.shots.length || body.shots.length > 240) {
+    return json({ error: "Input wajib Fase 5 tidak lengkap atau melewati batas scene/shot." }, 400);
+  }
+
+  const scenes: Scene[] = body.audioScenes.map((raw: any) => ({
+    sceneId: raw?.sceneId,
+    displayText: raw?.displayText,
+    audioDurationSec: finite(raw?.audioDurationSec) ?? NaN,
+    emotion: cleanText(raw?.emotion, 120)
+  }));
+  const shots: ShotInput[] = body.shots.map((raw: any) => ({
+    shotId: raw?.shotId,
+    sceneId: raw?.sceneId,
+    durationSec: finite(raw?.durationSec) ?? NaN,
+    composition: cleanText(raw?.composition, 1400),
+    lighting: cleanText(raw?.lighting, 500),
+    cameraMovement: cleanText(raw?.cameraMovement, 80)
+  }));
+
+  let canonicalTimeline: ReturnType<typeof buildAuthoritativeShotTimeline>;
+  try {
+    canonicalTimeline = buildAuthoritativeShotTimeline(scenes, shots, Math.round(sceneGapValue));
+  } catch (error) {
+    return json({ error: error instanceof Error ? error.message : "Timing storyboard Fase 4 tidak valid." }, 400);
+  }
+
+  const context = {
+    category,
+    narrativeStyle: narrative,
+    ideaTitle: title,
+    voiceScenes: scenes.map(scene => ({
+      sceneId: scene.sceneId,
+      text: scene.displayText,
+      durationSec: scene.audioDurationSec,
+      emotion: scene.emotion || ""
+    })),
+    authoritativeShotTimeline: canonicalTimeline.phase4Shots.map(shot => ({
+      sceneId: shot.sceneId,
+      shotId: shot.shotId,
+      startSec: shot.startSec,
+      endSec: shot.endSec,
+      durationSec: shot.durationSec,
+      composition: shot.composition || "",
+      lighting: shot.lighting || "",
+      cameraMovement: shot.cameraMovement || ""
+    })),
+    sceneGapMs: Math.round(sceneGapValue),
+    timelineEndSec: canonicalTimeline.totalDurationSec
+  };
+
+  const prompt = `Kamu adalah Sound Design & Visual Post-Processing Director untuk video edukasi/motivasi.
+Buat satu blueprint hybrid versi 2.0. Prioritaskan Soundza untuk pencarian SFX dan BGM. Jangan membuat nama efek di luar katalog internal.
+KATALOG SFX (effectId -> label): ${JSON.stringify(SFX_CATALOG)}
+KATALOG BGM (effectId -> label): ${JSON.stringify(BGM_CATALOG)}
+KATALOG VFX (effectId -> label): ${JSON.stringify(VFX_CATALOG)}
+MOOD SOUNDZA YANG DIIZINKAN: airy, heavy, metallic, bright, dark, punchy, soft, warm, glitchy, organic, cinematic, cartoony, retro.
+GOOD_FOR SOUNDZA YANG DIIZINKAN: transition, reveal, build_up, impact_on_beat, notification, ui_click, footsteps, background_bed, intro, outro.
+PRESET VISUAL OVERLAY YANG DIIZINKAN: vfx_film_grain, vfx_vignette_dark, vfx_red_pulse, vfx_amber_glow, none.
+ATURAN WAJIB:
+- Kembalikan tepat satu objek JSON tanpa markdown.
+- Satu BGM global untuk seluruh video pada bgmGlobal. Pilih effectId dari KATALOG BGM. Sertakan label, baseVolume (0.08–0.25), swellVolume (0.25–0.55), dan soundzaQuery {q,mood}. Query BGM harus instrumental tanpa vokal; backend akan menambahkan type=music, vocals=none melalui endpoint pencarian, loop_seamless=true, dan fit_seconds sesuai durasi video.
+- Maksimal 2 SFX per shot. Setiap cue harus memakai effectId dari KATALOG SFX, role salah satu transition/foley/ambient/accent, triggerAtSec di dalam shot, volume 0.15–0.8, soundzaQuery {q,type,good_for,mood}. type hanya sound_effect atau ambience. good_for dan mood harus dari allowlist di atas. q singkat, deskriptif, maksimal 60 karakter.
+- Maksimal satu visualOverlay per shot. preset harus salah satu dari allowlist. intensity 0–1. Gunakan none bila tidak ada alasan visual yang jelas.
+- Jangan mengembalikan startSec/endSec untuk shot atau mengubah timing. Backend mengunci waktu dari authoritativeShotTimeline Fase 4 dan VO aktual. triggerAtSec hanya titik di dalam shot.
+- SFX tidak boleh menutupi kata VO. Hindari cue dekoratif berlebihan.
+- Jika tidak ada efek yang sesuai, gunakan sfxCues: [] dan preset none.
+- Format JSON:
+{"summary":"...","bgmGlobal":{"effectId":"cinematic_ambient","label":"Main Background Music","baseVolume":0.15,"swellVolume":0.4,"soundzaQuery":{"q":"cinematic ambient underscore","mood":"cinematic"}},"shotTimeline":[{"shotId":"1A","visualOverlay":{"preset":"vfx_film_grain","intensity":0.25},"sfxCues":[{"cueId":"sfx_1A_1","effectId":"soft_whoosh","role":"transition","triggerAtSec":1.2,"durationSec":0.8,"volume":0.35,"soundzaQuery":{"q":"soft air whoosh transition","type":"sound_effect","good_for":"transition","mood":"airy"}}]}],"reviewNotes":[]}
+Input tervalidasi dan authoritative (gunakan hanya untuk memahami konteks; jangan mengubah timing):
 ${JSON.stringify(context)}`;
-  try{
-    const response=await env.AI.run(MODEL,{messages:[{role:"system",content:"Keluarkan JSON valid saja. Jangan menciptakan nama efek atau field tambahan."},{role:"user",content:prompt}],max_tokens:3000,temperature:0.1,top_p:0.2,response_format:{type:"json_object"},chat_template_kwargs:{enable_thinking:false}});
-    const raw=extractModelText(response);
-    if(!raw) {
+
+  try {
+    const response = await env.AI.run(MODEL, {
+      messages: [
+        { role: "system", content: "Keluarkan satu objek JSON valid saja. Jangan mengarang effectId, mood, good_for, atau preset. Jangan mengubah timing storyboard." },
+        { role: "user", content: prompt }
+      ],
+      max_tokens: 4500,
+      temperature: 0.1,
+      top_p: 0.2,
+      response_format: { type: "json_object" },
+      chat_template_kwargs: { enable_thinking: false }
+    });
+
+    const raw = extractModelText(response);
+    if (!raw) {
       const responseKeys = response && typeof response === "object" ? Object.keys(response).join(", ") : typeof response;
       throw new Error("Gemma tidak mengembalikan teks pada format respons yang dikenali (bentuk respons: " + (responseKeys || "kosong") + ").");
     }
-    const parsed=parseObject(raw);
-    const bgm=normalizeCue(parsed.bgm,BGM,1,timelineEnd,cleanShots);
-    const capPerShot=(items:any[],limit:number)=>{const counts=new Map<string,number>();return items.filter(cue=>{if(!cue.shotId)return true;const key=cue.sceneId+":"+cue.shotId;const count=counts.get(key)||0;if(count>=limit)return false;counts.set(key,count+1);return true;});};
-    const sfx=capPerShot(normalizeCue(parsed.sfx,SFX,cleanShots.length*2,timelineEnd,cleanShots),2);
-    const visualEffects=capPerShot(normalizeCue(parsed.visualEffects,VFX,cleanShots.length*2,timelineEnd,cleanShots),2);
-    const usedIds=[...bgm,...sfx,...visualEffects].map(c=>c.effectId);
-    return json({schema:"share-apa-aja.phase5-sound-visual",schemaVersion:"1.0.0",projectId:String(body.projectId||"").slice(0,100),summary:typeof parsed.summary==="string"?parsed.summary.slice(0,600):"Blueprint SFX/BGM/VFX tervalidasi.",timelineEndSec:timelineEnd,bgm,sfx,visualEffects,reviewNotes:Array.isArray(parsed.reviewNotes)?parsed.reviewNotes.filter((v:any)=>typeof v==="string").slice(0,8).map((v:string)=>v.slice(0,240)):[],catalogPolicy:"canonical-vocabulary-only",catalogNotice:"Nama adalah kosakata efek standar; ketersediaan item di katalog akun Canva harus diperiksa di editor dan tidak dijamin oleh API ini.",validation:{inputScenes:cleanScenes.length,inputShots:cleanShots.length,acceptedCueCount:usedIds.length,rejectedUnknownEffectNames:true}});
-  }catch(error){return json({error:error instanceof Error?error.message:"Fase 5 gagal menghasilkan blueprint tervalidasi."},502);}
+    const parsed = parseObject(raw);
+    const blueprint = buildHybridBlueprintFromGemma({
+      projectId,
+      rawGemmaJson: parsed,
+      phase4Shots: canonicalTimeline.phase4Shots,
+      totalDurationSec: canonicalTimeline.totalDurationSec,
+      inputScenes: scenes.length
+    });
+    return json(blueprint);
+  } catch (error) {
+    return json({
+      error: error instanceof Error ? error.message : "Fase 5 gagal menghasilkan blueprint hybrid tervalidasi."
+    }, 502);
+  }
 };
