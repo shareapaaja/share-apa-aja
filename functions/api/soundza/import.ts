@@ -48,8 +48,10 @@ export const onRequestPost: PagesFunction<SoundzaEnv> = async ({ request, env })
   if (!apiKey) return productionAssetJson({ error: "Integrasi Soundza belum dikonfigurasi. Tambahkan SOUNDZA_API_KEY pada Cloudflare Pages Preview." }, 503);
   let storagePath = "", supabaseBase = "", supabaseKey = "";
   try {
-    const body = await request.json() as { soundId?: string; searchId?: string };
+    const body = await request.json() as { soundId?: string; searchId?: string; targetSlot?: string | null };
     const soundId = String(body.soundId || "").trim(), searchId = String(body.searchId || "").trim();
+    const targetSlot = String(body.targetSlot || "").trim();
+    if (targetSlot && !/^(bgm-0|sfx-\\d{1,3}|vfx-\\d{1,3})$/.test(targetSlot)) return productionAssetJson({ error:"Slot binding tidak valid." }, 400);
     if (!/^[A-Za-z0-9_-]{1,128}$/.test(soundId) || !/^[A-Za-z0-9_-]{1,200}$/.test(searchId)) return productionAssetJson({ error: "Identitas suara atau sesi pencarian tidak valid." }, 400);
     supabaseBase = env.SUPABASE_URL?.trim().replace(/\/$/, "") || "";
     supabaseKey = env.SUPABASE_SECRET_KEY?.trim() || env.SUPABASE_SERVICE_ROLE_KEY?.trim() || "";
@@ -57,9 +59,14 @@ export const onRequestPost: PagesFunction<SoundzaEnv> = async ({ request, env })
     const existingQuery = new URLSearchParams({ select:"id,category,title", "metadata->>soundzaSoundId":`eq.${soundId}`, limit:"2" });
     const existingResponse = await fetch(`${supabaseBase}/rest/v1/saa_asset_library?${existingQuery.toString()}`, { headers:{ apikey:supabaseKey, Accept:"application/json" } });
     if (!existingResponse.ok) throw new Error("Pemeriksaan aset Soundza yang sudah tersimpan gagal.");
-    const existing = await existingResponse.json() as Array<{id:string;category:string;title:string}>;
+    const existing = await existingResponse.json() as Array<{id:string;category:string;title:string;storage_bucket:string;storage_path:string;mime_type:string;duration_ms:number;file_size_bytes:number;default_gain:number;tags:string[];metadata:Record<string,unknown>}>;
     if (existing.length > 1) throw new Error("Metadata Soundza duplikat ditemukan. Impor dihentikan agar tidak membuat salinan tambahan.");
-    if (existing.length === 1) return productionAssetJson({ stored:true, alreadyExists:true, assetId:existing[0].id, category:existing[0].category, title:existing[0].title }, 200);
+    if (existing.length === 1) {
+      const asset = existing[0];
+      const expectedCategory = targetSlot.startsWith("sfx-") ? "sfx" : targetSlot.startsWith("vfx-") ? "vfx" : targetSlot === "bgm-0" ? "bgm" : "";
+      if (targetSlot && expectedCategory !== asset.category) return productionAssetJson({ error:"Kategori aset tidak cocok dengan slot tujuan." }, 422);
+      return productionAssetJson({ stored:true, alreadyExists:true, assetId:asset.id, category:asset.category, title:asset.title, storagePath:asset.storage_path, storageBucket:asset.storage_bucket, soundzaId:soundId, targetSlot:targetSlot || null, durationMs:asset.duration_ms, fileSizeBytes:asset.file_size_bytes }, 200);
+    }
 
     const soundResponse = await fetch(`${API}/sounds/${encodeURIComponent(soundId)}?for=${encodeURIComponent("tiktok video")}`, { headers:{ Authorization:`Bearer ${apiKey}`, Accept:"application/json" }, signal:AbortSignal.timeout(15000) });
     const sound = await soundResponse.json().catch(() => null) as SoundzaSound | {error?:{message?:string}} | null;
@@ -68,6 +75,8 @@ export const onRequestPost: PagesFunction<SoundzaEnv> = async ({ request, env })
       return productionAssetJson({ error:message }, soundResponse.status === 404 ? 404 : soundResponse.status === 401 ? 401 : 502);
     }
     const category = sound.type === "sound_effect" ? "sfx" : sound.type === "music" || sound.type === "ambience" ? "bgm" : "";
+    const expectedCategory = targetSlot.startsWith("sfx-") ? "sfx" : targetSlot.startsWith("vfx-") ? "vfx" : targetSlot === "bgm-0" ? "bgm" : "";
+    if (targetSlot && expectedCategory !== category) return productionAssetJson({ error:"Kategori suara Soundza tidak cocok dengan slot tujuan." }, 422);
     if (!category) return productionAssetJson({ error:"Jenis suara belum terklasifikasi Soundza, sehingga belum aman dimasukkan ke timeline." }, 422);
     const licenseName = sound.license?.name || "", licenseUrl = sound.license?.url || "";
     if (!licenseName || !/^https:\/\//i.test(licenseUrl)) throw new Error("Informasi lisensi Soundza tidak lengkap. Impor dihentikan.");
@@ -113,7 +122,7 @@ export const onRequestPost: PagesFunction<SoundzaEnv> = async ({ request, env })
       storagePath = "";
       throw new Error(`Metadata pustaka gagal disimpan (HTTP ${insert.status}). File sementara sudah dibersihkan.`);
     }
-    return productionAssetJson({ stored:true, alreadyExists:false, assetId:inserted[0].id, category, title:row.title, durationMs, fileSizeBytes:bytes.byteLength }, 201);
+    return productionAssetJson({ stored:true, alreadyExists:false, assetId:inserted[0].id, category, title:row.title, durationMs, fileSizeBytes:bytes.byteLength, storagePath, storageBucket:BUCKET, soundzaId:sound.id, targetSlot:targetSlot || null }, 201);
   } catch (error) {
     if (storagePath && supabaseBase && supabaseKey) {
       const encoded = storagePath.split("/").map(encodeURIComponent).join("/");
