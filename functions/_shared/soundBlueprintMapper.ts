@@ -48,6 +48,9 @@ export type Phase4ShotTiming = {
   composition?: string;
   lighting?: string;
   cameraMovement?: string;
+  imagePrompt?: string;
+  videoPrompt?: string;
+  phase5Guidance?: { soundEvents?: Array<{ event: string; role?: string; priority?: string; intensity?: string; character?: string; timingHint?: string }>; soundAtmosphere?: string; musicDirection?: string; vfxDirection?: string; avoidSounds?: string[] };
 };
 
 type SoundzaType = "music" | "sound_effect" | "ambience";
@@ -93,6 +96,8 @@ export type HybridBlueprint = {
     baseVolume: number;
     swellVolume: number;
     soundzaQuery: SoundzaQuery & { type: "music"; loop_seamless: true };
+    musicDirection?: string;
+    emotionalArc?: Array<{ sceneId: number; emotion: string; intensity: number; direction: string }>;
   };
   shotTimeline: Array<{
     shotId: string;
@@ -100,10 +105,12 @@ export type HybridBlueprint = {
     startSec: number;
     endSec: number;
     visualOverlay: { preset: string; intensity: number };
+    visualContext?: { composition: string; lighting: string; cameraMovement: string; imagePrompt: string; videoPrompt: string };
+    phase5Guidance?: Phase4ShotTiming["phase5Guidance"];
     sfxCues: Array<{
       cueId: string;
       effectId: string;
-      role: "transition" | "foley" | "ambient" | "accent";
+      role: "transition" | "foley" | "ambient" | "accent" | "texture";
       triggerAtSec: number;
       durationSec: number;
       volume: number;
@@ -315,6 +322,12 @@ export function buildHybridBlueprintFromGemma(params: {
     label: cleanText(bgmRaw.label, BGM_CATALOG[bgmEffectId as keyof typeof BGM_CATALOG], 100),
     baseVolume: round2(clamp(finite(bgmRaw.baseVolume ?? bgmRaw.volume, 0.15), 0.08, 0.25)),
     swellVolume: round2(clamp(finite(bgmRaw.swellVolume, 0.4), 0.25, 0.55)),
+    musicDirection: cleanText(bgmRaw.musicDirection, "Ikuti perkembangan emosi cerita tanpa menutupi VO.", 300),
+    emotionalArc: (Array.isArray(bgmRaw.emotionalArc) ? bgmRaw.emotionalArc : []).slice(0, 80).flatMap((item: any, index: number) => {
+      const sceneId = Math.round(finite(item?.sceneId, index + 1));
+      if (sceneId < 1) return [];
+      return [{ sceneId, emotion: cleanText(item?.emotion, "neutral", 80), intensity: Math.round(clamp(finite(item?.intensity, 5), 1, 10)), direction: cleanText(item?.direction, "Maintain a restrained cinematic bed.", 200) }];
+    }),
     soundzaQuery: {
       ...normalizedBgmQuery,
       type: "music",
@@ -351,7 +364,7 @@ export function buildHybridBlueprintFromGemma(params: {
     const event = eventByShot.get(shot.shotId) || {};
     const rawCues = getCueArray(event);
     const cues = rawCues.length ? rawCues : (legacySfxByShot.get(shot.shotId) || []);
-    const sfxCues = cues.slice(0, 2).flatMap((rawCue: unknown, index: number) => {
+    const sfxCues = cues.slice(0, 5).flatMap((rawCue: unknown, index: number) => {
       if (!isRecord(rawCue)) return [];
       const effectId = String(rawCue.effectId || "");
       if (!Object.prototype.hasOwnProperty.call(SFX_CATALOG, effectId)) return [];
@@ -363,9 +376,9 @@ export function buildHybridBlueprintFromGemma(params: {
       if (usedCueIds.has(cueId)) cueId = "sfx_" + shot.shotId + "_" + (index + 1);
       if (usedCueIds.has(cueId)) return [];
       usedCueIds.add(cueId);
-      const role = ["transition", "foley", "ambient", "accent"].includes(rawCue.role)
-        ? rawCue.role as "transition" | "foley" | "ambient" | "accent"
-        : "transition";
+      const role = ["transition", "foley", "ambient", "accent", "texture"].includes(rawCue.role)
+        ? rawCue.role as "transition" | "foley" | "ambient" | "accent" | "texture"
+        : "foley";
       const queryType: SoundzaType = rawCue.soundzaQuery?.type === "ambience" ? "ambience" : "sound_effect";
       const mood = allowed(rawCue.soundzaQuery?.mood, VALID_MOODS, "cinematic");
       const goodFor = allowed(rawCue.soundzaQuery?.good_for, VALID_GOOD_FOR, "transition");
@@ -400,6 +413,8 @@ export function buildHybridBlueprintFromGemma(params: {
       startSec: round2(shot.startSec),
       endSec: round2(shot.endSec),
       visualOverlay: { preset, intensity },
+      visualContext: { composition: shot.composition || "", lighting: shot.lighting || "", cameraMovement: shot.cameraMovement || "", imagePrompt: shot.imagePrompt || "", videoPrompt: shot.videoPrompt || "" },
+      phase5Guidance: shot.phase5Guidance,
       sfxCues
     };
   });
