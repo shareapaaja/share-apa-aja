@@ -290,6 +290,43 @@ function extractModelJson(result: any): any {
   throw new Error("Model mengirim teks, tetapi tidak ditemukan objek JSON valid. Status: " + (finishReason || "tidak tersedia") + ".");
 }
 function getSections(parsed: any): any[] { if (Array.isArray(parsed?.sections)) return parsed.sections; if (Array.isArray(parsed?.phases)) return parsed.phases; if (parsed?.sections && typeof parsed.sections === "object") return PHASES.map((phase, index) => parsed.sections[phase.id] || parsed.sections["phase" + (index + 1)] || null); return PHASES.map((phase, index) => parsed?.[phase.id] || parsed?.["phase" + (index + 1)] || null); }
+function normalizeCreativeDirection(raw: any, ideaContext: any, narrativeStyle: any) {
+  let brief: any = {};
+  try { brief = JSON.parse(ideaContext.creativeBrief || "{}"); } catch {}
+  const sourceEmotion = brief?.emotion || {};
+  const primaryMood = clean(raw?.primaryMood, 100) || clean(sourceEmotion.primary, 100) || "curious";
+  const supportingMoods = (Array.isArray(raw?.supportingMoods) ? raw.supportingMoods : sourceEmotion.supporting || [])
+    .map((item: unknown) => clean(item, 80)).filter(Boolean).slice(0, 5);
+  const defaults = [
+    { phaseId: "phase-1", emotion: "curiosity", intensity: 7, performanceIntent: "Open with clear curiosity and a precise hook.", visualIntent: "Show the concrete event or subject behind the hook.", soundIntent: "Use a restrained opening accent that invites attention." },
+    { phaseId: "phase-2", emotion: "concern", intensity: 6, performanceIntent: "Make the stakes understandable and human.", visualIntent: "Show who or what is affected without exaggeration.", soundIntent: "Build a grounded atmosphere beneath the narration." },
+    { phaseId: "phase-3", emotion: "focused", intensity: 5, performanceIntent: "Explain clearly with varied emphasis and conversational pacing.", visualIntent: "Use concrete explanatory actions and details.", soundIntent: "Use tactile, contextual details and keep space for VO." },
+    { phaseId: "phase-4", emotion: "tension", intensity: 7, performanceIntent: "Increase tension only where the facts support a complication.", visualIntent: "Show the real obstacle, contrast, or turning point.", soundIntent: "Add a purposeful build or accent at the turning point." },
+    { phaseId: "phase-5", emotion: "reflective", intensity: 5, performanceIntent: "Resolve warmly and land the takeaway with conviction.", visualIntent: "End on a meaningful consequence, insight, or practical action.", soundIntent: "Resolve the music naturally without an artificial climax." }
+  ];
+  const journey = defaults.map((fallback, index) => {
+    const candidate = Array.isArray(raw?.emotionalJourney) ? raw.emotionalJourney.find((item: any) => item?.phaseId === fallback.phaseId) || raw.emotionalJourney[index] : null;
+    return {
+      phaseId: fallback.phaseId,
+      emotion: clean(candidate?.emotion, 80) || fallback.emotion,
+      intensity: Math.max(1, Math.min(10, Math.round(Number.isFinite(Number(candidate?.intensity)) ? Number(candidate.intensity) : fallback.intensity))),
+      performanceIntent: clean(candidate?.performanceIntent, 240) || fallback.performanceIntent,
+      visualIntent: clean(candidate?.visualIntent, 240) || fallback.visualIntent,
+      soundIntent: clean(candidate?.soundIntent, 240) || fallback.soundIntent
+    };
+  });
+  const list = (value: unknown, fallback: string[]) => (Array.isArray(value) ? value : fallback).map((item: unknown) => clean(item, 240)).filter(Boolean).slice(0, 6);
+  return {
+    schemaVersion: "1.0-creative-direction",
+    primaryMood,
+    supportingMoods,
+    storytellingStyle: clean(raw?.storytellingStyle, 120) || clean(narrativeStyle?.modeLabel, 120) || "documentary_cinematic",
+    emotionalJourney: journey,
+    continuityNotes: list(raw?.continuityNotes, ["Pertahankan identitas cerita dan perkembangan emosi dari pembukaan sampai payoff."]),
+    factualGuardrails: list(raw?.factualGuardrails, Array.isArray(brief?.handoff?.claimsToAvoid) ? brief.handoff.claimsToAvoid : ["Jangan mengubah ketidakpastian sumber menjadi kepastian.", "Jangan menciptakan konflik, dampak, atau reaksi yang tidak didukung sumber."])
+  };
+}
+
 function normalizeSections(rawSections: any[], totalSeconds: number) {
   const weights = rawSections.map((section) => Math.max(1, Number(section?.duration) || 1));
   const totalWeight = weights.reduce((sum, value) => sum + value, 0);
@@ -458,7 +495,7 @@ FORMAT OUTPUT:
 QUALITY CONTROL INTERNAL:
 Pastikan hook sesuai persona; stakes relevan; konsep berkembang; bahasa lisan natural; tidak ada repetisi; strategi benar-benar dijalankan; semua klaim akurat; payoff menjawab pembuka; dan closing realistis. Jangan tampilkan checklist/skor QC.
 
-KELUARAN JSON VALID SAJA: {"title":"...","premise":"...","audiencePromise":"...","totalSeconds":${totalSeconds},"sections":[{"id":"phase-1","duration":15,"script":"narasi VO","narrative":"fungsi internal","transition":"transisi internal","subBeats":[{"label":"..."}]}],"warnings":["..."]}. sections wajib tepat lima objek berurutan phase-1 sampai phase-5. Total durasi kelima segmen harus tepat ${totalSeconds} detik.`;
+KELUARAN JSON VALID SAJA: {"title":"...","premise":"...","audiencePromise":"...","creativeDirection":{"primaryMood":"...","supportingMoods":["..."],"storytellingStyle":"...","emotionalJourney":[{"phaseId":"phase-1","emotion":"...","intensity":6,"performanceIntent":"...","visualIntent":"...","soundIntent":"..."}],"continuityNotes":["..."],"factualGuardrails":["..."]},"totalSeconds":${totalSeconds},"sections":[{"id":"phase-1","duration":15,"script":"narasi VO","narrative":"fungsi internal","transition":"transisi internal","subBeats":[{"label":"..."}]}],"warnings":["..."]}. creativeDirection wajib mengikuti fakta, konflik, dan emosi pada konteks ide; emotionalJourney harus tepat lima objek sesuai urutan fase. Intensitas 1–10 adalah intensitas emosional, bukan tingkat bahaya atau kepastian fakta. sections wajib tepat lima objek berurutan phase-1 sampai phase-5. Total durasi kelima segmen harus tepat ${totalSeconds} detik.`;
   } else if (mode === "revise-script") {
     userPrompt = "Revisi narasi edukasi atau motivasi berikut. Pertahankan gaya edukasi dan motivasi:  conversational, anti-gurui, mudah dipahami sekali dengar, dan gunakan analogi sehari-hari yang akurat untuk istilah rumit. Pastikan satu konsep inti atau insight motivasi dijelaskan bertahap, stakes jelas, ada Aha Moment, hambatan atau asumsi ditangani secara jujur, Open Loop terjawab, dan penutup memberi satu langkah praktis. Hilangkan pengulangan dan jangan mengarang fakta. Kembalikan script lengkap dan lima bagian internal berurutan; format JSON wajib memuat script dan sections array tepat lima objek phase-1 sampai phase-5, masing-masing memiliki script, duration, narrative, transition, dan subBeats.\n\nIDE: " + JSON.stringify(ideaContext) +
       "\nTARGET AUDIENS: " + targetAudience + "\nDURASI TARGET: " + totalSeconds + " detik.\nNASKAH SAAT INI:\n" + clean(body.currentScript, 24000) +
@@ -613,6 +650,7 @@ KELUARAN JSON VALID SAJA: {"title":"...","premise":"...","audiencePromise":"..."
           title: clean(parsed.title, 240) || ideaTitle,
           premise: clean(parsed.premise, 1200),
           audiencePromise: clean(parsed.audiencePromise, 800),
+          creativeDirection: normalizeCreativeDirection(parsed.creativeDirection, ideaContext, narrativeStyle),
           sections, totalSeconds, narrativeStyle,
           wordCount: countWords(sections.map((section) => section.script).join(" ")),
           wordTarget: { min: wordRange.min, max: wordRange.max, target: wordRange.target },
@@ -627,7 +665,7 @@ KELUARAN JSON VALID SAJA: {"title":"...","premise":"...","audiencePromise":"..."
       if (rawSections.length !== 5 || rawSections.some((section) => !section || typeof section !== "object")) throw new Error("Revisi AI belum mengembalikan lima bagian internal. Coba ulangi revisi.");
       const sections = normalizeSections(rawSections, totalSeconds);
       const script = sections.map((section) => section.script).join("\n\n");
-      return json({ script, sections, totalSeconds, warnings: qualityWarnings, isAutoRewritten, model: MODEL });
+      return json({ script, sections, totalSeconds, creativeDirection: normalizeCreativeDirection(parsed.creativeDirection || body.currentDraft?.creativeDirection, ideaContext, body.currentDraft?.narrativeStyle), warnings: qualityWarnings, isAutoRewritten, model: MODEL });
     }
     const index = PHASES.findIndex((phase) => phase.id === body.targetPhaseId);
     const revised = parsed.section || parsed;
