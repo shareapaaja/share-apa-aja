@@ -39,7 +39,11 @@ function storageObjectUrl(base: string, path: string): string {
 
 function signedObjectUrl(base: string, value: string): string {
   if (/^https:\/\//i.test(value)) return value;
-  return base + (value.startsWith("/") ? value : `/${value}`);
+  const path = value.startsWith("/") ? value : `/${value}`;
+  // Supabase Storage's REST API returns /object/sign/... (without /storage/v1).
+  // Browser-facing signed URLs must include the Storage API prefix.
+  if (path.startsWith("/storage/v1/")) return base + path;
+  return base + "/storage/v1" + path;
 }
 
 function supabaseConfig(env: ProductionAssetEnv): { base: string; key: string } {
