@@ -42,21 +42,36 @@ function extractModelText(result: any): string {
     result?.response,
     result?.output_text,
     result?.generated_text,
+    result?.choices?.[0]?.text,
     result?.choices?.[0]?.message?.content,
+    result?.choices?.[0]?.delta?.content,
     result?.result?.response,
     result?.result?.output_text,
+    result?.result?.generated_text,
+    result?.result?.choices?.[0]?.text,
     result?.result?.choices?.[0]?.message?.content,
+    result?.result?.choices?.[0]?.delta?.content,
     result?.content
   ];
   for (const candidate of candidates) {
     if (typeof candidate === "string" && candidate.trim()) return candidate.trim();
     if (Array.isArray(candidate)) {
-      const text = candidate.map((part: any) => typeof part === "string" ? part : typeof part?.text === "string" ? part.text : "").filter(Boolean).join("\\n").trim();
+      const text = candidate.map((part: any) =>
+        typeof part === "string" ? part :
+        typeof part?.text === "string" ? part.text :
+        typeof part?.content === "string" ? part.content : ""
+      ).filter(Boolean).join("\\n").trim();
       if (text) return text;
     }
     if (candidate && typeof candidate === "object" && !Array.isArray(candidate)) {
+      if (typeof candidate.text === "string" && candidate.text.trim()) return candidate.text.trim();
+      if (typeof candidate.content === "string" && candidate.content.trim()) return candidate.content.trim();
       if (Array.isArray(candidate.content)) {
-        const text = candidate.content.map((part: any) => typeof part?.text === "string" ? part.text : "").filter(Boolean).join("\\n").trim();
+        const text = candidate.content.map((part: any) =>
+          typeof part === "string" ? part :
+          typeof part?.text === "string" ? part.text :
+          typeof part?.content === "string" ? part.content : ""
+        ).filter(Boolean).join("\\n").trim();
         if (text) return text;
       }
       if (candidate.scenes || candidate.bgm || candidate.sfx || candidate.visualEffects) return JSON.stringify(candidate);
