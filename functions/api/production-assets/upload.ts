@@ -58,7 +58,7 @@ export const onRequestPost: PagesFunction<UploadEnv> = async ({ request, env }) 
       return productionAssetJson({ error: "File kosong atau melebihi batas 25 MB." }, 413);
     }
     let suppliedMetadata: Record<string, unknown> = {};
-    const metadataParam = url.searchParams.get("metadata");
+    const metadataParam = request.headers.get("X-Studio-Asset-Metadata") || url.searchParams.get("metadata");
     if (metadataParam) {
       if (metadataParam.length > 6000) return productionAssetJson({ error: "Metadata aset terlalu besar." }, 413);
       try {
