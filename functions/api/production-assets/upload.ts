@@ -10,7 +10,48 @@ import {
 
 type UploadEnv = ProductionAssetEnv;
 
-export const onRequestGet: PagesFunction<UploadEnv> = async ({ env }) => {
+export const onRequestGet: PagesFunction<UploadEnv> = async ({ request, env }) => {
+  const url = new URL(request.url);
+  const assetId = url.searchParams.get("assetId") || "";
+  if (assetId) {
+    const expected = env.STUDIO_UPLOAD_PASSWORD?.trim() || "";
+    const supplied = request.headers.get("X-Studio-Upload-Key") || "";
+    const a = new TextEncoder().encode(expected);
+    const b = new TextEncoder().encode(supplied);
+    let diff = a.length ^ b.length;
+    for (let i = 0; i < Math.max(a.length, b.length); i += 1) diff |= (a[i % Math.max(1, a.length)] || 0) ^ (b[i % Math.max(1, b.length)] || 0);
+    if (!expected || !supplied || diff !== 0) return productionAssetJson({ error: "Akses penyimpanan Studio tidak valid." }, 401);
+    if (!/^[0-9a-f-]{36}$/i.test(assetId)) return productionAssetJson({ error: "ID aset tidak valid." }, 400);
+    const productionId = url.searchParams.get("productionId") || "";
+    if (!/^[A-Za-z0-9_-]{1,100}$/.test(productionId)) return productionAssetJson({ error: "Production ID tidak valid." }, 400);
+    try {
+      const base = env.SUPABASE_URL?.trim().replace(/\/$/, "");
+      const key = env.SUPABASE_SECRET_KEY?.trim() || env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+      if (!base || !key) throw new Error("Konfigurasi Supabase belum lengkap.");
+      const query = new URLSearchParams({
+        select: "id,storage_path",
+        id: `eq.${assetId}`,
+        production_id: `eq.${productionId}`,
+        asset_type: "eq.image",
+        status: "eq.stored",
+        limit: "1"
+      });
+      const lookup = await fetch(`${base}/rest/v1/saa_production_assets?${query.toString()}`, {
+        headers: { apikey: key, Accept: "application/json" }
+      });
+      const rows = await lookup.json().catch(() => null) as Array<{ id: string; storage_path: string }> | null;
+      if (!lookup.ok || !rows?.[0]?.storage_path) return productionAssetJson({ error: "Aset gambar tersimpan tidak ditemukan." }, lookup.ok ? 404 : 502);
+      const signedUrl = await createProductionAssetSignedUrl(env, rows[0].storage_path, 86400);
+      return productionAssetJson({
+        refreshed: true,
+        assetId: rows[0].id,
+        signedUrl,
+        expiresAt: new Date(Date.now() + 86400 * 1000).toISOString()
+      });
+    } catch (error) {
+      return productionAssetJson({ error: error instanceof Error ? error.message : "Gagal memperbarui URL pratinjau." }, 502);
+    }
+  }
   const storageConfigured = Boolean(env.SUPABASE_URL?.trim() && (env.SUPABASE_SECRET_KEY?.trim() || env.SUPABASE_SERVICE_ROLE_KEY?.trim()));
   const uploadKeyConfigured = Boolean(env.STUDIO_UPLOAD_PASSWORD?.trim());
   return productionAssetJson({
