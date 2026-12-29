@@ -194,7 +194,10 @@ function buildAuthoritativeShotTimeline(
         durationSec: round3(endSec - startSec),
         composition: cleanText(shot.composition, 1400),
         lighting: cleanText(shot.lighting, 500),
-        cameraMovement: cleanText(shot.cameraMovement, 80)
+        cameraMovement: cleanText(shot.cameraMovement, 80),
+        imagePrompt: cleanText(shot.imagePrompt, 2500),
+        videoPrompt: cleanText(shot.videoPrompt, 1500),
+        phase5Guidance: shot.phase5Guidance
       });
       shotCursor = endSec;
     }
