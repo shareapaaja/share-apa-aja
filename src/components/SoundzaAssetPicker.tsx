@@ -4,13 +4,13 @@ type SearchType = "sound_effect"|"music"|"ambience";
 export function SoundzaAssetPicker({studioKey,onStudioKeyChange,onImported}:{studioKey:string;onStudioKeyChange:(value:string)=>void;onImported:(key:string)=>void|Promise<void>}){
  const [query,setQuery]=useState(""); const [type,setType]=useState<SearchType>("sound_effect"); const [searchId,setSearchId]=useState("");
  const [sounds,setSounds]=useState<SoundzaSound[]>([]); const [loading,setLoading]=useState(false); const [importingId,setImportingId]=useState("");
- const [error,setError]=useState(""); const [status,setStatus]=useState(""); const [total,setTotal]=useState(0);
+ const [error,setError]=useState(""); const [status,setStatus]=useState("");
  function getKey(){const key=studioKey.trim()||window.prompt("Masukkan kunci akses Studio (STUDIO_UPLOAD_PASSWORD):")?.trim()||"";if(key&&key!==studioKey)onStudioKeyChange(key);return key;}
  async function searchSounds(event?:FormEvent){event?.preventDefault();const q=query.trim();if(q.length<2){setError("Masukkan kata pencarian minimal 2 karakter.");return;}const key=getKey();if(!key)return;setLoading(true);setError("");setStatus("");setSounds([]);setSearchId("");
   try{const params=new URLSearchParams({q,type});const response=await fetch("/api/soundza/search?"+params.toString(),{headers:{"X-Studio-Upload-Key":key,Accept:"application/json"},cache:"no-store"});
    const payload=await response.json() as {sounds?:SoundzaSound[];searchId?:string;totalResults?:number;error?:string};
    if(!response.ok||!Array.isArray(payload.sounds))throw new Error(payload.error||"Pencarian Soundza gagal.");
-   setSounds(payload.sounds);setSearchId(payload.searchId||"");setTotal(payload.totalResults||0);
+   setSounds(payload.sounds);setSearchId(payload.searchId||"");
    setStatus(payload.sounds.length?payload.sounds.length+" hasil ditampilkan dari "+(payload.totalResults||payload.sounds.length)+" suara.":"Belum ada suara yang cocok. Coba kata kunci lain.");
   }catch(reason){setError(reason instanceof Error?reason.message:"Pencarian Soundza gagal.");}finally{setLoading(false);}
  }
