@@ -4,6 +4,7 @@ import { downloadJsonFile } from "./lib/capcut-handoff";
 import { renderDerivedAudioMix } from "./utils/audioMixEngine";
 import { autoMatchProductionAssets, type LibraryAssetItem } from "./utils/assetTagMatcher";
 import { Phase5TimelineEditor } from "./components/Phase5TimelineEditor";
+import { SoundzaAssetPicker } from "./components/SoundzaAssetPicker";
 import { Phase4VisualStudio } from "./components/Phase4VisualStudio";
 import { getCategoryVoicePreset } from "./categoryVoicePresets";
 import { STUDIO_VOICE_SHORTLIST, type VoiceSelectionState } from "./utils/voiceRouter";
@@ -2188,6 +2189,11 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
             <button className="back-home" type="button" onClick={() => void loadPhase5Library()} disabled={isLoadingPhase5Library}>{isLoadingPhase5Library ? "Memuat pustaka..." : phase5LibraryAssets.length ? "Perbarui Pustaka Aset" : "Muat Pustaka Aset"}</button>
             <small>{phase5LibraryAssets.length} aset aktif · {phase5LibraryAssets.filter(asset => asset.category === "sfx").length} SFX · {phase5LibraryAssets.filter(asset => asset.category === "bgm").length} BGM · {phase5LibraryAssets.filter(asset => asset.category === "vfx").length} VFX</small>
             <button className="back-home" type="button" onClick={() => void rerunPhase5AutoMatches()} disabled={!phase5LibraryAssets.length || isRenderingPhase5Mix || isSavingPhase5}>Cocokkan Ulang Otomatis dari Tags</button>
+            <SoundzaAssetPicker
+              studioKey={phase5StudioUploadKey}
+              onStudioKeyChange={setPhase5StudioUploadKey}
+              onImported={async key => { await loadPhase5Library(key); }}
+            />
             <Phase5TimelineEditor
               scenes={(audioTimeline || []).map(scene => {
                 const sceneStarts = (audioTimeline || []).reduce((map, item, index) => {

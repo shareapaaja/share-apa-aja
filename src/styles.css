@@ -1599,3 +1599,34 @@ button:focus-visible,a:focus-visible,input:focus-visible{
 }
 
 .phase5-prerequisite-note{display:block;margin-top:10px;padding:10px 12px;border:1px solid #654555;border-radius:10px;background:#21131b;color:#e7cbd7;line-height:1.55;font-size:12px}
+
+
+
+/* Soundza picker for Phase 5 */
+.soundza-picker{display:grid;gap:13px;padding:15px;border:1px solid #684355;border-radius:15px;background:linear-gradient(145deg,#21131b,#170d13);color:#f5eaf0}
+.soundza-picker-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.soundza-picker-heading h3{margin:4px 0;color:#fff}
+.soundza-picker-heading p{margin:5px 0 0;color:#cdbbc4;font-size:12px;line-height:1.55}
+.soundza-picker-heading .eyebrow{color:#e5ad79}
+.soundza-picker-heading>a,.soundza-result-action>a,.soundza-picker-footnote a{color:#f0bd8c;text-decoration:underline;text-underline-offset:3px;font-size:12px}
+.soundza-type-tabs{display:flex;gap:7px;flex-wrap:wrap}
+.soundza-type-tabs button{border:1px solid #654555;border-radius:9px;background:#160d12;color:#ead9e1;padding:8px 13px;font-size:12px}
+.soundza-type-tabs button.is-active{background:#704054;border-color:#c77b9d;color:#fff}
+.soundza-search-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.soundza-search-form input{min-width:0;width:100%;padding:11px;border:1px solid #654555;border-radius:9px;background:#10090d;color:#fff}
+.soundza-search-form button,.soundza-result-action button{border:1px solid #9d5d78;border-radius:9px;background:#8e4968;color:#fff;padding:10px 13px;font-weight:650}
+.soundza-search-form button:disabled,.soundza-result-action button:disabled{opacity:.55}
+.soundza-results{display:grid;gap:9px}
+.soundza-result{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:12px;border:1px solid #503646;border-radius:11px;background:#1b1017}
+.soundza-result-copy{min-width:0;display:grid;gap:5px}
+.soundza-result-copy strong{color:#fff}
+.soundza-result-copy small,.soundza-result-copy span,.soundza-result-action small{color:#cbb8c2;font-size:11px}
+.soundza-result-copy p{margin:0;color:#dfcfd6;font-size:12px;line-height:1.5}
+.soundza-result-copy audio{display:block;width:min(100%,360px);height:38px;margin-top:4px}
+.soundza-result-action{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:7px}
+.soundza-result-action button{font-size:11px}
+.soundza-error{margin:0;color:#ffb8c0;font-size:12px}
+.soundza-status{margin:0;color:#cbe8d8;font-size:12px}
+.soundza-picker-footnote{color:#cdbbc4;font-size:11px;line-height:1.6}
+@media(max-width:650px){.soundza-search-form{grid-template-columns:minmax(0,1fr)}.soundza-search-form button{width:100%;min-height:42px}.soundza-result{grid-template-columns:minmax(0,1fr)}.soundza-result-action{align-items:stretch}.soundza-result-action button{width:100%;min-height:42px}}
+
