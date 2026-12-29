@@ -1052,16 +1052,30 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         throw new Error("Endpoint upload belum siap (HTTP " + healthResponse.status + ").");
       }
       let response: Response;
+      const requestUrl = endpoint + "?" + query.toString();
       try {
-        response = await fetch(endpoint + "?" + query.toString(), {
+        response = await fetch(requestUrl, {
           method: "POST",
           credentials: "same-origin",
           cache: "no-store",
           headers: { "Content-Type": file.type, "X-Studio-Upload-Key": uploadKey },
           body: file
         });
-      } catch {
-        throw new Error("Koneksi POST upload terputus sebelum server memberi respons. Periksa jaringan atau aturan Cloudflare Access untuk /api/production-assets/upload.");
+      } catch (networkError) {
+        const browserError = networkError instanceof Error
+          ? networkError.name + (networkError.message ? ": " + networkError.message : "")
+          : String(networkError);
+        const onlineState = typeof navigator !== "undefined" ? (navigator.onLine ? "online" : "offline") : "unknown";
+        const timestamp = new Date().toISOString();
+        throw new Error(
+          "POST gagal sebelum browser menerima respons. Diagnostik: " + browserError +
+          " | jaringan=" + onlineState +
+          " | file=" + file.size + " byte" +
+          " | MIME=" + (file.type || "tidak diketahui") +
+          " | URL=" + requestUrl.length + " karakter" +
+          " | waktu=" + timestamp +
+          ". Kirim seluruh detail ini agar penyebab transport bisa ditentukan."
+        );
       }
       const responseText = await response.text();
       let payload: { stored?: boolean; assetId?: string; signedUrl?: string; expiresAt?: string; error?: string } = {};
