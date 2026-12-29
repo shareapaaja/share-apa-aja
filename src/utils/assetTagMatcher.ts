@@ -14,6 +14,7 @@ export interface SceneScriptInput {
   visualPrompt?: string;
   mood?: string;
   voDurationMs: number;
+  sfxRoles?: string[];
 }
 
 export interface MatchedSfxAsset {
@@ -202,6 +203,7 @@ export function autoMatchProductionAssets(
   const rankedBgm = rankPool(bgmPool, globalWeights);
   const bgm = rankedBgm[0] || null;
 
+  const usedAccentAssetIds = new Set<string>();
   const sceneMatches = scenes.map(scene => {
     const weights = expandTokensToTags(tokenize(
       [scene.narrationText, scene.visualPrompt || "", scene.mood || ""].join(" ")
@@ -209,24 +211,28 @@ export function autoMatchProductionAssets(
     const rankedVfx = rankPool(vfxPool, weights);
     const rankedSfx = rankPool(sfxPool, weights).filter(item => item.score >= 1.5);
     const selectedSfx: MatchedSfxAsset[] = [];
-    const usedIds = new Set<string>();
+    const targetCount = scene.sfxRoles?.length ?? 2;
 
-    for (const item of rankedSfx) {
-      if (selectedSfx.length >= 2) break;
-      if (usedIds.has(item.asset.id)) continue;
-      const matchedTags = item.matchedTags;
+    for (let index = 0; index < targetCount; index += 1) {
+      const role = (scene.sfxRoles?.[index] || "accent").toLowerCase();
+      const reusableAtmosphere = ["ambient", "ambience", "room_tone", "background_bed"].includes(role);
+      const unusedAccent = rankedSfx.find(item => !usedAccentAssetIds.has(item.asset.id));
+      const candidate = reusableAtmosphere ? rankedSfx[0] : unusedAccent || rankedSfx[0];
+      if (!candidate) break;
+
+      const matchedTags = candidate.matchedTags;
       selectedSfx.push({
-        ...item,
+        ...candidate,
         matchedTags,
         offsetMs: estimateSfxOffsetMs(
           scene.narrationText,
           matchedTags,
           scene.voDurationMs,
-          item.asset.duration_ms
+          candidate.asset.duration_ms
         ),
-        volume: Math.max(0, Math.min(1, item.asset.default_gain ?? 0.8)),
+        volume: Math.max(0, Math.min(1, candidate.asset.default_gain ?? 0.8)),
       });
-      usedIds.add(item.asset.id);
+      if (!reusableAtmosphere) usedAccentAssetIds.add(candidate.asset.id);
     }
 
     return {
