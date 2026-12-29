@@ -295,8 +295,8 @@ function normalizeCreativeDirection(raw: any, ideaContext: any, narrativeStyle: 
   try { brief = JSON.parse(ideaContext.creativeBrief || "{}"); } catch {}
   const sourceEmotion = brief?.emotion || {};
   const primaryMood = clean(raw?.primaryMood, 100) || clean(sourceEmotion.primary, 100) || "curious";
-  const supportingMoods = (Array.isArray(raw?.supportingMoods) ? raw.supportingMoods : sourceEmotion.supporting || [])
-    .map((item: unknown) => clean(item, 80)).filter(Boolean).slice(0, 5);
+  const supportingSource = Array.isArray(raw?.supportingMoods) ? raw.supportingMoods : Array.isArray(sourceEmotion.supporting) ? sourceEmotion.supporting : [];
+  const supportingMoods = supportingSource.map((item: unknown) => clean(item, 80)).filter(Boolean).slice(0, 5);
   const defaults = [
     { phaseId: "phase-1", emotion: "curiosity", intensity: 7, performanceIntent: "Open with clear curiosity and a precise hook.", visualIntent: "Show the concrete event or subject behind the hook.", soundIntent: "Use a restrained opening accent that invites attention." },
     { phaseId: "phase-2", emotion: "concern", intensity: 6, performanceIntent: "Make the stakes understandable and human.", visualIntent: "Show who or what is affected without exaggeration.", soundIntent: "Build a grounded atmosphere beneath the narration." },
