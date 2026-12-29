@@ -308,7 +308,7 @@ PRESET VISUAL OVERLAY YANG DIIZINKAN: vfx_film_grain, vfx_vignette_dark, vfx_red
 ATURAN WAJIB:
 - Kembalikan tepat satu objek JSON tanpa markdown.
 - Satu BGM global untuk seluruh video pada bgmGlobal. Pilih effectId dari KATALOG BGM. Sertakan label, baseVolume (0.08–0.25), swellVolume (0.25–0.55), dan soundzaQuery {q,mood}. Query BGM harus instrumental tanpa vokal; backend akan menambahkan type=music, vocals=none melalui endpoint pencarian, loop_seamless=true, dan fit_seconds sesuai durasi video.
-- Rancang 2–5 lapisan SFX per shot bila aksi dan konteks mendukung; jangan memaksakan jumlah jika shot memang sederhana. Maksimal 5 cue per shot. Prioritaskan foley spesifik dari aksi/objek yang terlihat, texture, ambience, lalu accent/transition bila ada momen yang tepat. role salah satu transition/foley/ambient/accent/texture. Jangan membuat aktivitas yang tidak tampak atau tidak disebut. Setiap cue harus memakai effectId dari KATALOG SFX, triggerAtSec di dalam shot, volume 0.10–0.8, soundzaQuery {q,type,good_for,mood}. type hanya sound_effect atau ambience. good_for dan mood harus dari allowlist. q singkat, deskriptif, maksimal 60 karakter.
+- Rancang 2–5 lapisan SFX per shot bila aksi dan konteks mendukung; jangan memaksakan jumlah jika shot memang sederhana. Maksimal 5 cue per shot. Prioritaskan foley spesifik dari aksi/objek yang terlihat, texture, ambience, lalu accent/transition bila ada momen yang tepat. role salah satu transition/foley/ambient/accent/texture. Jangan membuat aktivitas yang tidak tampak atau tidak disebut. Setiap cue harus memakai effectId dari KATALOG SFX, triggerAtSec di dalam shot, volume 0.15–0.8, soundzaQuery {q,type,good_for,mood}. type hanya sound_effect atau ambience. good_for dan mood harus dari allowlist. q singkat, deskriptif, maksimal 60 karakter.
 - Maksimal satu visualOverlay per shot. preset harus salah satu dari allowlist. intensity 0–1. Gunakan none bila tidak ada alasan visual yang jelas.
 - Jangan mengembalikan startSec/endSec untuk shot atau mengubah timing. Backend mengunci waktu dari authoritativeShotTimeline Fase 4 dan VO aktual. triggerAtSec hanya titik di dalam shot.
 - Gunakan phase5Guidance dari Phase 4 sebagai petunjuk utama, lalu cocokkan dengan imagePrompt, videoPrompt, composition, aksi visual, narasi, mood, dan arahan delivery VO. Boleh memperkaya, menggabungkan, atau mengabaikan petunjuk yang tidak relevan.
@@ -326,7 +326,7 @@ ${JSON.stringify(context)}`;
         { role: "system", content: "Keluarkan satu objek JSON valid saja. Jangan mengarang effectId, mood, good_for, atau preset. Jangan mengubah timing storyboard." },
         { role: "user", content: prompt }
       ],
-      max_tokens: 4500,
+      max_tokens: 6500,
       temperature: 0.1,
       top_p: 0.2,
       response_format: { type: "json_object" },
