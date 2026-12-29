@@ -18,7 +18,11 @@ export const SFX_CATALOG = {
   soft_click: "Click", pop: "Pop", footsteps: "Footsteps", rain: "Rain",
   wind: "Wind", thunder: "Thunder", birds: "Birds", crowd_ambience: "Crowd Ambience",
   room_tone: "Room Tone", water_splash: "Water Splash", paper_rustle: "Paper Rustle",
-  heartbeat: "Heartbeat", riser: "Riser", reverse_cymbal: "Reverse Cymbal"
+  heartbeat: "Heartbeat", riser: "Riser", reverse_cymbal: "Reverse Cymbal",
+  keyboard_typing: "Keyboard Typing", mouse_click: "Mouse Click", door_open: "Door Opening",
+  door_close: "Door Closing", breathing: "Breathing", fabric_rustle: "Fabric Movement",
+  machine_hum: "Machine Hum", phone_vibration: "Phone Vibration", pen_writing: "Pen Writing",
+  camera_shutter: "Camera Shutter", glass_clink: "Glass Clink"
 } as const;
 
 export const BGM_CATALOG = {
