@@ -1638,3 +1638,6 @@ button:focus-visible,a:focus-visible,input:focus-visible{
 .phase4-preview-loading small { opacity: .8; }
 .phase4-preview-spinner { width: 34px; height: 34px; border: 3px solid rgba(255,255,255,.28); border-top-color: #fff; border-radius: 50%; animation: phase4-preview-spin .8s linear infinite; }
 @keyframes phase4-preview-spin { to { transform: rotate(360deg); } }
+
+
+.phase4-upload-progress{width:100%;display:grid;gap:8px;padding:12px 14px;border:1px solid rgba(148,163,184,.35);border-radius:12px;background:rgba(15,23,42,.06)}.phase4-upload-progress-heading{display:flex;justify-content:space-between;gap:12px;align-items:center}.phase4-upload-progress-heading b{font-variant-numeric:tabular-nums}.phase4-upload-progress-track{height:9px;overflow:hidden;border-radius:999px;background:rgba(148,163,184,.25)}.phase4-upload-progress-track span{display:block;height:100%;border-radius:inherit;background:#16a34a;transition:width .12s linear}.phase4-upload-progress small{opacity:.8}
