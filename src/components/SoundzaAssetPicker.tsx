@@ -182,8 +182,8 @@ export function SoundzaAssetPicker({
     }
   }
 
-  async function addSound(sound: SoundzaSound, selectedSearchId = searchId, selectedSlot = targetSlot): Promise<boolean> {
-    const key = getKey();
+  async function addSound(sound: SoundzaSound, selectedSearchId = searchId, selectedSlot = targetSlot, keyOverride = ""): Promise<boolean> {
+    const key = keyOverride || getKey();
     if (!key || !selectedSearchId || importingId) return false;
     setImportingId(sound.id);
     setError("");
@@ -237,12 +237,14 @@ export function SoundzaAssetPicker({
       setError("Belum ada hasil Soundza yang siap dipasang. Periksa kunci akses atau cari ulang cue terlebih dahulu.");
       return;
     }
+    const key = getKey();
+    if (!key) return;
     setAutoBindingScope(scope);
     setError("");
     let succeeded = 0;
     let failed = 0;
     for (const group of ready) {
-      const ok = await addSound(group.sounds[0], group.searchId, group.slotKey);
+      const ok = await addSound(group.sounds[0], group.searchId, group.slotKey, key);
       if (ok) succeeded++;
       else failed++;
     }
