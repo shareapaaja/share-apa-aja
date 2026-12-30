@@ -78,6 +78,7 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
   const [cooldownRemaining, setCooldownRemaining] = useState(0);
   const [savingKeys, setSavingKeys] = useState<string[]>([]);
   const [notice, setNotice] = useState("");
+  const [localPreviewUrls, setLocalPreviewUrls] = useState<Record<string, string>>({});
   const cancelQueueRef = useRef(false);
   const manualFilesRef = useRef<Map<string, File>>(new Map());
   const objectUrlsRef = useRef<Map<string, string>>(new Map());
@@ -250,6 +251,10 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
     const preview = URL.createObjectURL(file);
     objectUrlsRef.current.set(key, preview);
     manualFilesRef.current.set(key, file);
+    // Keep a component-local preview as well as patching the project. This
+    // forces the preview box to swap immediately even if the parent project
+    // update is delayed by other state or persistence work.
+    setLocalPreviewUrls(current => ({ ...current, [key]: preview }));
     setShotStatus(activeScene.sceneId, activeShot.shotId, {
       imageUrl: preview, imageSource: "manual_upload", imageStatus: "ready",
       imageError: undefined, storageAssetId: undefined, approvalStatus: "pending",
@@ -276,6 +281,7 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
         manualFilesRef.current.delete(key);
         const localUrl = objectUrlsRef.current.get(key);
         if (localUrl) { URL.revokeObjectURL(localUrl); objectUrlsRef.current.delete(key); }
+        setLocalPreviewUrls(current => { const next = { ...current }; delete next[key]; return next; });
         setNotice("Shot " + shot.shotId + " disetujui dan tersimpan di Supabase Storage.");
       } else {
         setNotice("Upload belum berhasil. Baca pesan error pada shot ini sebelum mencoba lagi.");
@@ -351,7 +357,7 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
       </article> : activeScene && activeShot ? <article className="phase4-shot-editor">
         <div className="phase4-shot-heading"><div><span>SCENE {activeScene.sceneId} · {activeScene.emotion}</span><h3>SHOT {activeShot.shotId}</h3></div><span>{activeShot.durationSec.toFixed(2)} detik · {activeShot.cameraMovement}</span></div>
         <div className="phase4-preview">
-          {activeShot.imageUrl ? <img src={activeShot.imageUrl} alt={"Preview Shot " + activeShot.shotId} onError={() => onImageLoadError?.(activeScene.sceneId, activeShot)} /> :
+          {((localPreviewUrls[activeKey] || activeShot.imageUrl)) ? <img key={activeKey + ":" + (localPreviewUrls[activeKey] || activeShot.imageUrl)} src={localPreviewUrls[activeKey] || activeShot.imageUrl} alt={"Preview Shot " + activeShot.shotId} onError={() => onImageLoadError?.(activeScene.sceneId, activeShot)} /> :
             <div className="phase4-empty">{activeShot.imageStatus === "generating" ? "Sedang membuat gambar…" : activeShot.imageStatus === "queued" ? "Menunggu antrean…" : "Belum ada gambar untuk shot ini."}</div>}
           {activeShot.storageAssetId && <span className="phase4-approved-ribbon">✓ TERSIMPAN & DISETUJUI</span>}
         </div>
