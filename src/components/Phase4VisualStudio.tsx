@@ -116,6 +116,7 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
   const makePrompt = useCallback((scene: Phase4Scene, shot: Phase4Shot) => [
     "Create one cinematic still image for a short-form educational video. Single frame only; no collage, storyboard, panels, captions, text, logos, or watermark.",
     "Vertical portrait composition, 9:16.",
+    "GLOBAL STYLE PRESET — RETRO PIXEL-VERSE COMIC (LOCKED): 2D retro pixel-comic illustration, thick aliased black ink outlines, prominent Ben-Day dot halftone shading, crisp cel-shading, vibrant magenta pink and deep purple palette, slight glossy cartoon highlights, educational medical/science cross-section close-up illustration when relevant, Spider-Verse comic energy mixed with low-res indie game pixel art. Keep this exact rendering language across every shot; never switch to photorealism, 3D, watercolor, or generic corporate vector art.",
     "PROJECT VISUAL IDENTITY: " + project.visualMoodBoard.visualConsistencyRule,
     "COLOR PALETTE: " + project.visualMoodBoard.colorPalette,
     "LIGHTING STYLE: " + project.visualMoodBoard.lightingStyle,
@@ -304,6 +305,7 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
       <div><span className="phase4-kicker">FASE 4 · GALERI & KURASI VISUAL · 0 NEURONS</span>
         <h2>Studio Gambar per Shot</h2>
         <p>Antrean satu gambar setiap 45 detik per IP publik (berbagi batas dengan perangkat lain pada IP yang sama). Gambar hanya masuk Supabase setelah disetujui. Pollinations Classic dapat menambahkan wordmark; prompt tidak bisa menghapusnya.</p>
+        <div className="phase4-style-lock"><strong>✦ GLOBAL STYLE LOCK · RETRO PIXEL-VERSE COMIC</strong><span>Magenta & deep purple · thick black ink · Ben-Day halftone · crisp cel-shading · retro pixel texture</span><small>Aktif untuk blueprint AI dan prompt gambar semua scene/shot. Konten edukasi, anatomi, dan detail faktual tetap harus akurat.</small></div>
         <div className="phase4-stats"><b>{readyCount}/{allShots.length} siap review</b><b>{approvedCount}/{allShots.length} tersimpan & disetujui</b></div>
       </div>
       <div className="phase4-queue-controls">
