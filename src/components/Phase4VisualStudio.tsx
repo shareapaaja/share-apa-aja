@@ -247,38 +247,64 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
     setNotice("Antrean akan berhenti setelah permintaan gambar yang sedang berjalan selesai.");
   }
 
-  function handleManualFile(file: File | undefined) {
+  async function handleManualFile(file: File | undefined) {
     if (!activeScene || !activeShot || !file) return;
-    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) { setNotice("Format upload harus PNG, JPG, atau WEBP."); return; }
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) { setNotice("Format gambar harus PNG, JPG, atau WEBP."); return; }
     if (!file.size || file.size > MAX_IMAGE_BYTES) { setNotice("Ukuran gambar maksimal 25 MB."); return; }
-    const key = shotKey(activeScene.sceneId, activeShot.shotId);
+
+    const sceneId = activeScene.sceneId;
+    const shotId = activeShot.shotId;
+    const key = shotKey(sceneId, shotId);
     const oldUrl = objectUrlsRef.current.get(key);
     if (oldUrl) URL.revokeObjectURL(oldUrl);
+
     const preview = URL.createObjectURL(file);
     objectUrlsRef.current.set(key, preview);
     manualFilesRef.current.set(key, file);
-    // Keep a component-local preview as well as patching the project. This
-    // forces the preview box to swap immediately even if the parent project
-    // update is delayed by other state or persistence work.
-    setLocalPreviewUrls(current => ({ ...current, [key]: preview }));
-    const previousTimer = previewRefreshTimersRef.current.get(key);
-    if (previousTimer) window.clearTimeout(previousTimer);
     setPreviewLoadingKeys(current => current.includes(key) ? current : [...current, key]);
-    const refreshTimer = window.setTimeout(() => {
-      // Remount the preview image after a short settling window. This helps
-      // mobile browsers that occasionally keep the previous image element
-      // after returning from the native gallery picker.
+    setNotice("Membaca dan menyiapkan gambar dari galeri HP…");
+
+    try {
+      // Decode the actual local file before exposing it as a ready preview.
+      // A fixed delay alone cannot prove that the browser has decoded the image.
+      const probe = new Image();
+      const decodePromise = new Promise<void>((resolve, reject) => {
+        probe.onload = () => resolve();
+        probe.onerror = () => reject(new Error("Browser tidak berhasil membaca file gambar. Coba pilih JPG atau PNG lain."));
+      });
+      probe.src = preview;
+      if (probe.complete && probe.naturalWidth > 0) {
+        // Cached/local object URLs may already be decoded.
+      } else if (typeof probe.decode === "function") {
+        await probe.decode();
+      } else {
+        await decodePromise;
+      }
+
+      // Keep the requested 5-second settling window, then remount the preview
+      // only after the browser confirms the image bytes are decodable.
+      await new Promise(resolve => window.setTimeout(resolve, 5000));
+      if (manualFilesRef.current.get(key) !== file) return;
+
+      setLocalPreviewUrls(current => ({ ...current, [key]: preview }));
       setPreviewRefreshVersions(current => ({ ...current, [key]: (current[key] || 0) + 1 }));
+      setShotStatus(sceneId, shotId, {
+        imageUrl: preview, imageSource: "manual_upload", imageStatus: "ready",
+        imageError: undefined, storageAssetId: undefined, approvalStatus: "pending",
+        imageJobId: undefined, canvaAssetId: undefined
+      });
+      setNotice("Gambar berhasil dibaca dan siap tampil di preview. Upload ke Supabase hanya dilakukan setelah Anda menekan Upload & Simpan Gambar.");
+    } catch (error) {
+      if (manualFilesRef.current.get(key) === file) {
+        manualFilesRef.current.delete(key);
+        objectUrlsRef.current.delete(key);
+        URL.revokeObjectURL(preview);
+        setPreviewLoadingKeys(current => current.filter(item => item !== key));
+        setNotice(error instanceof Error ? error.message : "Gagal membaca gambar dari galeri.");
+      }
+    } finally {
       setPreviewLoadingKeys(current => current.filter(item => item !== key));
-      previewRefreshTimersRef.current.delete(key);
-    }, 5000);
-    previewRefreshTimersRef.current.set(key, refreshTimer);
-    setShotStatus(activeScene.sceneId, activeShot.shotId, {
-      imageUrl: preview, imageSource: "manual_upload", imageStatus: "ready",
-      imageError: undefined, storageAssetId: undefined, approvalStatus: "pending",
-      imageJobId: undefined, canvaAssetId: undefined
-    });
-    setNotice("Gambar berhasil dipilih dan siap diunggah. Tekan “Upload & Simpan Gambar” untuk mengirimnya ke Supabase.");
+    }
   }
 
   function savePrompt() {
