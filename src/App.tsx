@@ -1150,7 +1150,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
             xhr.timeout = 120_000;
             xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
             xhr.setRequestHeader("X-Studio-Upload-Key", uploadKey);
-            xhr.setRequestHeader("X-Studio-Asset-Metadata", uploadMetadata);
+            xhr.setRequestHeader("X-Studio-Asset-Metadata", uploadMetadataHeader);
             xhr.onload = () => {
               if (xhr.status < 200 || xhr.status > 599) {
                 reject(new Error("XHR menerima status jaringan " + xhr.status + "."));
