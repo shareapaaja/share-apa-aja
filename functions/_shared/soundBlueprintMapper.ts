@@ -22,7 +22,18 @@ export const SFX_CATALOG = {
   keyboard_typing: "Keyboard Typing", mouse_click: "Mouse Click", door_open: "Door Opening",
   door_close: "Door Closing", breathing: "Breathing", fabric_rustle: "Fabric Movement",
   machine_hum: "Machine Hum", phone_vibration: "Phone Vibration", pen_writing: "Pen Writing",
-  camera_shutter: "Camera Shutter", glass_clink: "Glass Clink"
+  camera_shutter: "Camera Shutter", glass_clink: "Glass Clink",
+  vehicle_passby: "Vehicle Passing", engine_idle: "Engine Idle", car_horn: "Car Horn",
+  traffic_ambience: "Traffic Ambience", crowd_cheer: "Crowd Cheering", applause: "Applause",
+  dog_bark: "Dog Bark", animal_sounds: "Animal Sounds", fire_crackle: "Fire Crackling",
+  ocean_waves: "Ocean Waves", water_drip: "Water Dripping", liquid_pour: "Liquid Pouring",
+  metal_clank: "Metal Clank", glass_break: "Glass Breaking", object_fall: "Object Falling",
+  door_slam: "Door Slam", door_knock: "Door Knock", zipper: "Zipper", fabric_rustle: "Fabric Rustle",
+  paper_flip: "Paper Flipping", page_turn: "Page Turning", typing_keyboard: "Keyboard Typing",
+  phone_ring: "Phone Ringing", notification: "Notification", laughter: "Laughter",
+  gasp: "Gasp", cough: "Cough", scream: "Scream", running_footsteps: "Running Footsteps",
+  walking_footsteps: "Walking Footsteps", machine_start: "Machine Starting", machine_stop: "Machine Stopping",
+  wind_gust: "Wind Gust", heavy_rain: "Heavy Rain", soft_rain: "Soft Rain", waves_crash: "Waves Crashing"
 } as const;
 
 export const BGM_CATALOG = {
@@ -372,7 +383,7 @@ export function buildHybridBlueprintFromGemma(params: {
     const event = eventByShot.get(shot.shotId) || {};
     const rawCues = getCueArray(event);
     const cues = rawCues.length ? rawCues : (legacySfxByShot.get(shot.shotId) || []);
-    const sfxCues = cues.slice(0, 5).flatMap((rawCue: unknown, index: number) => {
+    const sfxCues = cues.slice(0, 8).flatMap((rawCue: unknown, index: number) => {
       if (!isRecord(rawCue)) return [];
       const effectId = String(rawCue.effectId || "");
       if (!Object.prototype.hasOwnProperty.call(SFX_CATALOG, effectId)) return [];
