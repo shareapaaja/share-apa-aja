@@ -101,13 +101,30 @@ export const onRequestPost: PagesFunction<UploadEnv> = async ({ request, env }) 
     let suppliedMetadata: Record<string, unknown> = {};
     const metadataParam = request.headers.get("X-Studio-Asset-Metadata") || url.searchParams.get("metadata");
     if (metadataParam) {
-      if (metadataParam.length > 6000) return productionAssetJson({ error: "Metadata aset terlalu besar." }, 413);
+      // New clients send UTF-8 JSON as unpadded Base64URL. Keep accepting
+      // legacy raw JSON from the header/query string during rollout.
+      if (metadataParam.length > 12000) return productionAssetJson({ error: "Metadata aset terlalu besar." }, 413);
       try {
-        const parsed = JSON.parse(metadataParam) as unknown;
+        let metadataJson = metadataParam;
+        if (metadataParam.startsWith("b64url:")) {
+          const encoded = metadataParam.slice("b64url:".length);
+          if (!encoded || !/^[A-Za-z0-9_-]+$/.test(encoded)) {
+            throw new Error("Encoding metadata tidak valid.");
+          }
+          const base64 = encoded.replace(/-/g, "+").replace(/_/g, "/");
+          const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
+          const binary = atob(padded);
+          if (binary.length > 6000) return productionAssetJson({ error: "Metadata aset terlalu besar." }, 413);
+          const metadataBytes = Uint8Array.from(binary, character => character.charCodeAt(0));
+          metadataJson = new TextDecoder("utf-8", { fatal: true }).decode(metadataBytes);
+        } else if (metadataParam.length > 6000) {
+          return productionAssetJson({ error: "Metadata aset terlalu besar." }, 413);
+        }
+        const parsed = JSON.parse(metadataJson) as unknown;
         if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Metadata harus berupa objek JSON.");
         suppliedMetadata = parsed as Record<string, unknown>;
       } catch {
-        return productionAssetJson({ error: "Metadata aset bukan objek JSON yang valid." }, 400);
+        return productionAssetJson({ error: "Metadata aset bukan objek JSON yang valid atau encoding UTF-8/Base64URL tidak valid." }, 400);
       }
     }
     // Ownership fields are reserved for identity verified through Canva OAuth.
