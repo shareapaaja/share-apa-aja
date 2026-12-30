@@ -1095,6 +1095,17 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         lighting: shot.lighting,
         cameraMovement: shot.cameraMovement
       });
+      // HTTP header values must be ByteString-safe. Encode UTF-8 JSON as
+      // unpadded Base64URL so Indonesian and other Unicode text stays intact.
+      const metadataBytes = new TextEncoder().encode(uploadMetadata);
+      let metadataBinary = "";
+      for (let index = 0; index < metadataBytes.length; index += 1) {
+        metadataBinary += String.fromCharCode(metadataBytes[index]);
+      }
+      const uploadMetadataHeader = "b64url:" + btoa(metadataBinary)
+        .replace(/\\+/g, "-")
+        .replace(/\\//g, "_")
+        .replace(/=+$/g, "");
       const endpoint = "/api/production-assets/upload";
       let healthResponse: Response;
       try {
@@ -1123,7 +1134,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
           headers: {
             "Content-Type": file.type,
             "X-Studio-Upload-Key": uploadKey,
-            "X-Studio-Asset-Metadata": uploadMetadata
+            "X-Studio-Asset-Metadata": uploadMetadataHeader
           },
           body: file
         });
