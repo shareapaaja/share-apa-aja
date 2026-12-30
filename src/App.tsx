@@ -1103,8 +1103,8 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         metadataBinary += String.fromCharCode(metadataBytes[index]);
       }
       const uploadMetadataHeader = "b64url:" + btoa(metadataBinary)
-        .replace(/\\+/g, "-")
-        .replace(/\\//g, "_")
+        .replace(/\+/g, "-")
+        .replace(/\//g, "_")
         .replace(/=+$/g, "");
       const endpoint = "/api/production-assets/upload";
       let healthResponse: Response;
