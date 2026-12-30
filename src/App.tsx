@@ -949,23 +949,24 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
   const previewRefreshAttemptedRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     if (!projectRestored || !project) return;
-    const staleManualImages = project.scenes.flatMap(scene => (scene.shots || []).map(shot => ({ scene, shot }))).filter(({ shot }) => {
-      if (shot.imageSource !== "manual_upload" || !shot.storageAssetId || !shot.imageUrl) return false;
+    const staleStoredImages = project.scenes.flatMap(scene => (scene.shots || []).map(shot => ({ scene, shot }))).filter(({ shot }) => {
+      if (!shot.storageAssetId) return false;
+      if (!shot.imageUrl) return true;
       try {
         const parsed = new URL(shot.imageUrl);
-        return parsed.hostname.endsWith(".supabase.co") && parsed.pathname.startsWith("/object/sign/");
+        return parsed.pathname.startsWith("/object/sign/");
       } catch {
-        return false;
+        return true;
       }
     });
-    if (!staleManualImages.length) return;
+    if (!staleStoredImages.length) return;
     let uploadKey = phase5StudioUploadKey;
     if (!uploadKey) {
       uploadKey = window.prompt("Gambar Shot tersimpan ditemukan dengan alamat pratinjau lama. Masukkan kunci akses Studio untuk memperbarui alamat pratinjau (tanpa mengunggah ulang):")?.trim() || "";
       if (!uploadKey) return;
       setPhase5StudioUploadKey(uploadKey);
     }
-    for (const { scene, shot } of staleManualImages) {
+    for (const { scene, shot } of staleStoredImages) {
       const assetId = shot.storageAssetId as string;
       if (previewRefreshAttemptedRef.current.has(assetId)) continue;
       previewRefreshAttemptedRef.current.add(assetId);
@@ -1057,6 +1058,28 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
     await refreshCanvaStatus();
   }
 
+
+  async function refreshStoredShotPreview(sceneId: number, shot: VisualShot): Promise<void> {
+    if (!shot.storageAssetId) return;
+    const uploadKey = phase5StudioUploadKey || window.prompt("Gambar Shot " + shot.shotId + " sudah tersimpan. Masukkan kunci akses Studio untuk memulihkan preview tanpa upload ulang:")?.trim() || "";
+    if (!uploadKey) {
+      setImageHandoffStatus("Preview Shot " + shot.shotId + " perlu diperbarui. Kunci akses Studio belum dimasukkan.");
+      return;
+    }
+    setPhase5StudioUploadKey(uploadKey);
+    try {
+      const query = new URLSearchParams({ assetId: shot.storageAssetId, productionId: idea.id.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 100) || "share-apa-aja" });
+      const response = await fetch("/api/production-assets/upload?" + query.toString(), { method: "GET", headers: { "X-Studio-Upload-Key": uploadKey }, cache: "no-store" });
+      const payload = await response.json() as { refreshed?: boolean; signedUrl?: string; error?: string };
+      if (!response.ok || !payload.refreshed || !payload.signedUrl) throw new Error(payload.error || "URL preview gagal diperbarui.");
+      setProject(current => current ? { ...current, scenes: current.scenes.map(scene => scene.sceneId === sceneId ? { ...scene, shots: scene.shots?.map(item => item.storageAssetId === shot.storageAssetId ? { ...item, imageUrl: payload.signedUrl, imageStatus: "ready", imageError: undefined } : item) } : scene) } : current);
+      setImageHandoffStatus("Preview Shot " + shot.shotId + " pulih dari file Supabase yang sama; tidak upload ulang.");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Preview gambar gagal dipulihkan.";
+      setProject(current => current ? { ...current, scenes: current.scenes.map(scene => scene.sceneId === sceneId ? { ...scene, shots: scene.shots?.map(item => item.shotId === shot.shotId ? { ...item, imageError: message, imageStatus: "error" } : item) } : scene) } : current);
+      setImageHandoffStatus(message);
+    }
+  }
 
   async function uploadManualShotImage(sceneId: number, shot: VisualShot, file: File): Promise<boolean> {
     if (!project || isVisualBusy) return false;
@@ -2264,6 +2287,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
               : scene)
           } : current)}
           onApproveShot={approveVisualShot}
+          onImageLoadError={(sceneId, shot) => { void refreshStoredShotPreview(sceneId, shot); }}
           onGenerateScene={generateScene}
           generatingSceneIds={generatingSceneIds}
         />}
