@@ -62,6 +62,7 @@ export function SoundzaAssetPicker({
   const [status, setStatus] = useState("");
   const [targetSlot, setTargetSlot] = useState("");
   const [autoGroups, setAutoGroups] = useState<AutoSearchGroup[]>([]);
+  const [autoBindingScope, setAutoBindingScope] = useState("");
   const lastAutoRunKey = useRef("");
 
   function getKey() {
@@ -181,9 +182,9 @@ export function SoundzaAssetPicker({
     }
   }
 
-  async function addSound(sound: SoundzaSound, selectedSearchId = searchId, selectedSlot = targetSlot) {
+  async function addSound(sound: SoundzaSound, selectedSearchId = searchId, selectedSlot = targetSlot): Promise<boolean> {
     const key = getKey();
-    if (!key || !selectedSearchId || importingId) return;
+    if (!key || !selectedSearchId || importingId) return false;
     setImportingId(sound.id);
     setError("");
     setStatus("Mengunduh satu file terpilih dan menyimpannya ke pustaka privat...");
@@ -219,13 +220,38 @@ export function SoundzaAssetPicker({
       setStatus(selectedSlot
         ? (payload.alreadyExists ? "Aset sudah ada; cue berhasil diikat." : "Aset disimpan dan langsung diikat ke cue.")
         : (payload.alreadyExists ? "Suara ini sudah ada di pustaka privat." : "Berhasil menyimpan suara ke pustaka privat."));
+      return true;
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Impor suara Soundza gagal.");
       setStatus("");
+      return false;
     } finally {
       setImportingId("");
     }
   }
+
+  async function autoBindGroups(groups: AutoSearchGroup[], scope: string) {
+    if (autoBindingScope || importingId) return;
+    const ready = groups.filter(group => !group.loading && !group.error && group.searchId && group.sounds.length > 0);
+    if (!ready.length) {
+      setError("Belum ada hasil Soundza yang siap dipasang. Periksa kunci akses atau cari ulang cue terlebih dahulu.");
+      return;
+    }
+    setAutoBindingScope(scope);
+    setError("");
+    let succeeded = 0;
+    let failed = 0;
+    for (const group of ready) {
+      const ok = await addSound(group.sounds[0], group.searchId, group.slotKey);
+      if (ok) succeeded++;
+      else failed++;
+    }
+    setStatus("Pemasangan " + scope + " selesai: " + succeeded + " cue berhasil diikat" + (failed ? ", " + failed + " cue gagal dan dapat dicoba ulang." : "."));
+    setAutoBindingScope("");
+  }
+
+  const autoSceneIds = Array.from(new Set(autoGroups.map(group => group.sceneId))).sort((a, b) => a - b);
+  const autoReadyCount = autoGroups.filter(group => !group.loading && !group.error && group.searchId && group.sounds.length > 0).length;
 
   return (
     <section className="soundza-picker" aria-label="Pencarian Soundza">
@@ -242,8 +268,20 @@ export function SoundzaAssetPicker({
         <div className="soundza-auto-groups">
           <div className="soundza-auto-heading">
             <strong>Hasil pencarian otomatis · {autoGroups.length} cue</strong>
-            <button type="button" className="back-home" onClick={() => void runAutoSearches(autoSearches, true)} disabled={autoGroups.some(group => group.loading)}>
+            <button type="button" className="back-home" onClick={() => void runAutoSearches(autoSearches, true)} disabled={autoGroups.some(group => group.loading) || Boolean(autoBindingScope)}>
               Cari ulang semua cue
+            </button>
+          </div>
+          <div className="soundza-auto-bulk-actions">
+            {autoSceneIds.map(sceneId => {
+              const sceneGroups = autoGroups.filter(group => group.sceneId === sceneId);
+              const readyCount = sceneGroups.filter(group => !group.loading && !group.error && group.searchId && group.sounds.length > 0).length;
+              return <button type="button" key={sceneId} onClick={() => void autoBindGroups(sceneGroups, "Scene " + sceneId)} disabled={!readyCount || Boolean(autoBindingScope) || Boolean(importingId)}>
+                {autoBindingScope === "Scene " + sceneId ? "Memasang Scene " + sceneId + "..." : "Pasang Semua SFX Scene " + sceneId + " (" + readyCount + ")"}
+              </button>;
+            })}
+            <button type="button" className="button-primary" onClick={() => void autoBindGroups(autoGroups, "Semua Scene")} disabled={!autoReadyCount || Boolean(autoBindingScope) || Boolean(importingId)}>
+              {autoBindingScope === "Semua Scene" ? "Memasang Semua Scene..." : "Pasang Semua Scene (" + autoReadyCount + ")"}
             </button>
           </div>
           <p className="soundza-auto-note">Hasil dikelompokkan sesuai Scene, Shot, dan cue asal. Tombol pilihan akan menyimpan aset sekaligus mengikatnya ke slot yang benar.</p>
