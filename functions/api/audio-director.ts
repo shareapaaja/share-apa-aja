@@ -86,21 +86,18 @@ function groupSentences(sentences:string[]): string[] {
 function voiceRole(index:number,total:number): string {
  if(index===0)return "hook"; if(index===total-1)return "payoff"; if(total>=5&&index===total-2)return "shift"; if(index===1)return "problem"; return "explanation";
 }
-const ROLE_GUIDANCE:Record<string,string>={hook:"open with genuine curiosity and lively energy; lift the voice naturally, never shout or sound like an advertisement",problem:"sound human and conversational; make the stakes clear and emphasize the key phrase without becoming stiff",explanation:"talk to one person, vary emphasis and breath groups, keep the explanation warm and easy to follow rather than reading a report",shift:"make the emotional or intellectual turn audible with a clear change of energy and a deliberate beat",payoff:"land the takeaway warmly and confidently, with a satisfying sense of resolution"}; 
+const ROLE_GUIDANCE:Record<string,string>={hook:"sound like a friendly host excited to tell one friend something surprising; smile in the voice, use bright natural energy and a lively lift on the key reveal; never shout or sound like an advertisement",problem:"stay warm and human while making the stakes clear; use a concerned but approachable tone, emphasize only the important phrase, and avoid a formal newsreader delivery",explanation:"speak like a helpful friend explaining something over coffee; relaxed, warm, approachable and lightly animated; vary pitch contour and emphasis, use natural conversational rhythm, and never sound like reading an article",shift:"make the change in thought audible with a noticeable but natural lift in energy; create a small beat of anticipation, then sound engaged rather than theatrical",payoff:"sound encouraging, friendly and genuinely pleased; deliver the takeaway with confident warmth and a satisfying conversational finish"}; 
 function performanceTag(role:string,emotion:string):string {
  const e=emotion.toLowerCase();
- if(/suspense|tense|urgent|surpris|fear|intrig/.test(e))return "suspenseful";
- if(/excited|enthusias|energetic|joy|happy|optimis/.test(e))return "excited";
  if(/sad|grief|melanchol/.test(e))return "sad";
  if(/angry|frustrat/.test(e))return "angry";
- if(/calm|gentle|reflective|solemn|hopeful/.test(e))return "calm";
- if(/serious|concern|warning/.test(e))return "serious";
- if(/curious|wonder/.test(e))return "curious";
- if(role==="hook")return "curious";
- if(role==="problem")return "serious";
- if(role==="shift")return "suspenseful";
+ if(role==="hook")return /suspense|tense|fear|intrig/.test(e)?"suspenseful":"excited";
  if(role==="payoff")return "happily";
- return "curious";
+ if(role==="shift")return /surpris|urgent|fear|tense/.test(e)?"suspenseful":"excited";
+ if(role==="problem")return /serious|concern|warning|urgent/.test(e)?"serious":"curious";
+ if(/calm|gentle|reflective|solemn/.test(e))return "calm";
+ if(/serious|concern|warning/.test(e))return "serious";
+ return "happily";
 }
 function parseModelObject(raw:string): any {
  try{return JSON.parse(raw)}catch{}
@@ -163,7 +160,7 @@ function calculatePitch(category:string,role:string):"low"|"natural"|"slightly-h
  return profile.body;
 }
 function clampRate(rate:number):number{return Math.max(.92,Math.min(1.10,Number(rate.toFixed(2))));}
-function expressiveStability(base:number, emotion:string):number { const value=emotion.toLowerCase(); const expressive=/suspense|tense|urgent|excited|angry|surpris|fear|curious|concern/.test(value); const restrained=/sad|grief|reflective|solemn|calm|hopeful|gentle/.test(value); return Math.max(0.25,Math.min(0.65,Number((base+(expressive?-0.08:restrained?0.04:0)).toFixed(2)))); }
+function expressiveStability(base:number, emotion:string):number { const value=emotion.toLowerCase(); const expressive=/suspense|tense|urgent|excited|angry|surpris|fear|curious|concern|happy|joy|enthusias/.test(value); const restrained=/sad|grief|reflective|solemn|calm|gentle/.test(value); return Math.max(0.22,Math.min(0.42,Number((base+(expressive?-0.13:restrained?0.01:-0.06)).toFixed(2)))); }
 function categoryRate(category:string):number{return CATEGORY_RATE_PROFILE[normalizeCategory(category)]?.base??1.00;}
 function calculateSpeakingRate(category:string,role:string,sourceText:string):number{
  const profile=CATEGORY_RATE_PROFILE[normalizeCategory(category)]||{base:1,hook:1.04,body:1,payoff:.96};
@@ -206,6 +203,16 @@ export const onRequestPost: PagesFunction<Env> = async ({request,env}) => {
 KONTEKS: kategori ${category}; persona narasi Fase 2 ${narrativeStyle}.\nCREATIVE DIRECTION FASE 2 (WAJIB DIIKUTI, JANGAN MENGUBAH FAKTA): ${creativeDirection}\nGunakan emotionalJourney untuk mengatur perkembangan emosi antarbagian. Jangan membacakan seluruh scene dengan satu emosi datar. Beri kontras yang terukur: hook lebih hidup dan jelas, stakes lebih manusiawi, penjelasan tetap kredibel dengan penekanan pada kata penting, turning point lebih intens bila didukung fakta, payoff hangat dan meyakinkan.
 PERSONA KATEGORI: Alam/Perjalanan = takjub, sinematik, tenang; Fesyen/Kecantikan/Gaya Hidup/Makanan = akrab, modern, stylish; Hewan/Humor = ceria, hangat, ekspresif; Kesehatan/Kebugaran/AI/Ekonomi/Berita = kredibel, tajam, meyakinkan; Olahraga/Seni/Tarian = energik, passionate, membumi.
 PERSONA GAYA: Object POV = intim dan karakterful; Detective/Mystery = investigatif dan suspenseful; Contrarian = tegas, ringkas, berbasis fakta; Raw Slice-of-Life = jujur, santai, sedikit jenaka. Gabungkan persona kategori dan gaya.
+KONTRAK PENYAMPAIAN FRIENDLY (PRIORITAS TINGGI):
+- Bayangkan kamu teman yang antusias sedang menceritakan hal menarik kepada satu orang, bukan pembaca berita, guru yang menggurui, atau narator dokumenter yang kaku.
+- Suara harus terasa ramah, hangat, mudah didekati, tersenyum, dan punya energi. Bukan sekadar jelas atau serius.
+- Hook: lebih cerah, spontan, dan mengundang rasa ingin tahu; beri kenaikan energi yang terdengar jelas pada kata kunci.
+- Penjelasan: tetap hangat dan akrab, seperti ngobrol; jangan jatuh ke intonasi datar meskipun informasinya faktual.
+- Konflik: tunjukkan kepedulian atau rasa heran yang sesuai, bukan suara formal yang dingin.
+- Penutup: terdengar suportif, optimistis, dan tulus.
+- Gunakan variasi kontur intonasi dan penekanan alami. Jangan memberi tekanan yang sama pada setiap kalimat, jangan terlalu lambat, jangan terlalu formal, jangan berteriak, dan jangan terdengar seperti iklan.
+- Untuk arahan per kalimat, jelaskan secara konkret bagaimana kalimat itu harus dibawakan. Namun, performa aktual harus diwujudkan melalui tag Eleven v3 yang diizinkan dan konteks teks; voice_direction hanya metadata arahan.
+- Jangan mengubah kata, fakta, atau urutan naskah sumber demi membuatnya terdengar lebih santai.
 KAMUS FONETIK OTOMATIS KHUSUS ttsText:
 1. Singkatan Inggris dieja dengan nama huruf yang mudah dibaca penutur Indonesia: AI menjadi Ei-Ai, VO menjadi Vi-O, DNA menjadi Di-En-E. Akronim yang lazim dibaca sebagai kata (mis. NASA) tetap sebagai kata.
 2. Jangan mengubah kata Inggris yang sudah lazim dipakai dalam percakapan Indonesia menjadi ejaan bunyi secara massal. Pertahankan kata seperti feedback, mindset, update, startup, dan istilah teknis dalam ejaan aslinya; biarkan ElevenLabs melakukan normalisasi otomatis.
