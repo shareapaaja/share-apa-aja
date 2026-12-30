@@ -946,6 +946,23 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
   const [phase5AssetSelection, setPhase5AssetSelection] = useState<Record<string,string>>({});
   const [phase5BoundAssets, setPhase5BoundAssets] = useState<Record<string,Phase5BoundAsset>>({});
   const [phase5StudioUploadKey, setPhase5StudioUploadKey] = useState("");
+  const phase5SoundzaAutoSearches = useMemo(() => (phase5Blueprint?.sfx || [])
+    .map((cue, index) => ({ cue, index }))
+    .filter(({ cue }) => Boolean(cue.soundzaQuery && cue.shotId))
+    .map(({ cue, index }) => ({
+      cueId: cue.cueId || "sfx_" + cue.shotId + "_" + index,
+      slotKey: "sfx-" + index,
+      sceneId: cue.sceneId || 1,
+      shotId: cue.shotId || "unknown",
+      label: cue.name,
+      query: {
+        q: cue.soundzaQuery!.q,
+        type: cue.soundzaQuery!.type === "ambience" ? "ambience" as const : "sound_effect" as const,
+        mood: cue.soundzaQuery!.mood,
+        good_for: cue.soundzaQuery!.good_for,
+        fit_seconds: cue.soundzaQuery!.fit_seconds,
+      },
+    })), [phase5Blueprint]);
   const previewRefreshAttemptedRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     if (!projectRestored || !project) return;
@@ -2010,7 +2027,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
           !Number.isFinite(shot.endSec) ||
           shot.endSec <= shot.startSec ||
           !Array.isArray(shot.sfxCues) ||
-          shot.sfxCues.length > 5 ||
+          shot.sfxCues.length > 8 ||
           shot.sfxCues.some(cue =>
             !Number.isFinite(cue.triggerAtSec) ||
             cue.triggerAtSec < shot.startSec ||
@@ -2040,7 +2057,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
       setPhase5MixAssetId("");
       setPhase5MixDurationMs(0);
       if (phase5LibraryAssets.length) applyPhase5AutoMatches(normalizedBlueprint, phase5LibraryAssets, true);
-      setPhase5MixStatus("Hybrid Blueprint siap. BGM global dan timeline per-shot tervalidasi; array legacy diturunkan otomatis untuk editor dan mixer.");
+      setPhase5MixStatus("Blueprint siap. AI menyusun seluruh kejadian audio-relevan per shot; pencarian Soundza otomatis dimulai untuk setiap cue SFX.");
     } catch (reason) {
       setPhase5Error(reason instanceof Error ? reason.message : "Generate blueprint Fase 5 gagal.");
     } finally {
@@ -2305,6 +2322,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
             <button className="back-home" type="button" onClick={() => void rerunPhase5AutoMatches()} disabled={!phase5LibraryAssets.length || isRenderingPhase5Mix || isSavingPhase5}>Cocokkan Ulang Otomatis dari Tags</button>
             <SoundzaAssetPicker
               studioKey={phase5StudioUploadKey}
+              autoSearches={phase5SoundzaAutoSearches}
               onStudioKeyChange={setPhase5StudioUploadKey}
               slots={phase5Blueprint ? [
                 ...(phase5Blueprint.bgm.length ? [{key:"bgm-0",label:"BGM Global · "+phase5Blueprint.bgm[0].name,category:"bgm" as const}] : []),
