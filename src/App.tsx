@@ -1081,7 +1081,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
     }
   }
 
-  async function uploadManualShotImage(sceneId: number, shot: VisualShot, file: File): Promise<boolean> {
+  async function uploadManualShotImage(sceneId: number, shot: VisualShot, file: File, onProgress?: (loaded: number, total: number) => void): Promise<boolean> {
     if (!project || isVisualBusy) return false;
     const allowedTypes = ["image/png", "image/jpeg", "image/webp"];
     if (!allowedTypes.includes(file.type)) {
@@ -1147,70 +1147,31 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         if (!health.uploadKeyConfigured) throw new Error("Kunci upload belum dikonfigurasi di Cloudflare Pages Preview (STUDIO_UPLOAD_PASSWORD).");
         throw new Error("Endpoint upload belum siap (HTTP " + healthResponse.status + ").");
       }
-      let response: Response;
       const requestUrl = endpoint + "?" + query.toString();
-      try {
-        response = await fetch(requestUrl, {
-          method: "POST",
-          credentials: "same-origin",
-          cache: "no-store",
-          headers: {
-            "Content-Type": file.type,
-            "X-Studio-Upload-Key": uploadKey,
-            "X-Studio-Asset-Metadata": uploadMetadataHeader
-          },
-          body: file
-        });
-      } catch (fetchNetworkError) {
-        // Some mobile browsers can reject a binary File body through fetch before
-        // exposing a Response. Retry once through XHR; server-side checksum
-        // idempotency makes this safe if the first request reached storage.
-        try {
-          response = await new Promise<Response>((resolve, reject) => {
-            const xhr = new XMLHttpRequest();
-            xhr.open("POST", requestUrl, true);
-            xhr.withCredentials = true;
-            xhr.timeout = 120_000;
-            xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
-            xhr.setRequestHeader("X-Studio-Upload-Key", uploadKey);
-            xhr.setRequestHeader("X-Studio-Asset-Metadata", uploadMetadataHeader);
-            xhr.onload = () => {
-              if (xhr.status < 200 || xhr.status > 599) {
-                reject(new Error("XHR menerima status jaringan " + xhr.status + "."));
-                return;
-              }
-              const responseHeaders = new Headers();
-              const responseType = xhr.getResponseHeader("Content-Type");
-              if (responseType) responseHeaders.set("Content-Type", responseType);
-              resolve(new Response(xhr.responseText, {
-                status: xhr.status,
-                statusText: xhr.statusText,
-                headers: responseHeaders
-              }));
-            };
-            xhr.onerror = () => reject(new Error("XHR network error (status " + xhr.status + ", readyState " + xhr.readyState + ")."));
-            xhr.ontimeout = () => reject(new Error("XHR timeout setelah 120 detik."));
-            xhr.onabort = () => reject(new Error("XHR upload dibatalkan."));
-            xhr.send(file);
-          });
-        } catch (xhrNetworkError) {
-          const fetchDetail = fetchNetworkError instanceof Error
-            ? fetchNetworkError.name + (fetchNetworkError.message ? ": " + fetchNetworkError.message : "")
-            : String(fetchNetworkError);
-          const xhrDetail = xhrNetworkError instanceof Error ? xhrNetworkError.message : String(xhrNetworkError);
-          const onlineState = typeof navigator !== "undefined" ? (navigator.onLine ? "online" : "offline") : "unknown";
-          const timestamp = new Date().toISOString();
-          throw new Error(
-            "Upload gagal melalui fetch dan jalur alternatif XHR. Diagnostik: fetch=" + fetchDetail +
-            " | XHR=" + xhrDetail +
-            " | jaringan=" + onlineState +
-            " | file=" + file.size + " byte" +
-            " | MIME=" + (file.type || "tidak diketahui") +
-            " | URL=" + requestUrl.length + " karakter" +
-            " | waktu=" + timestamp + "."
-          );
-        }
-      }
+      setImageHandoffStatus("Upload dimulai: 0% · " + (file.size / 1024 / 1024).toFixed(2) + " MB.");
+      const response = await new Promise<Response>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", requestUrl, true);
+        xhr.withCredentials = true;
+        xhr.timeout = 120_000;
+        xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+        xhr.setRequestHeader("X-Studio-Upload-Key", uploadKey);
+        xhr.setRequestHeader("X-Studio-Asset-Metadata", uploadMetadataHeader);
+        xhr.upload.onprogress = event => {
+          if (event.lengthComputable) onProgress?.(event.loaded, event.total);
+        };
+        xhr.upload.onload = () => onProgress?.(file.size, file.size);
+        xhr.onload = () => {
+          const responseHeaders = new Headers();
+          const responseType = xhr.getResponseHeader("Content-Type");
+          if (responseType) responseHeaders.set("Content-Type", responseType);
+          resolve(new Response(xhr.responseText, { status: xhr.status, statusText: xhr.statusText, headers: responseHeaders }));
+        };
+        xhr.onerror = () => reject(new Error("Koneksi upload terputus sebelum server memberi konfirmasi."));
+        xhr.ontimeout = () => reject(new Error("Upload melewati batas waktu 120 detik."));
+        xhr.onabort = () => reject(new Error("Upload dibatalkan."));
+        xhr.send(file);
+      });
       const responseText = await response.text();
       let payload: { stored?: boolean; assetId?: string; signedUrl?: string; expiresAt?: string; error?: string } = {};
       try { payload = JSON.parse(responseText) as typeof payload; } catch {
