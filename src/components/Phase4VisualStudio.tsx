@@ -53,6 +53,7 @@ type Props = {
   onApproveShot: (sceneId: number, shot: Phase4Shot, manualFile?: File) => Promise<boolean>;
   onGenerateScene: (sceneId: number) => void;
   generatingSceneIds: number[];
+  onImageLoadError?: (sceneId: number, shot: Phase4Shot) => void;
 };
 
 const COOLDOWN_MS = 45_000;
@@ -67,7 +68,7 @@ function writeNextAllowedAt(value: number) {
 }
 function shotKey(sceneId: number, shotId: string) { return String(sceneId) + ":" + shotId; }
 
-export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onPatchShot, onApproveShot, onGenerateScene, generatingSceneIds }) => {
+export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onPatchShot, onApproveShot, onGenerateScene, generatingSceneIds, onImageLoadError }) => {
   const [activeSceneId, setActiveSceneId] = useState(project.scenes[0]?.sceneId || 1);
   const [activeShotId, setActiveShotId] = useState(project.scenes[0]?.shots?.[0]?.shotId || "");
   const [editingKey, setEditingKey] = useState<string | null>(null);
@@ -350,7 +351,7 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
       </article> : activeScene && activeShot ? <article className="phase4-shot-editor">
         <div className="phase4-shot-heading"><div><span>SCENE {activeScene.sceneId} · {activeScene.emotion}</span><h3>SHOT {activeShot.shotId}</h3></div><span>{activeShot.durationSec.toFixed(2)} detik · {activeShot.cameraMovement}</span></div>
         <div className="phase4-preview">
-          {activeShot.imageUrl ? <img src={activeShot.imageUrl} alt={"Preview Shot " + activeShot.shotId} /> :
+          {activeShot.imageUrl ? <img src={activeShot.imageUrl} alt={"Preview Shot " + activeShot.shotId} onError={() => onImageLoadError?.(activeScene.sceneId, activeShot)} /> :
             <div className="phase4-empty">{activeShot.imageStatus === "generating" ? "Sedang membuat gambar…" : activeShot.imageStatus === "queued" ? "Menunggu antrean…" : "Belum ada gambar untuk shot ini."}</div>}
           {activeShot.storageAssetId && <span className="phase4-approved-ribbon">✓ TERSIMPAN & DISETUJUI</span>}
         </div>
