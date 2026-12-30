@@ -55,7 +55,7 @@ function buildMoodBoard(category: string, narrativeStyle: string, script: string
   } else if (group === "kesehatan" || group === "ai") {
     colorPalette = "Clean cool blues, crisp whites, graphite neutrals, restrained cyan highlights";
     lightingStyle = "Clean studio lighting, precise high-contrast highlights, controlled macro illumination";
-    categoryDirection = "Accurate macro biological or technology visualization, clean studio environments";
+    categoryDirection = "For AI, technology, and work stories: concrete human environments such as offices, homes, streets, factories, service counters, and real workstations; show the people, tools, and physical consequences involved. Use macro technology details only when the narration specifically calls for them.";
   } else if (group === "fesyen" || group === "makanan" || group === "gaya hidup") {
     colorPalette = "Vibrant warm colors, soft creams, natural skin tones, rich but restrained accents";
     lightingStyle = "Soft editorial daylight, gentle directional highlights, aesthetic depth of field";
@@ -112,7 +112,7 @@ function buildMoodBoard(category: string, narrativeStyle: string, script: string
     aspectRatio: "9:16",
     colorPalette,
     lightingStyle,
-    visualConsistencyRule: "GLOBAL VISUAL STYLE LOCK — RETRO PIXEL-VERSE COMIC: 2D retro pixel-comic illustration, thick slightly jagged aliased black ink outlines, prominent Ben-Day dot halftone shading, crisp cel-shading, vibrant magenta pink and deep purple palette, subtle glossy cartoon highlights, dramatic educational close-up and cross-section illustration when relevant, Spider-Verse-inspired comic energy fused with low-res indie-game pixel-art texture. Keep the same line weight, halftone density, palette, pixel texture, and rendering language across every scene and shot. Never switch to photorealism, 3D render, watercolor, or clean corporate vector art. Keep subject anatomy, scientific diagrams, labels-free visual evidence, and physical cause-and-effect accurate to the narration. Vertical 9:16, no text, no logos, no watermark; consistent character identity, wardrobe, props, and environments across shots.",
+    visualConsistencyRule: "GLOBAL VISUAL STYLE LOCK — RETRO PIXEL-VERSE COMIC: 2D retro pixel-comic illustration, thick slightly jagged aliased black ink outlines, prominent Ben-Day dot halftone shading, crisp cel-shading, vibrant magenta pink and deep purple palette, subtle glossy cartoon highlights, dramatic comic-book storytelling; use close-up or cross-section framing only when the narrated detail genuinely requires it, Spider-Verse-inspired comic energy fused with low-res indie-game pixel-art texture. Keep the same line weight, halftone density, palette, pixel texture, and rendering language across every scene and shot. Never switch to photorealism, 3D render, watercolor, or clean corporate vector art. Keep subject anatomy, scientific diagrams, labels-free visual evidence, and physical cause-and-effect accurate to the narration. Vertical 9:16, no text, no logos, no watermark; consistent character identity, wardrobe, props, and environments across shots.",
     categoryDirection,
     narrativeStyleDirection
   };
@@ -123,6 +123,21 @@ function shotDurations(total: number, count: number): number[] {
   const base = Math.floor(cents / count);
   const values = Array.from({ length: count }, (_, i) => i === count - 1 ? cents - base * (count - 1) : base);
   return values.map(value => round2(value / 100));
+}
+function isUnsupportedFaceCloseup(composition: string, imagePrompt: string, narration: string): boolean {
+  const framing = (composition + " " + imagePrompt).toLowerCase();
+  const isClose = /extreme close[ -]?up|close[ -]?up|tight portrait|macro shot|face[- ]?filling/.test(framing);
+  const isFace = /\b(face|eyes|eye|portrait|person|worker|man|woman|human)\b/.test(framing);
+  const narrationNeedsFace = /mata|wajah|ekspresi|menatap|tatapan|menangis|air mata|tersenyum|senyum|muka|eyes|face|expression|stare|cry|tears|smile/i.test(narration);
+  return isClose && isFace && !narrationNeedsFace;
+}
+function framingClass(composition: string, imagePrompt: string): string {
+  const value = (composition + " " + imagePrompt).toLowerCase();
+  if (/establishing|extreme wide|wide shot|long shot|full environment|bird.s.eye/.test(value)) return "wide";
+  if (/medium shot|medium-wide|over-the-shoulder|two-shot/.test(value)) return "medium";
+  if (/insert shot|object detail|detail shot|macro|close[ -]?up|tight shot/.test(value)) return "detail";
+  if (/action shot|dynamic action|tracking shot|full-body/.test(value)) return "action";
+  return "context";
 }
 function fallbackMovement(index: number): CameraMovement { return CAMERA_MOVEMENTS[index % CAMERA_MOVEMENTS.length]; }
 function normalizeMovement(value: unknown, index: number, previous?: string): CameraMovement {
@@ -213,7 +228,7 @@ KATEGORI: ${category}
 NARRATIVE STYLE: ${narrativeStyle}
 JUDUL: ${ideaTitle}
 VISUAL MOODBOARD PROYEK (WAJIB DIPATUHI): ${JSON.stringify(visualMoodBoard)}
-GLOBAL STYLE PRESET (MUTLAK, JANGAN DITAFSIR ULANG): RETRO PIXEL-VERSE COMIC — 2D retro pixel-comic illustration, thick aliased black ink outlines, prominent Ben-Day dot halftone shading, crisp cel-shading, vibrant magenta pink and deep purple palette, slight glossy cartoon highlights, educational medical/science cross-section close-up illustration when relevant, Spider-Verse comic energy mixed with low-res indie game pixel art. Apply this style to every imagePrompt and videoPrompt. Do not output photorealistic, 3D, watercolor, or generic corporate vector visuals.
+GLOBAL STYLE PRESET (MUTLAK, JANGAN DITAFSIR ULANG): RETRO PIXEL-VERSE COMIC — 2D retro pixel-comic illustration, thick aliased black ink outlines, prominent Ben-Day dot halftone shading, crisp cel-shading, vibrant magenta pink and deep purple palette, slight glossy cartoon highlights, educational comic storytelling; close-up or cross-section framing only when the narrated detail genuinely requires it, Spider-Verse comic energy mixed with low-res indie game pixel art. Apply this style to every imagePrompt and videoPrompt. Do not output photorealistic, 3D, watercolor, or generic corporate vector visuals.
 CREATIVE DIRECTION FASE 2: ${JSON.stringify(creativeDirection || {})}
 ARAHAN PERFORMA VO FASE 3: ${JSON.stringify({ emotion: target.emotion, role: target.role, deliveryStyle: target.deliveryStyle, voiceDirection: target.voiceDirection, narrativeRole: target.narrativeRole })}
 Pastikan aksi visual benar-benar dapat dibaca dan memberi detail konkret yang bisa diterjemahkan menjadi foley/ambience, bukan hanya gambar dekoratif. Jangan menambahkan aksi yang tidak didukung narasi.
@@ -221,10 +236,14 @@ ATURAN PACING WAJIB: durasi scene ${target.audioDurationSec} detik berarti tepat
 PEMETAAN NARASI KE SHOT: gunakan pembagian berikut sebagai dasar cerita setiap shot: ${JSON.stringify(shotNarrativeBeats)}. Jika ada dua kalimat dan dua shot, shot pertama harus memvisualkan kalimat pertama dan shot kedua harus memvisualkan kalimat kedua. Jangan mengulang satu ide visual yang sama untuk mengisi dua shot. Jika jumlah kalimat dan shot berbeda, pecah perkembangan sebab-akibat secara logis tanpa mengubah makna.
 ATURAN ANTI-KLISÉ VISUAL (WAJIB, TIDAK BOLEH DILANGGAR):
 1. DILARANG menjadikan server rack kosong, deretan lampu indikator mesin, waveform audio, monitor berisi kode generik, atau aliran partikel/data abstrak sebagai fokus utama untuk topik teknologi/siber. Jangan gunakan visual stok teknologi yang bisa dipakai untuk cerita apa pun.
-2. HUMAN-CENTRIC STORYTELLING: setiap shot wajib memiliki satu fokus konkret yang mudah dikenali mata penonton: manusia/hewan dengan gestur atau ekspresi yang relevan, ATAU benda sehari-hari yang secara langsung terkait isi kalimat (misalnya paspor, boarding pass, koper, ponsel, dompet, dokumen, kartu identitas, meja konter). Untuk insiden siber yang berdampak pada manusia, tampilkan manusia atau benda yang terkena dampak; layar/server hanya elemen pendukung, bukan tokoh utama.
+2. STORY-CENTRIC, BUKAN FACE-CENTRIC: setiap shot wajib memiliki fokus konkret yang berasal dari makna kalimat: lingkungan/lokasi, interaksi manusia, aksi fisik, objek penting, atau detail teknologi yang benar-benar relevan. Manusia boleh tampil sebagai bagian dari adegan, tetapi jangan otomatis menjadikan wajah sebagai subjek utama. Jangan memaksakan ekspresi wajah jika narasi tidak membahas emosi atau reaksi seseorang.
 3. VISUAL CONTEXT FIRST: gambarkan tempat, pihak, dan objek spesifik yang disebut atau jelas tersirat dalam narasi. Jangan berhenti pada label abstrak seperti "technology", "data system", atau "digital network". Contoh: bila narasi menyebut bea cukai/imigrasi Korea Selatan dan turis, gunakan reenactment sinematik konter imigrasi bandara Korea Selatan, petugas, antrean turis, paspor dan koper. Bila menyebut data turis bocor, visualkan dokumen perjalanan atau identitas turis yang terekspos/terancam melalui metafora visual yang konkret dan mudah dipahami.
 4. COLOR TENSION: jika narasi mengandung sinyal bahaya/negatif (bocor, janggal, serangan, gagal, ancaman, diretas, dicuri, krisis, dan padanannya), wajib gunakan kontras dramatis: bayangan gelap, sorotan merah/amber, ekspresi/gestur tegang, dan titik fokus visual yang terasa genting. Jangan memakai dominasi biru lembut/steril yang memberi kesan sistem berjalan normal. MoodBoard adalah dasar konsistensi, tetapi aturan tension ini mengalahkan palet yang terlalu tenang pada shot berbahaya.
 5. HOOK YANG TERBACA: dalam satu detik pertama, penonton harus dapat mengenali subjek dan masalah dari bentuk, gestur, lokasi, atau objek utama—tanpa perlu membaca teks di layar.
+6. KOMPOSISI WAJIB BERVARIASI: pilih framing yang paling menjelaskan beat narasi, bukan framing paling dramatis. Gunakan establishing/wide shot untuk memperkenalkan tempat dan skala, medium shot untuk interaksi manusia, action shot untuk proses/konflik, object/detail insert untuk benda penting, dan close-up hanya untuk detail yang memang menjadi inti kalimat. Jangan menjadikan extreme close-up wajah atau mata sebagai pola default.
+7. LARANGAN CLOSE-UP WAJAH TANPA ALASAN: jangan gunakan close-up wajah/mata hanya untuk menggambarkan rasa penasaran, misteri, atau emosi secara generik. Close-up wajah hanya boleh jika naskah secara eksplisit membutuhkan ekspresi, tatapan, air mata, atau detail wajah. Jika tidak, tampilkan konteks tempat, tindakan, objek, dan hubungan sebab-akibat.
+8. DIVERSITAS ANTAR-SHOT DAN ANTAR-SCENE: baca seluruh cerita dan hindari komposisi yang sama pada shot/scene berdekatan. Jangan mengulang shot mata/wajah pekerja generik. Variasikan jarak kamera, sudut, subjek, dan lokasi secara logis sambil menjaga kontinuitas karakter dan style lock.
+9. RELEVANSI VISUAL: sebelum mengeluarkan JSON, periksa setiap composition dan imagePrompt. Keduanya harus menggambarkan makna spesifik narrationBeat; jika hanya menggambarkan ekspresi generik, wajah close-up, atau visual dekoratif yang tidak menjelaskan kalimat, ganti dengan adegan konkret yang lebih relevan.
 KOREOGRAFI KAMERA: cameraMovement hanya boleh salah satu: slow_zoom_in, slow_zoom_out, pan_left, pan_right, tilt_up, static_dramatic. Jangan gunakan gerakan kamera yang sama pada dua shot berurutan dalam scene ini.
 TRANSISI: pilih transisi yang cocok untuk emosi scene berikutnya. Pilihan: hard_cut, cross_dissolve, whip_pan_left, zoom_through. Scene terakhir harus fade_to_black. Backend akan memvalidasi transisi dan durasinya.
 IMAGE PROMPT: tulis dalam bahasa Inggris, konkret, detail, sinematik, menggambarkan subjek fisik utama, tindakan/gestur, ekspresi, lokasi yang spesifik, komposisi, angle, cahaya dan mood. Setiap imagePrompt WAJIB memuat frasa "vertical 9:16, no text, no watermark". Hindari metafora abstrak, tulisan terbaca, logo instansi, dan klaim bahwa gambar adalah dokumentasi asli. Jika memakai lokasi nyata atau institusi, buat sebagai cinematic illustrative reenactment, bukan klaim foto kejadian asli.
@@ -278,6 +297,9 @@ KELUARKAN HANYA JSON valid dengan bentuk {"shots":[{"composition":"...","lightin
         avoidSounds: (Array.isArray(guidanceRaw.avoidSounds) ? guidanceRaw.avoidSounds : []).slice(0, 6).map((item: unknown) => clean(item, 120)).filter(Boolean)
       };
       if (!composition || !lighting || !imagePrompt || !videoPrompt || !negativePrompt) throw new Error("Salah satu shot tidak memiliki composition, lighting, imagePrompt, videoPrompt, atau negativePrompt lengkap.");
+      if (isUnsupportedFaceCloseup(composition, imagePrompt, target.displayText)) {
+        throw new Error("Validasi komposisi gagal: close-up wajah/mata tidak didukung oleh isi narasi. Gunakan adegan kontekstual, aksi, medium shot, wide shot, atau detail objek yang relevan; lalu generate ulang.");
+      }
       const prompt = imagePrompt.toLowerCase();
       if (!prompt.includes("vertical 9:16") || !prompt.includes("no text") || !prompt.includes("no watermark")) throw new Error("Image prompt belum memuat instruksi wajib vertical 9:16, no text, no watermark.");
       return {
@@ -292,6 +314,12 @@ KELUARKAN HANYA JSON valid dengan bentuk {"shots":[{"composition":"...","lightin
         phase5Guidance
       };
     });
+    if (shots.length > 1) {
+      const framingTypes = new Set(shots.map((shot: any) => framingClass(shot.composition, shot.imagePrompt)));
+      if (framingTypes.size < 2) {
+        throw new Error("Validasi variasi visual gagal: shot dalam scene ini memakai framing yang terlalu seragam. Variasikan wide/establishing, medium, action, dan detail objek sesuai beat narasi.");
+      }
+    }
     const sumCents = shots.reduce((sum: number, shot: any) => sum + Math.round(shot.durationSec * 100), 0);
     if (sumCents !== Math.round(target.audioDurationSec * 100)) throw new Error("Validasi durasi shot gagal: jumlah durasi tidak sama dengan audio scene.");
     return json({
