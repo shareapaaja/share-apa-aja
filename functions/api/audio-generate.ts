@@ -42,15 +42,15 @@ function sanitizeV3AudioTags(text:string):string{
 function fallbackPerformanceTag(scene:UIScenePayload):string{
  const role=(scene.role||scene.narrativeRole||"").toLowerCase();
  const emotion=(scene.emotion||"").toLowerCase();
- if(/suspense|tense|urgent|surpris|fear|intrig/.test(emotion)||role==="shift")return "suspenseful";
- if(/excited|enthusias|energetic|joy|happy|optimis/.test(emotion))return "excited";
  if(/sad|grief|melanchol/.test(emotion))return "sad";
  if(/angry|frustrat/.test(emotion))return "angry";
- if(/calm|gentle|reflective|solemn|hopeful/.test(emotion))return "calm";
- if(/serious|concern|warning/.test(emotion)||role==="problem")return "serious";
- if(/curious|wonder/.test(emotion)||role==="hook")return "curious";
+ if(role==="hook")return /suspense|tense|fear|intrig/.test(emotion)?"suspenseful":"excited";
  if(role==="payoff")return "happily";
- return "curious";
+ if(role==="shift")return /surpris|urgent|fear|tense/.test(emotion)?"suspenseful":"excited";
+ if(role==="problem")return /serious|concern|warning|urgent/.test(emotion)?"serious":"curious";
+ if(/calm|gentle|reflective|solemn|hopeful/.test(emotion))return "calm";
+ if(/serious|concern|warning/.test(emotion))return "serious";
+ return "happily";
 }
 function ensurePerformanceTag(text:string,scene:UIScenePayload):string{
  const allowed=/\[(?:curious|suspenseful|whispers|sighs|laughs|excited|serious|calm|sad|angry|happily|clears throat)\]/i;
