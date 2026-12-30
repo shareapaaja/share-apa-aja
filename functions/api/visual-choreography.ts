@@ -45,9 +45,9 @@ function normalizeCategory(category: string): string {
 }
 function buildMoodBoard(category: string, narrativeStyle: string, script: string): MoodBoard {
   const group = normalizeCategory(category);
-  let colorPalette = "Balanced natural colors, deep neutral shadows, restrained warm highlights";
-  let lightingStyle = "Cinematic soft key light, controlled contrast, natural motivated lighting";
-  let categoryDirection = "Grounded editorial realism, concrete subjects and believable environments";
+  let colorPalette = "Retro Pixel-Verse Comic palette: vibrant magenta pink and deep purple as the dominant identity, selective electric violet and warm highlight accents, high-contrast black ink shadows; preserve scientifically accurate subject colors where factual readability requires them";
+  let lightingStyle = "Crisp comic-book cel shading, dramatic directional highlights, subtle glossy cartoon accents, deep purple shadows, prominent Ben-Day halftone dot shading";
+  let categoryDirection = "Educational comic illustration with concrete, readable subjects and believable environments; use accurate visual anatomy, objects, and processes when the topic requires them";
   if (group === "alam" || group === "perjalanan") {
     colorPalette = "Warm earthy tones, golden amber sunlight, natural greens and atmospheric sky blues";
     lightingStyle = "Golden-hour natural sunlight, soft atmospheric depth, realistic landscape exposure";
@@ -109,7 +109,7 @@ function buildMoodBoard(category: string, narrativeStyle: string, script: string
     aspectRatio: "9:16",
     colorPalette,
     lightingStyle,
-    visualConsistencyRule: "Photorealistic cinematic 35mm lens, consistent subject identity and wardrobe across shots, coherent locations and props, shallow depth of field when appropriate, vertical 9:16, no text, no watermark",
+    visualConsistencyRule: "GLOBAL VISUAL STYLE LOCK — RETRO PIXEL-VERSE COMIC: 2D retro pixel-comic illustration, thick slightly jagged aliased black ink outlines, prominent Ben-Day dot halftone shading, crisp cel-shading, vibrant magenta pink and deep purple palette, subtle glossy cartoon highlights, dramatic educational close-up and cross-section illustration when relevant, Spider-Verse-inspired comic energy fused with low-res indie-game pixel-art texture. Keep the same line weight, halftone density, palette, pixel texture, and rendering language across every scene and shot. Never switch to photorealism, 3D render, watercolor, or clean corporate vector art. Keep subject anatomy, scientific diagrams, labels-free visual evidence, and physical cause-and-effect accurate to the narration. Vertical 9:16, no text, no logos, no watermark; consistent character identity, wardrobe, props, and environments across shots.",
     categoryDirection,
     narrativeStyleDirection
   };
@@ -210,6 +210,7 @@ KATEGORI: ${category}
 NARRATIVE STYLE: ${narrativeStyle}
 JUDUL: ${ideaTitle}
 VISUAL MOODBOARD PROYEK (WAJIB DIPATUHI): ${JSON.stringify(visualMoodBoard)}
+GLOBAL STYLE PRESET (MUTLAK, JANGAN DITAFSIR ULANG): RETRO PIXEL-VERSE COMIC — 2D retro pixel-comic illustration, thick aliased black ink outlines, prominent Ben-Day dot halftone shading, crisp cel-shading, vibrant magenta pink and deep purple palette, slight glossy cartoon highlights, educational medical/science cross-section close-up illustration when relevant, Spider-Verse comic energy mixed with low-res indie game pixel art. Apply this style to every imagePrompt and videoPrompt. Do not output photorealistic, 3D, watercolor, or generic corporate vector visuals.
 CREATIVE DIRECTION FASE 2: ${JSON.stringify(creativeDirection || {})}
 ARAHAN PERFORMA VO FASE 3: ${JSON.stringify({ emotion: target.emotion, role: target.role, deliveryStyle: target.deliveryStyle, voiceDirection: target.voiceDirection, narrativeRole: target.narrativeRole })}
 Pastikan aksi visual benar-benar dapat dibaca dan memberi detail konkret yang bisa diterjemahkan menjadi foley/ambience, bukan hanya gambar dekoratif. Jangan menambahkan aksi yang tidak didukung narasi.
