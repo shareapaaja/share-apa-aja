@@ -20,7 +20,7 @@ type AutoSearchSuggestion = {
   sceneId: number;
   shotId: string;
   label: string;
-  query: { q: string; type: "sound_effect" | "ambience"; mood: string; good_for?: string; fit_seconds: number };
+  query: { q: string; type: SearchType; mood: string; good_for?: string; fit_seconds: number };
 };
 type AutoSearchGroup = AutoSearchSuggestion & {
   searchId: string;
@@ -168,7 +168,6 @@ export function SoundzaAssetPicker({
     setSounds([]);
     setSearchId("");
     try {
-      const params = new URLSearchParams({ q, type });
       const found = await requestSounds(key, { query: { q, type, mood: "cinematic", fit_seconds: 8 } });
       setSounds(found.sounds);
       setSearchId(found.searchId);
