@@ -124,12 +124,13 @@ function shotDurations(total: number, count: number): number[] {
   const values = Array.from({ length: count }, (_, i) => i === count - 1 ? cents - base * (count - 1) : base);
   return values.map(value => round2(value / 100));
 }
-function isUnsupportedFaceCloseup(composition: string, imagePrompt: string, narration: string): boolean {
+function isUnsupportedFaceCloseup(composition: string, imagePrompt: string, narrationBeat: string): boolean {
   const framing = (composition + " " + imagePrompt).toLowerCase();
-  const isClose = /extreme close[ -]?up|close[ -]?up|tight portrait|macro shot|face[- ]?filling/.test(framing);
-  const isFace = /\b(face|eyes|eye|portrait|person|worker|man|woman|human)\b/.test(framing);
-  const narrationNeedsFace = /mata|wajah|ekspresi|menatap|tatapan|menangis|air mata|tersenyum|senyum|muka|eyes|face|expression|stare|cry|tears|smile/i.test(narration);
-  return isClose && isFace && !narrationNeedsFace;
+  // Only reject an explicitly face-focused close-up. A person/worker appearing
+  // in a contextual, action, hand, or object shot is not a face close-up.
+  const explicitFaceCloseup = /(?:extreme\s+)?close[ -]?up\s+(?:of\s+)?(?:the\s+)?(?:face|eyes?|portrait)|(?:face|eyes?)\s+(?:fills?\s+the\s+frame|in\s+extreme\s+close[ -]?up)|tight\s+portrait|macro\s+(?:shot\s+)?of\s+(?:an?\s+)?eye/.test(framing);
+  const narrationNeedsFace = /mata|wajah|ekspresi|menatap|tatapan|menangis|air mata|tersenyum|senyum|muka|eyes|face|expression|stare|gaze|cry|tears|smile/i.test(narrationBeat);
+  return explicitFaceCloseup && !narrationNeedsFace;
 }
 function framingClass(composition: string, imagePrompt: string): string {
   const value = (composition + " " + imagePrompt).toLowerCase();
@@ -297,7 +298,7 @@ KELUARKAN HANYA JSON valid dengan bentuk {"shots":[{"composition":"...","lightin
         avoidSounds: (Array.isArray(guidanceRaw.avoidSounds) ? guidanceRaw.avoidSounds : []).slice(0, 6).map((item: unknown) => clean(item, 120)).filter(Boolean)
       };
       if (!composition || !lighting || !imagePrompt || !videoPrompt || !negativePrompt) throw new Error("Salah satu shot tidak memiliki composition, lighting, imagePrompt, videoPrompt, atau negativePrompt lengkap.");
-      if (isUnsupportedFaceCloseup(composition, imagePrompt, target.displayText)) {
+      if (isUnsupportedFaceCloseup(composition, imagePrompt, shotNarrativeBeats[shotIndex]?.narrationBeat || target.displayText)) {
         throw new Error("Validasi komposisi gagal: close-up wajah/mata tidak didukung oleh isi narasi. Gunakan adegan kontekstual, aksi, medium shot, wide shot, atau detail objek yang relevan; lalu generate ulang.");
       }
       const prompt = imagePrompt.toLowerCase();
