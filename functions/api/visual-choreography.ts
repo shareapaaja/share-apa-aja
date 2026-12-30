@@ -105,6 +105,9 @@ function buildMoodBoard(category: string, narrativeStyle: string, script: string
   else if (/contrarian/.test(style)) narrativeStyleDirection = "Contrarian: use a clear visual contrast between expectation and evidence, without inventing a false claim.";
   else if (/raw slice/.test(style)) narrativeStyleDirection = "Raw slice-of-life: candid everyday framing, natural imperfections, observational realism, no melodramatic spectacle.";
   narrativeStyleDirection += " Project-wide emotional color direction: " + emotionalDirection;
+  // The selected global preset owns the palette and rendering language; category/emotion may influence subject matter and lighting accents, not replace the style.
+  colorPalette = "Dominant vibrant magenta pink and deep purple, electric violet shadows, selective warm amber highlights, thick black ink contrast; retain accurate natural/scientific subject colors only where essential for factual clarity.";
+  lightingStyle = "Crisp cel-shaded comic lighting, prominent Ben-Day halftone dot shadows, dramatic magenta/violet highlights, subtle glossy cartoon accents, consistent retro pixel-comic texture.";
   return {
     aspectRatio: "9:16",
     colorPalette,
