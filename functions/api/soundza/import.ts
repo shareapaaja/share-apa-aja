@@ -51,7 +51,7 @@ export const onRequestPost: PagesFunction<SoundzaEnv> = async ({ request, env })
     const body = await request.json() as { soundId?: string; searchId?: string; targetSlot?: string | null };
     const soundId = String(body.soundId || "").trim(), searchId = String(body.searchId || "").trim();
     const targetSlot = String(body.targetSlot || "").trim();
-    if (targetSlot && !/^(bgm-0|sfx-\\d{1,3}|vfx-\\d{1,3})$/.test(targetSlot)) return productionAssetJson({ error:"Slot binding tidak valid." }, 400);
+    if (targetSlot && !/^(bgm-0|sfx-\d{1,3}|vfx-\d{1,3})$/.test(targetSlot)) return productionAssetJson({ error:"Slot binding tidak valid." }, 400);
     if (!/^[A-Za-z0-9_-]{1,128}$/.test(soundId) || !/^[A-Za-z0-9_-]{1,200}$/.test(searchId)) return productionAssetJson({ error: "Identitas suara atau sesi pencarian tidak valid." }, 400);
     supabaseBase = env.SUPABASE_URL?.trim().replace(/\/$/, "") || "";
     supabaseKey = env.SUPABASE_SECRET_KEY?.trim() || env.SUPABASE_SERVICE_ROLE_KEY?.trim() || "";
@@ -74,8 +74,8 @@ export const onRequestPost: PagesFunction<SoundzaEnv> = async ({ request, env })
       const message = (sound as any)?.error?.message || "Detail suara tidak dapat diverifikasi di Soundza.";
       return productionAssetJson({ error:message }, soundResponse.status === 404 ? 404 : soundResponse.status === 401 ? 401 : 502);
     }
-    const category = sound.type === "sound_effect" ? "sfx" : sound.type === "music" || sound.type === "ambience" ? "bgm" : "";
     const expectedCategory = targetSlot.startsWith("sfx-") ? "sfx" : targetSlot.startsWith("vfx-") ? "vfx" : targetSlot === "bgm-0" ? "bgm" : "";
+    const category = sound.type === "sound_effect" ? "sfx" : sound.type === "music" ? "bgm" : sound.type === "ambience" ? (expectedCategory === "sfx" ? "sfx" : "bgm") : "";
     if (targetSlot && expectedCategory !== category) return productionAssetJson({ error:"Kategori suara Soundza tidak cocok dengan slot tujuan." }, 422);
     if (!category) return productionAssetJson({ error:"Jenis suara belum terklasifikasi Soundza, sehingga belum aman dimasukkan ke timeline." }, 422);
     const licenseName = sound.license?.name || "", licenseUrl = sound.license?.url || "";
