@@ -50,7 +50,7 @@ type Props = {
   project: Phase4Project;
   busy?: boolean;
   onPatchShot: (sceneId: number, shotId: string, patch: Partial<Phase4Shot>) => void;
-  onApproveShot: (sceneId: number, shot: Phase4Shot, manualFile?: File) => Promise<boolean>;
+  onApproveShot: (sceneId: number, shot: Phase4Shot, manualFile?: File, onProgress?: (loaded: number, total: number) => void) => Promise<boolean>;
   onGenerateScene: (sceneId: number) => void;
   generatingSceneIds: number[];
   onImageLoadError?: (sceneId: number, shot: Phase4Shot) => void;
@@ -77,6 +77,7 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
   const [queueProgress, setQueueProgress] = useState({ done: 0, total: 0, failed: 0 });
   const [cooldownRemaining, setCooldownRemaining] = useState(0);
   const [savingKeys, setSavingKeys] = useState<string[]>([]);
+  const [uploadProgress, setUploadProgress] = useState<Record<string, { loaded: number; total: number; phase: "uploading" | "saving" }>>({});
   const [notice, setNotice] = useState("");
   const [localPreviewUrls, setLocalPreviewUrls] = useState<Record<string, string>>({});
   const [previewLoadingKeys, setPreviewLoadingKeys] = useState<string[]>([]);
@@ -293,8 +294,10 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
     setSavingKeys(current => [...current, key]);
     setNotice("Menyimpan gambar yang disetujui ke Supabase Storage…");
     try {
-      const ok = await onApproveShot(scene.sceneId, shot, manualFilesRef.current.get(key));
+      setUploadProgress(current => ({ ...current, [key]: { loaded: 0, total: manualFilesRef.current.get(key)?.size || 1, phase: "uploading" } }));
+      const ok = await onApproveShot(scene.sceneId, shot, manualFilesRef.current.get(key), (loaded, total) => setUploadProgress(current => ({ ...current, [key]: { loaded, total, phase: "uploading" } })));
       if (ok) {
+        setUploadProgress(current => ({ ...current, [key]: { loaded: current[key]?.total || 1, total: current[key]?.total || 1, phase: "saving" } }));
         manualFilesRef.current.delete(key);
         const localUrl = objectUrlsRef.current.get(key);
         if (localUrl) { URL.revokeObjectURL(localUrl); objectUrlsRef.current.delete(key); }
@@ -303,7 +306,7 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
         if (pendingTimer) window.clearTimeout(pendingTimer);
         previewRefreshTimersRef.current.delete(key);
         setPreviewLoadingKeys(current => current.filter(item => item !== key));
-        setNotice("Shot " + shot.shotId + " disetujui dan tersimpan di Supabase Storage.");
+        setNotice("Shot " + shot.shotId + " berhasil disimpan dan dikonfirmasi oleh server Supabase.");
       } else {
         setNotice("Upload belum berhasil. Baca pesan error pada shot ini sebelum mencoba lagi.");
       }
@@ -313,6 +316,7 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
       setNotice(message);
     } finally {
       setSavingKeys(current => current.filter(value => value !== key));
+      setUploadProgress(current => { const next = { ...current }; delete next[key]; return next; });
     }
   }
 
@@ -400,7 +404,11 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
           {activeShot.imageUrl && !activeShot.storageAssetId && <button type="button" className="phase4-approve" onClick={() => void approveOne(activeScene, activeShot)} disabled={busy || savingKeys.includes(activeKey)}>
             {savingKeys.includes(activeKey) ? "Mengunggah gambar…" : manualFilesRef.current.has(activeKey) ? "⬆ Upload & Simpan Gambar" : "✓ Setujui & Simpan Shot Ini"}
           </button>}
-          {savingKeys.includes(activeKey) && <span className="phase4-countdown" role="status" aria-live="polite">Upload sedang berlangsung. Jangan tutup halaman sampai proses selesai.</span>}
+          {savingKeys.includes(activeKey) && <div className="phase4-upload-progress" role="status" aria-live="polite">
+            <div className="phase4-upload-progress-heading"><strong>{uploadProgress[activeKey]?.phase === "saving" ? "Menyimpan & memverifikasi di Supabase…" : "Mengunggah gambar ke server…"}</strong><b>{uploadProgress[activeKey]?.phase === "saving" ? "100%" : Math.round(((uploadProgress[activeKey]?.loaded || 0) / Math.max(1, uploadProgress[activeKey]?.total || 1)) * 100) + "%"}</b></div>
+            <div className="phase4-upload-progress-track"><span style={{ width: (uploadProgress[activeKey]?.phase === "saving" ? 100 : Math.min(100, Math.round(((uploadProgress[activeKey]?.loaded || 0) / Math.max(1, uploadProgress[activeKey]?.total || 1)) * 100))) + "%" }} /></div>
+            <small>{uploadProgress[activeKey]?.phase === "saving" ? "Transfer selesai. Menunggu konfirmasi penyimpanan server; jangan tutup halaman." : ((uploadProgress[activeKey]?.loaded || 0) / 1024 / 1024).toFixed(2) + " / " + ((uploadProgress[activeKey]?.total || 0) / 1024 / 1024).toFixed(2) + " MB · Jangan tutup halaman."}</small>
+          </div>}
         </div>
         {activeShot.storageAssetId && <p className="phase4-saved-note">Aset tersimpan di Supabase · ID {activeShot.storageAssetId}</p>}
         <details className="phase4-json"><summary>JSON lengkap Shot {activeShot.shotId}</summary>
