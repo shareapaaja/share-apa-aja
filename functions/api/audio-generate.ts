@@ -28,13 +28,30 @@ function mapVoiceSettings(scene:UIScenePayload):MappedVoiceSettings{
 const V3_AUDIO_TAGS=new Set(["curious","suspenseful","whispers","sighs","laughs","excited","serious","calm","sad","angry","happily","clears throat"]);
 function sanitizeV3AudioTags(text:string):string{
  let accepted=0;
- return text.replace(/\[([^\]]+)\]/g,(match,raw:string)=>{
+ return text.replace(/\[([^\]]+)\]/g,(_match,raw:string)=>{
   const tag=raw.trim().toLowerCase();
-  if(!V3_AUDIO_TAGS.has(tag))return match;
-  if(accepted>=2)return "";
+  // Unknown tags must not leak into narration as literal spoken text.
+  if(!V3_AUDIO_TAGS.has(tag)||accepted>=2)return "";
   accepted+=1;
   return "["+tag+"]";
  });
+}
+function fallbackPerformanceTag(scene:UIScenePayload):string{
+ const role=(scene.role||scene.narrativeRole||"").toLowerCase();
+ const emotion=(scene.emotion||"").toLowerCase();
+ if(/suspense|tense|urgent|surpris|fear|intrig/.test(emotion)||role==="shift")return "suspenseful";
+ if(/excited|enthusias|energetic|joy|happy|optimis/.test(emotion))return "excited";
+ if(/sad|grief|melanchol/.test(emotion))return "sad";
+ if(/angry|frustrat/.test(emotion))return "angry";
+ if(/calm|gentle|reflective|solemn|hopeful/.test(emotion))return "calm";
+ if(/serious|concern|warning/.test(emotion)||role==="problem")return "serious";
+ if(/curious|wonder/.test(emotion)||role==="hook")return "curious";
+ if(role==="payoff")return "happily";
+ return "curious";
+}
+function ensurePerformanceTag(text:string,scene:UIScenePayload):string{
+ const allowed=/\[(?:curious|suspenseful|whispers|sighs|laughs|excited|serious|calm|sad|angry|happily|clears throat)\]/i;
+ return allowed.test(text)?text:"["+fallbackPerformanceTag(scene)+"] "+text;
 }
 function durationFromMp3(buffer:ArrayBuffer):number{
  const bytes=new Uint8Array(buffer);let offset=0;
@@ -76,7 +93,7 @@ export const onRequestPost:PagesFunction<Env>=async({request,env})=>{
   if(!speechText)throw new Error("Teks TTS kosong.");
   const pauseAfterSec=Math.max(0,Math.min(3,Number.isFinite(Number(scene.pauseAfterSec))?Number(scene.pauseAfterSec):0));
   const mapped=mapVoiceSettings(scene);
-  const finalSpeechText=sanitizeV3AudioTags(speechText);
+  const finalSpeechText=ensurePerformanceTag(sanitizeV3AudioTags(speechText),scene);
   const ttsUrl=(voiceId:string)=>"https://api.elevenlabs.io/v1/text-to-speech/"+encodeURIComponent(voiceId)+"?output_format=mp3_44100_128";
   const ttsHeaders={"content-type":"application/json","xi-api-key":env.ELEVENLABS_API_KEY};
   const ttsBody=JSON.stringify({text:finalSpeechText,model_id:"eleven_v3",voice_settings:{stability:mapped.stability},apply_text_normalization:"auto"});
@@ -90,6 +107,6 @@ export const onRequestPost:PagesFunction<Env>=async({request,env})=>{
   const audioDurationSec=durationMeasurement.duration;
   const sceneDurationSec=audioDurationSec;
   const base64=encodeBase64(audioBuffer);
-  return json({scenes:[{sceneId:scene.sceneId,audioDataUrl:"data:audio/mpeg;base64,"+base64,audioMimeType:"audio/mpeg",audioDurationSec,durationMethod:durationMeasurement.method,pauseAfterSec,sceneDurationSec,voiceId:selectedVoice.voiceId,voiceName:selectedVoice.voiceName,usedFallbackVoice:false,appliedVoiceSettings:{stability:mapped.stability,profile:mapped.profile}}],totalAudioDurationSec:audioDurationSec,totalTimelineDurationSec:sceneDurationSec,model:"eleven_v3",voiceId:selectedVoice.voiceId,voiceName:selectedVoice.voiceName,usedFallbackVoice:false,api:"ElevenLabs Text-to-Speech API",audioFormat:"audio/mpeg",generationMode:"one-scene-per-request",performanceDirection:"eleven-v3-audio-tags-and-stability"});
+  return json({scenes:[{sceneId:scene.sceneId,audioDataUrl:"data:audio/mpeg;base64,"+base64,audioMimeType:"audio/mpeg",audioDurationSec,durationMethod:durationMeasurement.method,pauseAfterSec,sceneDurationSec,voiceId:selectedVoice.voiceId,voiceName:selectedVoice.voiceName,usedFallbackVoice:false,appliedVoiceSettings:{stability:mapped.stability,profile:mapped.profile,performanceTags:Array.from(finalSpeechText.matchAll(/\[([^\]]+)\]/g)).map(match=>match[1]),performanceMode:"eleven-v3-audio-tags"}}],totalAudioDurationSec:audioDurationSec,totalTimelineDurationSec:sceneDurationSec,model:"eleven_v3",voiceId:selectedVoice.voiceId,voiceName:selectedVoice.voiceName,usedFallbackVoice:false,api:"ElevenLabs Text-to-Speech API",audioFormat:"audio/mpeg",generationMode:"one-scene-per-request",performanceDirection:"eleven-v3-audio-tags-and-stability; pitch-and-speaking-rate-remain-director-guidance-not-v3-api-controls"});
  }catch(error){return json({error:error instanceof Error?error.message:"ElevenLabs TTS gagal menghasilkan audio."},502);}
 };
