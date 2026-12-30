@@ -17,10 +17,10 @@ const FORMAL_TO_SPOKEN: Array<[RegExp, string]> = [
   [/\btersebut\b/gi, "itu"],
 ];
 const VOICE_PRESETS: Record<TtsTone, { recommendedStability: number; recommendedStyle: number }> = {
-  hook: { recommendedStability: 0.35, recommendedStyle: 0.50 },
-  warning: { recommendedStability: 0.38, recommendedStyle: 0.45 },
-  story: { recommendedStability: 0.45, recommendedStyle: 0.35 },
-  cta: { recommendedStability: 0.42, recommendedStyle: 0.40 },
+  hook: { recommendedStability: 0.28, recommendedStyle: 0.50 },
+  warning: { recommendedStability: 0.30, recommendedStyle: 0.45 },
+  story: { recommendedStability: 0.32, recommendedStyle: 0.35 },
+  cta: { recommendedStability: 0.29, recommendedStyle: 0.40 },
 };
 export function formatTtsText(rawText: string, tone: TtsTone = "story"): string {
   const leading = rawText.match(/^\s*/)?.[0] || "";
