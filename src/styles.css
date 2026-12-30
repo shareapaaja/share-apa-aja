@@ -1630,3 +1630,11 @@ button:focus-visible,a:focus-visible,input:focus-visible{
 .soundza-picker-footnote{color:#cdbbc4;font-size:11px;line-height:1.6}
 @media(max-width:650px){.soundza-search-form{grid-template-columns:minmax(0,1fr)}.soundza-search-form button{width:100%;min-height:42px}.soundza-result{grid-template-columns:minmax(0,1fr)}.soundza-result-action{align-items:stretch}.soundza-result-action button{width:100%;min-height:42px}}
 
+
+
+/* Manual image selection: brief mobile preview refresh feedback */
+.phase4-preview { position: relative; }
+.phase4-preview-loading { position: absolute; z-index: 3; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 18px; text-align: center; color: #fff; background: rgba(18, 8, 20, .72); backdrop-filter: blur(3px); }
+.phase4-preview-loading small { opacity: .8; }
+.phase4-preview-spinner { width: 34px; height: 34px; border: 3px solid rgba(255,255,255,.28); border-top-color: #fff; border-radius: 50%; animation: phase4-preview-spin .8s linear infinite; }
+@keyframes phase4-preview-spin { to { transform: rotate(360deg); } }
