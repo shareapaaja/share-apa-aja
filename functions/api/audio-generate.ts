@@ -20,9 +20,12 @@ function clampUnit(value:number,fallback:number):number{return Number.isFinite(v
 function mapVoiceSettings(scene:UIScenePayload):MappedVoiceSettings{
  const role=(scene.role||scene.narrativeRole||"").toLowerCase();
  const tone=scene.tone||(role==="hook"?"hook":role==="problem"?"warning":role==="payoff"?"cta":role==="explanation"||role==="shift"?"story":"balanced");
- const presets:Record<string,{stability:number}>={hook:{stability:.30},warning:{stability:.34},story:{stability:.42},cta:{stability:.36},balanced:{stability:.38}};
+ const presets:Record<string,{stability:number}>={hook:{stability:.24},warning:{stability:.28},story:{stability:.30},cta:{stability:.27},balanced:{stability:.29}};
  const preset=presets[tone]||presets.balanced;
- const stability=clampUnit(scene.recommendedStability??preset.stability,preset.stability);
+ // Eleven v3 has no speed/style controls; lower stability is the supported way
+ // to give the voice more room for natural emotional variation.
+ const requested=clampUnit(scene.recommendedStability??preset.stability,preset.stability);
+ const stability=Math.max(.22,Math.min(.38,requested));
  return {stability,profile:tone in presets?tone as MappedVoiceSettings["profile"]:"balanced"};
 }
 const V3_AUDIO_TAGS=new Set(["curious","suspenseful","whispers","sighs","laughs","excited","serious","calm","sad","angry","happily","clears throat"]);
