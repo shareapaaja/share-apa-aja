@@ -268,17 +268,16 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
       // Decode the actual local file before exposing it as a ready preview.
       // A fixed delay alone cannot prove that the browser has decoded the image.
       const probe = new Image();
-      const decodePromise = new Promise<void>((resolve, reject) => {
-        probe.onload = () => resolve();
-        probe.onerror = () => reject(new Error("Browser tidak berhasil membaca file gambar. Coba pilih JPG atau PNG lain."));
-      });
       probe.src = preview;
-      if (probe.complete && probe.naturalWidth > 0) {
-        // Cached/local object URLs may already be decoded.
-      } else if (typeof probe.decode === "function") {
-        await probe.decode();
-      } else {
-        await decodePromise;
+      if (!(probe.complete && probe.naturalWidth > 0)) {
+        if (typeof probe.decode === "function") {
+          await probe.decode();
+        } else {
+          await new Promise<void>((resolve, reject) => {
+            probe.onload = () => resolve();
+            probe.onerror = () => reject(new Error("Browser tidak berhasil membaca file gambar. Coba pilih JPG atau PNG lain."));
+          });
+        }
       }
 
       // Keep the requested 5-second settling window, then remount the preview
