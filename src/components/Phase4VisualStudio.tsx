@@ -79,6 +79,9 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
   const [savingKeys, setSavingKeys] = useState<string[]>([]);
   const [notice, setNotice] = useState("");
   const [localPreviewUrls, setLocalPreviewUrls] = useState<Record<string, string>>({});
+  const [previewLoadingKeys, setPreviewLoadingKeys] = useState<string[]>([]);
+  const [previewRefreshVersions, setPreviewRefreshVersions] = useState<Record<string, number>>({});
+  const previewRefreshTimersRef = useRef<Map<string, number>>(new Map());
   const cancelQueueRef = useRef(false);
   const manualFilesRef = useRef<Map<string, File>>(new Map());
   const objectUrlsRef = useRef<Map<string, string>>(new Map());
@@ -109,6 +112,8 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
   useEffect(() => () => {
     objectUrlsRef.current.forEach(url => URL.revokeObjectURL(url));
     objectUrlsRef.current.clear();
+    previewRefreshTimersRef.current.forEach(timer => window.clearTimeout(timer));
+    previewRefreshTimersRef.current.clear();
   }, []);
 
   const setShotStatus = useCallback((sceneId: number, shotId: string, patch: Partial<Phase4Shot>) => {
@@ -255,6 +260,18 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
     // forces the preview box to swap immediately even if the parent project
     // update is delayed by other state or persistence work.
     setLocalPreviewUrls(current => ({ ...current, [key]: preview }));
+    const previousTimer = previewRefreshTimersRef.current.get(key);
+    if (previousTimer) window.clearTimeout(previousTimer);
+    setPreviewLoadingKeys(current => current.includes(key) ? current : [...current, key]);
+    const refreshTimer = window.setTimeout(() => {
+      // Remount the preview image after a short settling window. This helps
+      // mobile browsers that occasionally keep the previous image element
+      // after returning from the native gallery picker.
+      setPreviewRefreshVersions(current => ({ ...current, [key]: (current[key] || 0) + 1 }));
+      setPreviewLoadingKeys(current => current.filter(item => item !== key));
+      previewRefreshTimersRef.current.delete(key);
+    }, 5000);
+    previewRefreshTimersRef.current.set(key, refreshTimer);
     setShotStatus(activeScene.sceneId, activeShot.shotId, {
       imageUrl: preview, imageSource: "manual_upload", imageStatus: "ready",
       imageError: undefined, storageAssetId: undefined, approvalStatus: "pending",
@@ -282,6 +299,10 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
         const localUrl = objectUrlsRef.current.get(key);
         if (localUrl) { URL.revokeObjectURL(localUrl); objectUrlsRef.current.delete(key); }
         setLocalPreviewUrls(current => { const next = { ...current }; delete next[key]; return next; });
+        const pendingTimer = previewRefreshTimersRef.current.get(key);
+        if (pendingTimer) window.clearTimeout(pendingTimer);
+        previewRefreshTimersRef.current.delete(key);
+        setPreviewLoadingKeys(current => current.filter(item => item !== key));
         setNotice("Shot " + shot.shotId + " disetujui dan tersimpan di Supabase Storage.");
       } else {
         setNotice("Upload belum berhasil. Baca pesan error pada shot ini sebelum mencoba lagi.");
@@ -357,7 +378,8 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
       </article> : activeScene && activeShot ? <article className="phase4-shot-editor">
         <div className="phase4-shot-heading"><div><span>SCENE {activeScene.sceneId} · {activeScene.emotion}</span><h3>SHOT {activeShot.shotId}</h3></div><span>{activeShot.durationSec.toFixed(2)} detik · {activeShot.cameraMovement}</span></div>
         <div className="phase4-preview">
-          {((localPreviewUrls[activeKey] || activeShot.imageUrl)) ? <img key={activeKey + ":" + (localPreviewUrls[activeKey] || activeShot.imageUrl)} src={localPreviewUrls[activeKey] || activeShot.imageUrl} alt={"Preview Shot " + activeShot.shotId} onError={() => onImageLoadError?.(activeScene.sceneId, activeShot)} /> :
+          {previewLoadingKeys.includes(activeKey) && <div className="phase4-preview-loading" role="status" aria-live="polite"><span className="phase4-preview-spinner" /><strong>Memuat preview gambar…</strong><small>Menyiapkan tampilan gambar yang baru dipilih (5 detik)</small></div>}
+          {((localPreviewUrls[activeKey] || activeShot.imageUrl)) ? <img key={activeKey + ":" + (localPreviewUrls[activeKey] || activeShot.imageUrl) + ":" + (previewRefreshVersions[activeKey] || 0)} src={localPreviewUrls[activeKey] || activeShot.imageUrl} alt={"Preview Shot " + activeShot.shotId} onError={() => onImageLoadError?.(activeScene.sceneId, activeShot)} /> :
             <div className="phase4-empty">{activeShot.imageStatus === "generating" ? "Sedang membuat gambar…" : activeShot.imageStatus === "queued" ? "Menunggu antrean…" : "Belum ada gambar untuk shot ini."}</div>}
           {activeShot.storageAssetId && <span className="phase4-approved-ribbon">✓ TERSIMPAN & DISETUJUI</span>}
         </div>
