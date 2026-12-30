@@ -49,9 +49,10 @@ function normalizeIndonesianNumbers(value:string):string {
  });
 }
 function applyPhoneticDictionary(value:string):string {
- // Deterministic pronunciation: acronym AI plus safe Indonesian cardinal numbers.
- // Source/display text is never modified; identifier-like sequences remain numeric.
- const expanded=value.replace(/\bE[\s-]+I\b/gi,"Ei-Ai");
+ // Repair known model variants first, then normalize literal acronyms deterministically.
+ // This affects TTS text only; displayText/sourceText remain byte-for-byte unchanged.
+ const corrected=value.replace(/\bEi(?:[\s-]+)Ei(?:[\s-]+Ai)?\b/gi,"Ei-Ai");
+ const expanded=corrected.replace(/\bE[\s-]+I\b/gi,"Ei-Ai");
  const acronymFixed=expanded.replace(/\bAI\b/gi,(match:string,offset:number,source:string)=>{
   const prefix=source.slice(Math.max(0,offset-3),offset);
   return /Ei-$/i.test(prefix)?match:"Ei-Ai";
@@ -85,7 +86,22 @@ function groupSentences(sentences:string[]): string[] {
 function voiceRole(index:number,total:number): string {
  if(index===0)return "hook"; if(index===total-1)return "payoff"; if(total>=5&&index===total-2)return "shift"; if(index===1)return "problem"; return "explanation";
 }
-const ROLE_GUIDANCE:Record<string,string>={hook:"open with a scroll-stopping curiosity or contrast",problem:"sound grounded and clarify the problem or key fact",explanation:"explain clearly with conversational pacing",shift:"create a meaningful emotional or intellectual turn",payoff:"resolve warmly and make the takeaway land"};
+const ROLE_GUIDANCE:Record<string,string>={hook:"open with genuine curiosity and lively energy; lift the voice naturally, never shout or sound like an advertisement",problem:"sound human and conversational; make the stakes clear and emphasize the key phrase without becoming stiff",explanation:"talk to one person, vary emphasis and breath groups, keep the explanation warm and easy to follow rather than reading a report",shift:"make the emotional or intellectual turn audible with a clear change of energy and a deliberate beat",payoff:"land the takeaway warmly and confidently, with a satisfying sense of resolution"}; 
+function performanceTag(role:string,emotion:string):string {
+ const e=emotion.toLowerCase();
+ if(/suspense|tense|urgent|surpris|fear|intrig/.test(e))return "suspenseful";
+ if(/excited|enthusias|energetic|joy|happy|optimis/.test(e))return "excited";
+ if(/sad|grief|melanchol/.test(e))return "sad";
+ if(/angry|frustrat/.test(e))return "angry";
+ if(/calm|gentle|reflective|solemn|hopeful/.test(e))return "calm";
+ if(/serious|concern|warning/.test(e))return "serious";
+ if(/curious|wonder/.test(e))return "curious";
+ if(role==="hook")return "curious";
+ if(role==="problem")return "serious";
+ if(role==="shift")return "suspenseful";
+ if(role==="payoff")return "happily";
+ return "curious";
+}
 function parseModelObject(raw:string): any {
  try{return JSON.parse(raw)}catch{}
  const start=raw.indexOf("{"); if(start<0)throw new Error("JSON model tidak ditemukan.");
@@ -162,7 +178,7 @@ function fallbackDirection(category:string,style:string,role:string,emotion:stri
  if(/alam|perjalanan/.test(c))base="Use an awe-filled, cinematic, calm documentary voice with gentle curiosity.";
  else if(/fesyen|kecantikan|gaya hidup|makanan|minuman/.test(c))base="Use a friendly, modern, enthusiastic and stylish voice.";
  else if(/hewan|humor/.test(c))base="Use a cheerful, warm, expressive and playful voice.";
- else if(/kesehatan|kebugaran|konten buatan ai|ekonomi|berita/.test(c))base="Use a credible, sharp, alert and reassuring voice.";
+ else if(/kesehatan|kebugaran|konten buatan ai|ekonomi|berita/.test(c))base="Use a credible, lively, curious, conversational and reassuring voice; sound engaged and confident, never flat or robotic.";
  else if(/olahraga|seni kreatif|tarian/.test(c))base="Use an energetic, passionate and grounded expressive voice.";
  const s=style.toLowerCase();
  if(/object pov/.test(s))base+=" Keep the first-person object persona intimate and characterful.";
@@ -199,10 +215,11 @@ KAMUS FONETIK OTOMATIS KHUSUS ttsText:
 6. Aturan fonetik hanya berlaku pada ttsText. displayText dan sourceText wajib identik karakter demi karakter dengan naskah input.
 7. ttsText tidak boleh mengubah makna, menambah/menghapus klaim, atau membuat transliterasi berlebihan. sentenceDirections.text jika digabung wajib sama persis dengan ttsText scene.
 ARAHAN SUARA:
-- Studio memakai Eleven v3. Tambahkan maksimal dua audio tag singkat per scene hanya jika benar-benar membantu delivery; tag harus berada di ttsText / sentenceDirections.text, bukan displayText atau sourceText.
-- Audio tag yang diizinkan: [curious], [suspenseful], [whispers], [sighs], [laughs], [excited], [serious], [calm], [sad], [angry], [happily], [clears throat]. Jangan memaksakan tag pada narasi fakta yang netral, jangan membuat tag baru, dan jangan mengubah makna.
-- Buat arahan bahasa Inggris yang spesifik untuk setiap kalimat: emosi, tempo, pitch/intonasi, penekanan, jeda alami.
-- Gunakan speech metadata style untuk arahan performa; jeda sesaat boleh ditandai di ttsText dengan tanda baca atau tag <short pause>/<long pause> bila benar-benar diperlukan.
+- Studio memakai Eleven v3. Audio tag adalah kontrol performa utama yang benar-benar dikirim ke model. Setiap kalimat wajib memiliki satu tag yang paling sesuai di awal sentenceDirections.text; maksimal dua tag per scene. Jangan menaruh tag di displayText atau sourceText.
+- Audio tag yang diizinkan: [curious], [suspenseful], [whispers], [sighs], [laughs], [excited], [serious], [calm], [sad], [angry], [happily], [clears throat]. Pilih secara kontekstual: hook biasanya [curious]; masalah/fakta serius [serious]; misteri/turning point [suspenseful]; payoff hangat [happily] atau [excited]. Jangan gunakan [excited] untuk fakta yang perlu ketenangan, jangan menambahkan tag teatrikal yang tidak sesuai, dan jangan membuat tag baru.
+- Buat arahan bahasa Inggris yang spesifik untuk setiap kalimat: emosi, tempo, pitch/intonasi, penekanan, dan jeda alami. Arahan ini membantu perencanaan; jangan menganggap pitch atau speakingRate sebagai parameter API Eleven v3.
+- Utamakan kalimat yang terdengar seperti orang sedang berbicara kepada satu orang: variasikan penekanan, jangan membaca seperti laporan, jangan terlalu formal, jangan berteriak, dan jangan membuat semua kalimat terdengar sama.
+- Jeda sesaat boleh ditandai dengan tanda baca secara alami; jangan menyisipkan tag pause yang tidak didukung model.
 - RATE OTOMATIS BERDASARKAN KATEGORI (speakingRate):
   Gunakan profil tetap berikut sebagai nilai Hook -> Isi -> Penutup:
   Konten Buatan AI: 1.08 -> 1.04 -> 1.00 (dasar 1.05);
@@ -271,7 +288,13 @@ Setiap scene maksimal dua kalimat. Satu sentenceDirections untuk setiap kalimat 
   const modelTextMatches=typeof tag.ttsText==="string"&&tag.ttsText===directionJoined;
   const tone:TtsTone=source.role==="hook"?"hook":source.role==="problem"?"warning":source.role==="payoff"?"cta":"story";
   const sceneVoiceFormat=formatSceneForElevenLabs(source.sceneId,source.displayText,tone);
-  const normalizedDirections=directions.map((item:any)=>({...item,text:formatTtsText(applyPhoneticDictionary(item.text),tone)}));
+  const normalizedDirections=directions.map((item:any)=>{
+    const formatted=formatTtsText(applyPhoneticDictionary(item.text),tone);
+    const tagMatch=formatted.match(/\[(curious|suspenseful|whispers|sighs|laughs|excited|serious|calm|sad|angry|happily|clears throat)\]/i);
+    const tagName=tagMatch?.[1]||performanceTag(source.role,clean(item.emotion,40)||clean(tag.emotion,40)||"curious");
+    const tagged=tagMatch?formatted:"["+tagName+"] "+formatted;
+    return {...item,text:tagged};
+   });
   const ttsText=normalizedDirections.map((item:any)=>item.text).join("");
   const hasDigits=/[0-9]/.test(ttsText);
   const hasUnsupportedSymbols=/[\\/&]/.test(ttsText);
