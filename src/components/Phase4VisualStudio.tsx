@@ -137,7 +137,11 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
       setNotice("Batas gratis Pollinations masih aktif. Tunggu " + Math.ceil(remaining / 1000) + " detik atau gunakan upload manual.");
       return false;
     }
-    setShotStatus(scene.sceneId, shot.shotId, { imageStatus: "generating", imageError: undefined, approvalStatus: "pending" });
+    const key = shotKey(scene.sceneId, shot.shotId);
+    const previousUrl = objectUrlsRef.current.get(key);
+    if (previousUrl) { URL.revokeObjectURL(previousUrl); objectUrlsRef.current.delete(key); }
+    manualFilesRef.current.delete(key);
+    setShotStatus(scene.sceneId, shot.shotId, { imageStatus: "generating", imageUrl: undefined, imageError: undefined, approvalStatus: "pending" });
     const requestCooldownUntil = Date.now() + COOLDOWN_MS;
     writeNextAllowedAt(requestCooldownUntil);
     setNotice("Meminta gambar untuk Scene " + scene.sceneId + " · Shot " + shot.shotId + " langsung dari browser…");
@@ -161,8 +165,17 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
       if (!contentType.startsWith("image/")) throw new Error("Respons Pollinations bukan file gambar (" + (contentType || "tipe tidak diketahui") + ").");
       const blob = await response.blob();
       if (!blob.size || blob.size > MAX_IMAGE_BYTES) throw new Error("Gambar kosong atau melebihi batas 25 MB.");
-      setShotStatus(scene.sceneId, shot.shotId, { imageUrl: url, imageSource: "pollinations", imageStatus: "ready", imageError: undefined, storageAssetId: undefined, approvalStatus: "pending", imageJobId: undefined, canvaAssetId: undefined });
-      setNotice("Gambar Shot " + shot.shotId + " siap ditinjau. Gambar belum disimpan ke Supabase; setujui setelah cocok.");
+      // Display the exact bytes already fetched instead of making a second request to the provider URL.
+      // Pollinations URLs can fail when reloaded by <img> even after the CORS fetch above succeeded.
+      const previewUrl = URL.createObjectURL(blob);
+      const key = shotKey(scene.sceneId, shot.shotId);
+      const previousUrl = objectUrlsRef.current.get(key);
+      if (previousUrl) URL.revokeObjectURL(previousUrl);
+      objectUrlsRef.current.set(key, previewUrl);
+      const extension = contentType === "image/jpeg" ? "jpg" : contentType === "image/webp" ? "webp" : "png";
+      manualFilesRef.current.set(key, new File([blob], "VISUAL_" + shot.shotId + "." + extension, { type: contentType }));
+      setShotStatus(scene.sceneId, shot.shotId, { imageUrl: previewUrl, imageSource: "pollinations", imageStatus: "ready", imageError: undefined, storageAssetId: undefined, approvalStatus: "pending", imageJobId: undefined, canvaAssetId: undefined });
+      setNotice("Gambar Shot " + shot.shotId + " berhasil dimuat dan siap ditinjau. Setujui untuk menyimpannya ke Supabase.");
       return true;
     } catch (error) {
       const message = error instanceof Error ? error.message : "Gagal membuat gambar.";
