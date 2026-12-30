@@ -28,7 +28,7 @@ export const SFX_CATALOG = {
   dog_bark: "Dog Bark", animal_sounds: "Animal Sounds", fire_crackle: "Fire Crackling",
   ocean_waves: "Ocean Waves", water_drip: "Water Dripping", liquid_pour: "Liquid Pouring",
   metal_clank: "Metal Clank", glass_break: "Glass Breaking", object_fall: "Object Falling",
-  door_slam: "Door Slam", door_knock: "Door Knock", zipper: "Zipper", fabric_rustle: "Fabric Rustle",
+  door_slam: "Door Slam", door_knock: "Door Knock", zipper: "Zipper",
   paper_flip: "Paper Flipping", page_turn: "Page Turning", typing_keyboard: "Keyboard Typing",
   phone_ring: "Phone Ringing", notification: "Notification", laughter: "Laughter",
   gasp: "Gasp", cough: "Cough", scream: "Scream", running_footsteps: "Running Footsteps",
