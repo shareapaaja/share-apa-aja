@@ -298,8 +298,8 @@ Setiap scene maksimal dua kalimat. Satu sentenceDirections untuk setiap kalimat 
   const normalizedDirections=directions.map((item:any)=>{
     const formatted=formatTtsText(applyPhoneticDictionary(item.text),tone);
     const tagMatch=formatted.match(/\[(curious|suspenseful|whispers|sighs|laughs|excited|serious|calm|sad|angry|happily|clears throat)\]/i);
-    const tagName=tagMatch?.[1]||performanceTag(source.role,clean(item.emotion,40)||clean(tag.emotion,40)||"curious");
-    const tagged=tagMatch?formatted:"["+tagName+"] "+formatted;
+    const tagName=performanceTag(source.role,clean(item.emotion,40)||clean(tag.emotion,40)||"curious");
+    const tagged=tagMatch?formatted.replace(tagMatch[0],"["+tagName+"]"):"["+tagName+"] "+formatted;
     return {...item,text:tagged};
    });
   const ttsText=normalizedDirections.map((item:any)=>item.text).join("");
