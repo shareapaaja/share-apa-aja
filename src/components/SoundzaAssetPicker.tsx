@@ -58,6 +58,8 @@ export function SoundzaAssetPicker({
   slots,
   autoSearches = [],
   usedSoundzaIds = [],
+  cueControls = {},
+  onCueChange,
 }: {
   studioKey: string;
   onStudioKeyChange: (value: string) => void;
@@ -65,6 +67,8 @@ export function SoundzaAssetPicker({
   slots: BindingSlot[];
   autoSearches?: AutoSearchSuggestion[];
   usedSoundzaIds?: string[];
+  cueControls?: Record<string, { offsetMs: number; maxOffsetMs: number; volume: number; selectedTitle?: string }>;
+  onCueChange?: (key: string, patch: { offsetMs?: number; volume?: number }) => void;
 }) {
   const [query, setQuery] = useState("");
   const [type, setType] = useState<SearchType>("sound_effect");
@@ -400,17 +404,25 @@ export function SoundzaAssetPicker({
           {autoGroups.map(group => {
             const expanded = activeCueId === group.cueId;
             const visible = visibleCounts[group.cueId] || 3;
-            const boundTitle = slots.find(slot => slot.key === group.slotKey);
+            const control = cueControls[group.slotKey];
             return (
               <article className={"soundza-auto-group" + (expanded ? " is-open" : "")} key={group.cueId}>
                 <button type="button" className="soundza-auto-trigger" aria-expanded={expanded} onClick={() => setActiveCueId(current => current === group.cueId ? "" : group.cueId)}>
                   <span className="soundza-auto-trigger-copy">
                     <strong>Scene {group.sceneId} · Shot {group.shotId} — {group.label}</strong>
                     <small>{group.query.q} · {group.query.type === "ambience" ? "Ambience" : "SFX"} · {group.query.fit_seconds.toFixed(1)} dtk</small>
-                    {group.slotKey && slots.find(slot => slot.key === group.slotKey)?.label && <em>Slot: {slots.find(slot => slot.key === group.slotKey)?.label}</em>}
+                    {control?.selectedTitle && <em className="soundza-bound-label">✓ Terikat: {control.selectedTitle}</em>}
                   </span>
-                  <span className="soundza-auto-trigger-meta">{group.loading ? "Mencari..." : group.error ? "Perlu dicoba lagi" : group.sounds.length ? group.sounds.length + " kandidat" : "Belum dicari"} <b>{expanded ? "−" : "+"}</b></span>
+                  <span className="soundza-auto-trigger-meta">{group.loading ? "Mencari..." : group.error ? "Perlu dicoba lagi" : group.sounds.length ? group.sounds.length + " kandidat" : "Belum dicari"} <b>{expanded ? "−" : "⌕"}</b></span>
                 </button>
+                {control && onCueChange && <div className="soundza-cue-controls">
+                  <label>Masuk · {(control.offsetMs / 1000).toFixed(1)}s
+                    <input type="range" min="0" max={Math.max(0, control.maxOffsetMs)} step="50" value={Math.min(control.offsetMs, control.maxOffsetMs)} onChange={event => onCueChange(group.slotKey, { offsetMs: Number(event.target.value) })} />
+                  </label>
+                  <label>Volume · {Math.round(control.volume * 100)}%
+                    <input type="range" min="0" max="1" step="0.02" value={control.volume} onChange={event => onCueChange(group.slotKey, { volume: Number(event.target.value) })} />
+                  </label>
+                </div>}
                 {expanded && <div className="soundza-auto-drawer">
                   {group.loading && <p className="soundza-status">Sedang mencari suara...</p>}
                   {group.error && <p className="soundza-error" role="alert">{group.error}</p>}
