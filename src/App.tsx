@@ -212,7 +212,7 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);  const [ideas, setIdeas] = useState<Idea[]>([]);
   const [newsIdeas, setNewsIdeas] = useState<Idea[]>([]);  const [newsError, setNewsError] = useState("");
   const [newsSourceStatus, setNewsSourceStatus] = useState("");
-  const [researchTab, setResearchTab] = useState<"trends" | "articles">("trends");
+  const [researchTab, setResearchTab] = useState<"trends" | "articles">("articles");
   const [isSearching, setIsSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);  const [lastUpdated, setLastUpdated] = useState("");
   const [sourceError, setSourceError] = useState("");
@@ -278,18 +278,16 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
       .then(async response => { const type = response.headers.get("content-type") || ""; if (!type.includes("application/json")) { const body = (await response.text()).slice(0, 160); throw new Error(`Endpoint tren tidak mengembalikan JSON (HTTP ${response.status}). ${body.startsWith("<") ? "Server mengirim HTML, bukan data API." : ""}`); } const payload = await response.json(); if (!response.ok) throw new Error(payload.error || "Sumber tren TikTok sedang tidak tersedia."); return payload; });
     const trendResult = await trendTask.then(value => ({ status: "fulfilled" as const, value })).catch(reason => ({ status: "rejected" as const, reason }));
     const trendContext = trendResult.status === "fulfilled"
-      ? (trendResult.value.ideas || []).filter((item: any) => item.score >= Number(trendResult.value.fallbackThreshold || 60))
+      ? (trendResult.value.ideas || []).filter((item: any) => item.score >= 30)
           .filter((item: any) => !focus || (item.title + " " + item.hook + " " + item.summary + " " + item.hashtag + " " + item.trendDescription + " " + (item.sampleCaptions || []).join(" ")).toLocaleLowerCase("id-ID").includes(focus))
           .slice(0, 3).map((item: any) => ({ hashtag: item.hashtag || "", description: String(item.trendDescription || "").slice(0,350), sampleCaptions: (item.sampleCaptions || []).slice(0,2).map((caption: string) => String(caption).slice(0,120)), categoryLabel: item.categoryLabel || selectedCategory.name }))
       : [];
-    const trendParam = trendContext.length ? "&trend=" + encodeURIComponent(JSON.stringify(trendContext)) : "";
-    const newsTask = fetch(`/api/idea-news?category=${encodeURIComponent(selectedCategory.slug)}${trendParam}`, { cache: "no-store" })
+    const newsTask = fetch(`/api/idea-news?category=${encodeURIComponent(selectedCategory.slug)}`, { cache: "no-store" })
       .then(async response => { const type = response.headers.get("content-type") || ""; if (!type.includes("application/json")) { const body = (await response.text()).slice(0, 160); throw new Error(`Endpoint berita tidak mengembalikan JSON (HTTP ${response.status}). ${body.startsWith("<") ? "Server mengirim HTML, bukan data API." : ""}`); } const payload = await response.json(); if (!response.ok) throw new Error(payload.error || "Sumber berita sedang tidak tersedia."); return payload; });
     const [newsResult] = await Promise.allSettled([newsTask]);
     if (trendResult.status === "fulfilled") {
       const payload = trendResult.value;
-      const acceptedThreshold = Number(payload.fallbackThreshold || 60);
-      const matchingIdeas = (payload.ideas || []).filter((item: any) => item.score >= acceptedThreshold)
+      const matchingIdeas = (payload.ideas || []).filter((item: any) => item.score >= 30)
         .filter((item: any) => !focus || (item.title + " " + item.hook + " " + item.summary + " " + item.hashtag + " " + item.trendDescription + " " + (item.sampleCaptions || []).join(" ")).toLocaleLowerCase("id-ID").includes(focus))
         .slice(0, 5).map((item: any) => ({ ...item, sourceType: "trend" as const,
           reason: "Peringkat #" + item.rank + " · " + Number(item.posts || 0).toLocaleString("id-ID") + " unggahan · " + Number(item.views || 0).toLocaleString("id-ID") + " tayangan · periode " + item.trendPeriod + (item.trendLevel === "Tren Berkembang" ? " · Tren Berkembang" : "") }));
@@ -312,7 +310,7 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
           sourceType: "news" as const, source: item.source, sourceUrl: item.sourceUrl, evidenceUrl: item.url || (item as any).link || (item as any).guid, articleUrl: item.url || (item as any).link || (item as any).guid, url: item.url || (item as any).link || (item as any).guid, link: item.url || (item as any).link || (item as any).guid, sourceExcerpt: item.summary,
           publishedAt: item.publishedAt, checkedAt: payload.fetchedAt, freshnessLabel: item.freshnessLabel, ageDays: item.ageDays, publisherScore: item.publisherScore }));
       setNewsIdeas(articles);
-      setResearchTab("trends");
+      setResearchTab("articles");
       if (!articles.length) setNewsError("Belum ada artikel berita yang cukup relevan dalam 7 hari terakhir. Ide tren tetap dapat dipilih tanpa memaksakan artikel yang tidak terkait.");
     } else { setNewsError(newsResult.reason instanceof Error ? newsResult.reason.message : "Data berita tidak dapat diakses."); setNewsSourceStatus("Status sumber tidak tersedia karena endpoint berita gagal."); }    setHasSearched(true); setIsSearching(false);
   }
@@ -332,12 +330,12 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
         <div className="selection-title"><div><span className="eyebrow">STEP 02 / REFINE YOUR DIRECTION</span><h2>Perjelas arah pencarian</h2><p>Kategori terpilih: <strong>{selectedCategory.name}</strong></p></div><span className="selected-icon">{selectedCategory.icon}</span></div>
         <label className="field-label" htmlFor="topic-query">Topik khusus <span>Opsional</span></label>
         <div className="search-field topic-field"><span>✳</span><input id="topic-query" value={topicQuery} onChange={(e) => setTopicQuery(e.target.value)} placeholder="Contoh: fakta luar angkasa, sejarah sepak bola..." /><button onClick={() => setTopicQuery("")} disabled={!topicQuery}>Bersihkan</button></div>
-        <div className="discovery-action"><span>Fokus: {selectedCategory.name} · Tren TikTok terverifikasi + berita multi-sumber</span><button className="button-primary" onClick={discover} disabled={isSearching}>{isSearching ? "Mencari tren TikTok & berita multi-sumber..." : "Cari Ide ↗"}</button></div>
+        <div className="discovery-action"><span>Fokus: {selectedCategory.name} · Berita multi-sumber + tren TikTok</span><button className="button-primary" onClick={discover} disabled={isSearching}>{isSearching ? "Mencari berita multi-sumber & tren TikTok..." : "Cari Ide ↗"}</button></div>
       </section>}
 
-      {isSearching && <div className="search-state"><span className="spinner" /> Mengambil data tren TikTok dan artikel dari berbagai penerbit...</div>}
-      {hasSearched && <nav className="research-result-tabs" aria-label="Jenis hasil riset"><button type="button" className={researchTab === "trends" ? "active" : ""} onClick={() => setResearchTab("trends")}>Ide Tren ({ideas.length})</button><button type="button" className={researchTab === "articles" ? "active" : ""} onClick={() => setResearchTab("articles")}>Artikel & Referensi ({newsIdeas.length})</button></nav>}
-      {hasSearched && researchTab === "trends" && <section className="results-panel"><div className="results-heading"><div><span className="eyebrow">TREND-BASED IDEA DISCOVERY</span><h2>{ideas.length} ide tren ditemukan</h2><p>Hanya tren TikTok Indonesia dengan skor minimal 60/100 yang ditampilkan. Maksimal 5 ide; jumlah mengikuti data valid. {lastUpdated ? `Data diambil: ${lastUpdated}` : ""}</p></div><button className="text-button" onClick={discover}>↻ Refresh</button></div>
+      {isSearching && <div className="search-state"><span className="spinner" /> Mengambil artikel berita secara mandiri dan data tren TikTok...</div>}
+      {hasSearched && <nav className="research-result-tabs" aria-label="Jenis hasil riset"><button type="button" className={researchTab === "articles" ? "active" : ""} onClick={() => setResearchTab("articles")}>Artikel & Referensi ({newsIdeas.length})</button><button type="button" className={researchTab === "trends" ? "active" : ""} onClick={() => setResearchTab("trends")}>Ide Tren ({ideas.length})</button></nav>}
+      {hasSearched && researchTab === "trends" && <section className="results-panel"><div className="results-heading"><div><span className="eyebrow">TREND-BASED IDEA DISCOVERY</span><h2>{ideas.length} ide tren ditemukan</h2><p>Hanya tren TikTok Indonesia dengan skor minimal 30/100 yang ditampilkan. Maksimal 5 ide; jumlah mengikuti data valid. {lastUpdated ? `Data diambil: ${lastUpdated}` : ""}</p></div><button className="text-button" onClick={discover}>↻ Refresh</button></div>
         {sourceError && <div className="trend-empty-note" role="status">ⓘ {sourceError}</div>}
         {ideas.map((idea, index) => <article className="idea-card" key={idea.id}><div className="idea-card-top"><span className="idea-rank">IDE 0{index + 1}</span><span className="format-tag">TREND TIKTOK · {idea.hashtag}</span>{idea.strongTrend && <span className="format-tag">🔥 SKOR TREN KUAT</span>}<span className="opportunity-score">{idea.score}/100</span></div><h3>{idea.title}</h3><p className="idea-hook"><strong>Hook</strong>{idea.hook}</p><details className="idea-summary-expand"><summary className="idea-summary">{idea.summary}</summary><p>{idea.summary}</p></details><div className="idea-reason"><span>DATA TREN</span>{idea.source} · {idea.reason} · Diperiksa {idea.checkedAt}</div><div className="idea-card-bottom"><a href={idea.sourceUrl} target="_blank" rel="noreferrer">Buka laporan ↗</a><a href={idea.evidenceUrl} target="_blank" rel="noreferrer">Bukti data ↗</a>{idea.contextUrl && <a href={idea.contextUrl} target="_blank" rel="noreferrer">{idea.contextSource || "Referensi pendukung"} ↗</a>}<span>{idea.views?.toLocaleString("id-ID")} tayangan</span><button onClick={() => onSaveIdea(idea)}>Pilih ide ini <b>→</b></button></div></article>)}
       </section>}
