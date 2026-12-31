@@ -1765,9 +1765,11 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
           sceneId: cue.sceneId,
           signedUrl: asset.signedUrl,
           offsetMs: Math.max(0, Math.round(edit?.offsetMs ?? cue.startSec * 1000 - sceneStart)),
-          volume: Math.max(0, Math.min(1, edit?.volume ?? cue.volume)),
-          fadeInMs: 50,
-          fadeOutMs: 100,
+          durationMs: Math.max(80, Math.round(cue.durationSec * 1000)),
+          volume: Math.min(cue.role === "ambient" ? 0.28 : 0.36, Math.max(0, Math.min(1, edit?.volume ?? cue.volume))),
+          fadeInMs: cue.role === "ambient" ? 140 : 25,
+          fadeOutMs: cue.role === "ambient" ? 220 : 110,
+          duckDuringVo: true,
         }];
       });
       const bgmAsset = phase5Blueprint.bgm.length ? getSelected("bgm-0", "bgm") : undefined;
@@ -2323,6 +2325,10 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
             <SoundzaAssetPicker
               studioKey={phase5StudioUploadKey}
               autoSearches={phase5SoundzaAutoSearches}
+              usedSoundzaIds={Object.entries(phase5AssetSelection)
+                .filter(([slot]) => slot.startsWith("sfx-"))
+                .map(([, assetId]) => phase5LibraryAssets.find(asset => asset.id === assetId)?.metadata.soundzaSoundId)
+                .filter((value): value is string => typeof value === "string" && Boolean(value))}
               onStudioKeyChange={setPhase5StudioUploadKey}
               slots={phase5Blueprint ? [
                 ...(phase5Blueprint.bgm.length ? [{key:"bgm-0",label:"BGM Global · "+phase5Blueprint.bgm[0].name,category:"bgm" as const}] : []),
