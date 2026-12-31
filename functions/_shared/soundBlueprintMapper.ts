@@ -96,6 +96,7 @@ type LegacyCue = {
   preset?: string;
   cueId?: string;
   role?: string;
+  timingReason?: string;
 };
 
 export type HybridBlueprint = {
@@ -129,6 +130,7 @@ export type HybridBlueprint = {
       triggerAtSec: number;
       durationSec: number;
       volume: number;
+      timingReason: string;
       soundzaQuery: SoundzaQuery;
       aiFallbackPrompt?: string;
     }>;
@@ -267,7 +269,8 @@ export function mapHybridToLegacyArrays(input: {
     soundzaQuery: cue.soundzaQuery,
     cueId: cue.cueId,
     role: cue.role,
-    reason: cue.aiFallbackPrompt || cue.soundzaQuery.q
+    reason: cue.aiFallbackPrompt || cue.timingReason || cue.soundzaQuery.q,
+    timingReason: cue.timingReason
   })));
 
   const visualEffects: LegacyCue[] = shotTimeline.flatMap(shot => {
@@ -379,7 +382,7 @@ export function buildHybridBlueprintFromGemma(params: {
   }
 
   const usedCueIds = new Set<string>();
-  const shotTimeline: HybridBlueprint["shotTimeline"] = phase4Shots.map(shot => {
+  const shotTimeline: HybridBlueprint["shotTimeline"] = phase4Shots.map((shot, shotIndex) => {
     const event = eventByShot.get(shot.shotId) || {};
     const rawCues = getCueArray(event);
     const cues = rawCues.length ? rawCues : (legacySfxByShot.get(shot.shotId) || []);
@@ -389,15 +392,26 @@ export function buildHybridBlueprintFromGemma(params: {
       if (!Object.prototype.hasOwnProperty.call(SFX_CATALOG, effectId)) return [];
       const remaining = shot.endSec - shot.startSec;
       if (remaining < 0.1) return [];
-      const trigger = clamp(finite(rawCue.triggerAtSec ?? rawCue.startSec, shot.startSec), shot.startSec, shot.endSec - 0.1);
-      const duration = clamp(finite(rawCue.durationSec, 0.8), 0.1, Math.min(12, shot.endSec - trigger));
+      const role = ["transition", "foley", "ambient", "accent", "texture"].includes(rawCue.role)
+        ? rawCue.role as "transition" | "foley" | "ambient" | "accent" | "texture"
+        : "foley";
+      if (role === "transition" && shotIndex >= phase4Shots.length - 1) return [];
+      const rawTrigger = finite(rawCue.triggerAtSec ?? rawCue.startSec, shot.startSec);
+      const trigger = role === "ambient"
+        ? shot.startSec
+        : role === "transition"
+          ? clamp(shot.endSec - 0.25, shot.startSec, shot.endSec - 0.1)
+          : clamp(rawTrigger, shot.startSec, shot.endSec - 0.1);
+      const rawDuration = finite(rawCue.durationSec, 0.8);
+      const duration = role === "ambient"
+        ? clamp(rawDuration, Math.min(0.1, remaining), Math.min(60, remaining))
+        : role === "foley" || role === "accent"
+          ? clamp(rawDuration, Math.min(0.3, shot.endSec - trigger), Math.min(1.5, shot.endSec - trigger))
+          : clamp(rawDuration, 0.1, Math.min(12, shot.endSec - trigger));
       let cueId = cleanText(rawCue.cueId, "sfx_" + shot.shotId + "_" + (index + 1), 100);
       if (usedCueIds.has(cueId)) cueId = "sfx_" + shot.shotId + "_" + (index + 1);
       if (usedCueIds.has(cueId)) return [];
       usedCueIds.add(cueId);
-      const role = ["transition", "foley", "ambient", "accent", "texture"].includes(rawCue.role)
-        ? rawCue.role as "transition" | "foley" | "ambient" | "accent" | "texture"
-        : "foley";
       const queryType: SoundzaType = rawCue.soundzaQuery?.type === "ambience" ? "ambience" : "sound_effect";
       const mood = allowed(rawCue.soundzaQuery?.mood, VALID_MOODS, "cinematic");
       const goodFor = allowed(rawCue.soundzaQuery?.good_for, VALID_GOOD_FOR, "transition");
@@ -415,7 +429,8 @@ export function buildHybridBlueprintFromGemma(params: {
         role,
         triggerAtSec: round2(trigger),
         durationSec: round2(duration),
-        volume: round2(clamp(finite(rawCue.volume, 0.45), 0.15, 0.8)),
+        volume: round2(role === "ambient" ? clamp(finite(rawCue.volume, 0.2), 0.15, 0.25) : role === "foley" || role === "accent" ? clamp(finite(rawCue.volume, 0.5), 0.4, 0.6) : clamp(finite(rawCue.volume, 0.35), 0.15, 0.8)),
+        timingReason: cleanText(rawCue.timingReason, role === "ambient" ? "Ambience dimulai bersama shot dan mengisi suasana." : role === "transition" ? "Pre-roll 0,25 detik sebelum cut di akhir shot." : "Waktu aksi divalidasi dalam batas shot; periksa sumber timestamp pada naskah atau visual.", 240),
         soundzaQuery: query,
         ...(rawCue.aiFallbackPrompt ? { aiFallbackPrompt: cleanText(rawCue.aiFallbackPrompt, "", 80) } : {})
       }];
