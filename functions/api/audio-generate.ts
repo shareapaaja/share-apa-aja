@@ -104,7 +104,7 @@ function extractWordTimings(alignment: CharacterAlignment | null | undefined): W
   if (inAudioTag) continue;
   const charStart = Number(starts[i]);
   const charEnd = Number(ends[i]);
-  if (/^\\s+$/.test(character)) { flush(); continue; }
+  if (/^\s+$/.test(character)) { flush(); continue; }
   if (!character || !Number.isFinite(charStart) || !Number.isFinite(charEnd)) continue;
   current += character;
   start = Math.min(start, charStart);
