@@ -244,7 +244,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     deliveryStyle: cleanText(raw?.deliveryStyle, 120),
     voiceDirection: cleanText(raw?.voiceDirection, 500),
     narrativeRole: cleanText(raw?.narrativeRole, 120),
-    wordTimings: (Array.isArray(raw?.wordTimings) ? raw.wordTimings : []).slice(0, 1200).flatMap((item: any) => {
+    wordTimings: (Array.isArray(raw?.wordTimings) ? raw.wordTimings : []).slice(0, 300).flatMap((item: any) => {
       const word = cleanText(item?.word, 60);
       const startSec = finite(item?.startSec);
       const endSec = finite(item?.endSec);
