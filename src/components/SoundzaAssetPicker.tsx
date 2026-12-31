@@ -116,6 +116,7 @@ export function SoundzaAssetPicker({
       sounds?: SoundzaSound[];
       searchId?: string;
       totalResults?: number;
+      page?: number;
       error?: string;
     };
     if (!response.ok || !Array.isArray(payload.sounds)) {
