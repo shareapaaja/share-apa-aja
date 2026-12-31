@@ -593,16 +593,6 @@ export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
   googleNewsFallbackUsed = true;
   try {
    await runGoogleNewsFallback("7d");
-   const sevenDayMatches = allItems.filter(item => {
-    const ageHours = (Date.now() - Date.parse(item.publishedAt)) / 3600000;
-    return Number.isFinite(ageHours) && ageHours >= -3 && ageHours <= 168 && (relevance(item, category).relevant);
-   }).length;
-   if (sevenDayMatches < 3) {
-    const broadCategoryQuery = categoryQuery[category] || category;
-    if (Boolean(broadCategoryQuery)) {
-     await runGoogleNewsFallback("7d", broadCategoryQuery);
-    }
-   }
    const refreshedSevenDayMatches = allItems.filter(item => {
     const ageHours = (Date.now() - Date.parse(item.publishedAt)) / 3600000;
     return Number.isFinite(ageHours) && ageHours >= -3 && ageHours <= 168 && relevance(item, category).relevant;
