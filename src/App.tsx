@@ -905,7 +905,7 @@ type VisualProject = {
 };
 type Phase5SoundzaQuery = { q:string; type:"music"|"sound_effect"|"ambience"; mood:string; good_for?:string; loop_seamless?:boolean; fit_seconds:number };
 type Phase5Cue = { effectId:string; name:string; sceneId:number|null; shotId:string|null; startSec:number; endSec:number; durationSec:number; volume:number; intensity:number; reason:string; timingReason?:string; soundzaQuery?:Phase5SoundzaQuery; swellVolume?:number; preset?:string; cueId?:string; role?:string };
-type Phase5HybridShot = { shotId:string; sceneId:number; startSec:number; endSec:number; visualOverlay:{preset:string;intensity:number}; visualContext?:{composition:string;lighting:string;cameraMovement:string;imagePrompt:string;videoPrompt:string}; phase5Guidance?:VisualShot["phase5Guidance"]; sfxCues:Array<{cueId:string;effectId:string;role:string;triggerAtSec:number;durationSec:number;volume:number;timingReason?:string;soundzaQuery:Phase5SoundzaQuery;aiFallbackPrompt?:string}> };
+type Phase5HybridShot = { shotId:string; sceneId:number; startSec:number; endSec:number; visualOverlay:{preset:string;intensity:number}; visualContext?:{composition:string;lighting:string;cameraMovement:string;imagePrompt:string;videoPrompt:string}; phase5Guidance?:VisualShot["phase5Guidance"]; sfxCues:Array<{cueId:string;effectId:string;role:string;triggerAtSec:number;durationSec:number;volume:number;timingReason:string;soundzaQuery:Phase5SoundzaQuery;aiFallbackPrompt?:string}> };
 type Phase5BoundAsset = { assetId:string; storagePath:string; storageBucket:string; soundzaId:string; title:string; category:"sfx"|"bgm"|"vfx" };
 type Phase5LibraryAsset = { id:string; category:"sfx"|"bgm"|"vfx"; slug:string; title:string; tags:string[]; mimeType:string; durationMs:number; fileSizeBytes:number; defaultGain:number; metadata:Record<string,unknown>; signedUrl:string; expiresAt:string };
 type Phase5Blueprint = { schema:string; schemaVersion:"2.0-hybrid"; projectId:string; summary:string; timelineEndSec:number; bgmGlobal:{id:string;effectId:string;label:string;baseVolume:number;swellVolume:number;musicDirection?:string;emotionalArc?:Array<{sceneId:number;emotion:string;intensity:number;direction:string}>;soundzaQuery:Phase5SoundzaQuery}; shotTimeline:Phase5HybridShot[]; bgm:Phase5Cue[]; sfx:Phase5Cue[]; visualEffects:Phase5Cue[]; reviewNotes:string[]; catalogNotice:string; validation:{inputScenes:number;inputShots:number;acceptedCueCount:number;rejectedUnknownEffectNames:boolean;timingSource:"phase4_storyboard_plus_actual_vo"} };
@@ -2035,6 +2035,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
             !Number.isFinite(cue.triggerAtSec) ||
             cue.triggerAtSec < shot.startSec ||
             cue.triggerAtSec >= shot.endSec ||
+            typeof cue.timingReason !== "string" || !cue.timingReason.trim() ||
             !Number.isFinite(cue.volume)
           )
         )
