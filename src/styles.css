@@ -1719,3 +1719,12 @@ button:focus-visible,a:focus-visible,input:focus-visible{
  .soundza-cue-manual-search button{min-height:38px}
  .phase5-advanced-content{padding:11px}
 }
+
+
+.soundza-auto-bulk{padding:8px 10px;border:1px solid #503646;border-radius:9px;background:#170d13}
+.soundza-auto-bulk>summary{cursor:pointer;color:#f0c8d9;font-size:11px;font-weight:700;list-style:none}
+.soundza-auto-bulk>summary::-webkit-details-marker{display:none}
+.soundza-auto-bulk>summary:after{content:"＋";float:right}
+.soundza-auto-bulk[open]>summary:after{content:"−"}
+.soundza-auto-bulk .soundza-auto-bulk-actions{display:flex;flex-wrap:wrap;gap:7px;padding-top:9px}
+.soundza-auto-bulk .soundza-auto-bulk-actions button{min-height:34px;padding:7px 10px;font-size:10px}
