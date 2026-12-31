@@ -11,6 +11,7 @@ type SoundzaSound = {
   soundUrl: string | null;
   licenseName: string;
   fileExtension: string | null;
+  searchId?: string;
 };
 type SearchType = "sound_effect" | "music" | "ambience";
 type BindingSlot = { key: string; label: string; category: "sfx" | "bgm" | "vfx" };
@@ -26,6 +27,8 @@ type AutoSearchGroup = AutoSearchSuggestion & {
   searchId: string;
   sounds: SoundzaSound[];
   totalResults: number;
+  page: number;
+  hasMore: boolean;
   loading: boolean;
   error: string;
 };
@@ -74,6 +77,11 @@ export function SoundzaAssetPicker({
   const [targetSlot, setTargetSlot] = useState("");
   const [autoGroups, setAutoGroups] = useState<AutoSearchGroup[]>([]);
   const [autoBindingScope, setAutoBindingScope] = useState("");
+  const [activeCueId, setActiveCueId] = useState("");
+  const [visibleCounts, setVisibleCounts] = useState<Record<string, number>>({});
+  const [manualCueQueries, setManualCueQueries] = useState<Record<string, string>>({});
+  const [previewingId, setPreviewingId] = useState("");
+  const previewAudioRef = useRef<HTMLAudioElement | null>(null);
   const lastAutoRunKey = useRef("");
 
   function getKey() {
@@ -84,13 +92,16 @@ export function SoundzaAssetPicker({
 
   async function requestSounds(
     key: string,
-    item: Pick<AutoSearchSuggestion, "query">
-  ): Promise<{ searchId: string; sounds: SoundzaSound[]; totalResults: number }> {
+    item: Pick<AutoSearchSuggestion, "query">,
+    page = 1
+  ): Promise<{ searchId: string; sounds: SoundzaSound[]; totalResults: number; page: number }> {
     const params = new URLSearchParams({
       q: item.query.q,
       type: item.query.type,
       mood: item.query.mood,
       fit_seconds: String(item.query.fit_seconds),
+      page: String(page),
+      per_page: "3",
     });
     if (item.query.good_for) params.set("good_for", item.query.good_for);
     const response = await fetch("/api/soundza/search?" + params.toString(), {
@@ -110,6 +121,7 @@ export function SoundzaAssetPicker({
       searchId: payload.searchId || "",
       sounds: payload.sounds,
       totalResults: payload.totalResults || payload.sounds.length,
+      page: Number(payload.page) || page,
     };
   }
 
@@ -121,7 +133,7 @@ export function SoundzaAssetPicker({
     const key = getKey();
     if (!key) {
       setAutoGroups(items.map(item => ({
-        ...item, searchId: "", sounds: [], totalResults: 0, loading: false,
+        ...item, searchId: "", sounds: [], totalResults: 0, page: 0, hasMore: false, loading: false,
         error: "Pencarian otomatis menunggu kunci akses Studio.",
       })));
       return;
@@ -142,10 +154,10 @@ export function SoundzaAssetPicker({
         const item = items[index];
         try {
           const found = await requestSounds(key, item);
-          results[index] = { ...item, ...found, loading: false, error: "" };
+          results[index] = { ...item, ...found, sounds: found.sounds.map(sound => ({ ...sound, searchId: found.searchId })), hasMore: found.page * 3 < found.totalResults, loading: false, error: "" };
         } catch (reason) {
           results[index] = {
-            ...item, searchId: "", sounds: [], totalResults: 0, loading: false,
+            ...item, searchId: "", sounds: [], totalResults: 0, page: 0, hasMore: false, loading: false,
             error: reason instanceof Error ? reason.message : "Pencarian Soundza gagal.",
           };
         }
@@ -169,7 +181,7 @@ export function SoundzaAssetPicker({
       return;
     }
     setAutoGroups(autoSearches.map(item => ({
-      ...item, searchId: "", sounds: [], totalResults: 0, loading: false,
+      ...item, searchId: "", sounds: [], totalResults: 0, page: 0, hasMore: false, loading: false,
       error: "Hubungkan akses Studio untuk mulai mencari aset Soundza.",
     })));
     // Do not open a browser prompt from an effect; mobile browsers can block it.
@@ -191,7 +203,7 @@ export function SoundzaAssetPicker({
     setSearchId("");
     try {
       const found = await requestSounds(key, { query: { q, type, mood: "cinematic", fit_seconds: 8 } });
-      setSounds(found.sounds);
+      setSounds(found.sounds.map(sound => ({ ...sound, searchId: found.searchId })));
       setSearchId(found.searchId);
       setStatus(found.sounds.length
         ? found.sounds.length + " hasil ditampilkan dari " + found.totalResults + " suara."
@@ -205,7 +217,8 @@ export function SoundzaAssetPicker({
 
   async function addSound(sound: SoundzaSound, selectedSearchId = searchId, selectedSlot = targetSlot, keyOverride = ""): Promise<boolean> {
     const key = keyOverride || getKey();
-    if (!key || !selectedSearchId || importingId) return false;
+    const resolvedSearchId = sound.searchId || selectedSearchId;
+    if (!key || !resolvedSearchId || importingId) return false;
     setImportingId(sound.id);
     setError("");
     setStatus("Mengunduh satu file terpilih dan menyimpannya ke pustaka privat...");
@@ -217,7 +230,7 @@ export function SoundzaAssetPicker({
           "Content-Type": "application/json",
           Accept: "application/json",
         },
-        body: JSON.stringify({ soundId: sound.id, searchId: selectedSearchId, targetSlot: selectedSlot || null }),
+        body: JSON.stringify({ soundId: sound.id, searchId: resolvedSearchId, targetSlot: selectedSlot || null }),
       });
       const payload = await response.json() as {
         stored?: boolean; alreadyExists?: boolean; assetId?: string;
@@ -241,6 +254,9 @@ export function SoundzaAssetPicker({
       setStatus(selectedSlot
         ? (payload.alreadyExists ? "Aset sudah ada; cue berhasil diikat." : "Aset disimpan dan langsung diikat ke cue.")
         : (payload.alreadyExists ? "Suara ini sudah ada di pustaka privat." : "Berhasil menyimpan suara ke pustaka privat."));
+      setActiveCueId("");
+      if (previewAudioRef.current) { previewAudioRef.current.pause(); previewAudioRef.current = null; }
+      setPreviewingId("");
       return true;
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Impor suara Soundza gagal.");
@@ -290,6 +306,59 @@ export function SoundzaAssetPicker({
     setAutoBindingScope("");
   }
 
+  async function loadMoreAutoGroup(group: AutoSearchGroup) {
+    if (group.loading || !group.hasMore) return;
+    const key = getKey();
+    if (!key) return;
+    setAutoGroups(current => current.map(item => item.cueId === group.cueId ? { ...item, loading: true, error: "" } : item));
+    try {
+      const found = await requestSounds(key, group, group.page + 1);
+      setAutoGroups(current => current.map(item => item.cueId === group.cueId ? {
+        ...item, searchId: found.searchId || item.searchId,
+        sounds: [...item.sounds, ...found.sounds.map(sound => ({ ...sound, searchId: found.searchId }))],
+        totalResults: found.totalResults, page: found.page, hasMore: found.page * 3 < found.totalResults, loading: false, error: "",
+      } : item));
+      setVisibleCounts(current => ({ ...current, [group.cueId]: (current[group.cueId] || 3) + 3 }));
+    } catch (reason) {
+      setAutoGroups(current => current.map(item => item.cueId === group.cueId ? { ...item, loading: false, error: reason instanceof Error ? reason.message : "Gagal memuat hasil berikutnya." } : item));
+    }
+  }
+
+  async function searchCueManually(group: AutoSearchGroup) {
+    const q = (manualCueQueries[group.cueId] || "").trim();
+    if (q.length < 2 || group.loading) return;
+    const key = getKey();
+    if (!key) return;
+    setAutoGroups(current => current.map(item => item.cueId === group.cueId ? { ...item, loading: true, error: "" } : item));
+    try {
+      const found = await requestSounds(key, { query: { ...group.query, q } }, 1);
+      setAutoGroups(current => current.map(item => item.cueId === group.cueId ? {
+        ...item, searchId: found.searchId, query: { ...item.query, q }, sounds: found.sounds.map(sound => ({ ...sound, searchId: found.searchId })),
+        totalResults: found.totalResults, page: found.page, hasMore: found.page * 3 < found.totalResults, loading: false, error: "",
+      } : item));
+      setVisibleCounts(current => ({ ...current, [group.cueId]: 3 }));
+    } catch (reason) {
+      setAutoGroups(current => current.map(item => item.cueId === group.cueId ? { ...item, loading: false, error: reason instanceof Error ? reason.message : "Pencarian manual gagal." } : item));
+    }
+  }
+
+  function togglePreview(sound: SoundzaSound) {
+    if (!sound.previewUrl) return;
+    if (previewingId === sound.id && previewAudioRef.current) {
+      previewAudioRef.current.pause();
+      previewAudioRef.current = null;
+      setPreviewingId("");
+      return;
+    }
+    if (previewAudioRef.current) previewAudioRef.current.pause();
+    const audio = new Audio(sound.previewUrl);
+    previewAudioRef.current = audio;
+    setPreviewingId(sound.id);
+    audio.onended = () => { setPreviewingId(""); previewAudioRef.current = null; };
+    audio.onerror = () => { setPreviewingId(""); previewAudioRef.current = null; setError("Preview suara tidak dapat diputar."); };
+    void audio.play().catch(() => { setPreviewingId(""); previewAudioRef.current = null; setError("Browser tidak dapat memutar preview suara ini."); });
+  }
+
   const autoSceneIds = Array.from(new Set(autoGroups.map(group => group.sceneId))).sort((a, b) => a - b);
   const autoReadyCount = autoGroups.filter(group => !group.loading && !group.error && group.searchId && group.sounds.length > 0).length;
 
@@ -328,36 +397,51 @@ export function SoundzaAssetPicker({
             </button>
           </div>
           <p className="soundza-auto-note">Hasil dikelompokkan sesuai Scene, Shot, dan cue asal. Tombol pilihan akan menyimpan aset sekaligus mengikatnya ke slot yang benar.</p>
-          {autoGroups.map(group => (
-            <article className="soundza-auto-group" key={group.cueId}>
-              <header>
-                <div>
-                  <strong>Scene {group.sceneId} · Shot {group.shotId} — {group.label}</strong>
-                  <small>{group.query.q} · {group.query.type === "ambience" ? "Ambience" : "SFX"} · {group.query.fit_seconds.toFixed(1)} dtk</small>
-                </div>
-                <span>{group.loading ? "Mencari..." : group.error ? "Perlu dicoba lagi" : group.sounds.length + " hasil"}</span>
-              </header>
-              {group.loading && <p className="soundza-status">Sedang mencari suara yang cocok di Soundza...</p>}
-              {group.error && <p className="soundza-error" role="alert">{group.error}</p>}
-              {!group.loading && !group.error && group.sounds.length === 0 && <p className="soundza-status">Belum ada hasil yang cocok untuk cue ini.</p>}
-              {group.sounds.map(sound => (
-                <div className="soundza-auto-result" key={sound.id}>
-                  <div>
-                    <strong>{sound.title}</strong>
-                    <small>{sound.type === "ambience" ? "Ambience" : "SFX"}{sound.durationSec != null ? " · " + sound.durationSec.toFixed(1) + " detik" : ""}{sound.fileExtension ? " · " + sound.fileExtension.toUpperCase() : ""}</small>
-                    {sound.description && <p>{sound.description}</p>}
-                    {sound.previewUrl && <audio controls preload="none" src={sound.previewUrl}>Browser tidak mendukung preview audio.</audio>}
-                  </div>
-                  <button type="button" onClick={() => void addSound(sound, group.searchId, group.slotKey)} disabled={Boolean(importingId) || !group.searchId}>
-                    {importingId === sound.id ? "Menyimpan..." : "Pilih & Ikat"}
-                  </button>
-                </div>
-              ))}
-            </article>
-          ))}
+          {autoGroups.map(group => {
+            const expanded = activeCueId === group.cueId;
+            const visible = visibleCounts[group.cueId] || 3;
+            const boundTitle = slots.find(slot => slot.key === group.slotKey);
+            return (
+              <article className={"soundza-auto-group" + (expanded ? " is-open" : "")} key={group.cueId}>
+                <button type="button" className="soundza-auto-trigger" aria-expanded={expanded} onClick={() => setActiveCueId(current => current === group.cueId ? "" : group.cueId)}>
+                  <span className="soundza-auto-trigger-copy">
+                    <strong>Scene {group.sceneId} · Shot {group.shotId} — {group.label}</strong>
+                    <small>{group.query.q} · {group.query.type === "ambience" ? "Ambience" : "SFX"} · {group.query.fit_seconds.toFixed(1)} dtk</small>
+                    {group.slotKey && slots.find(slot => slot.key === group.slotKey)?.label && <em>Slot: {slots.find(slot => slot.key === group.slotKey)?.label}</em>}
+                  </span>
+                  <span className="soundza-auto-trigger-meta">{group.loading ? "Mencari..." : group.error ? "Perlu dicoba lagi" : group.sounds.length ? group.sounds.length + " kandidat" : "Belum dicari"} <b>{expanded ? "−" : "+"}</b></span>
+                </button>
+                {expanded && <div className="soundza-auto-drawer">
+                  {group.loading && <p className="soundza-status">Sedang mencari suara...</p>}
+                  {group.error && <p className="soundza-error" role="alert">{group.error}</p>}
+                  {!group.loading && !group.error && group.sounds.length === 0 && <p className="soundza-status">Belum ada hasil. Cari dengan kata kunci lain.</p>}
+                  {group.sounds.slice(0, visible).map(sound => (
+                    <div className="soundza-auto-result" key={sound.id}>
+                      <button type="button" className="soundza-mini-play" aria-label={(previewingId === sound.id ? "Jeda " : "Putar ") + sound.title} onClick={() => togglePreview(sound)} disabled={!sound.previewUrl}>{previewingId === sound.id ? "Ⅱ" : "▶"}</button>
+                      <div className="soundza-auto-result-copy">
+                        <strong>{sound.title}</strong>
+                        <small>{sound.durationSec != null ? sound.durationSec.toFixed(1) + "s" : "Durasi —"} · {sound.fileExtension?.toUpperCase() || "Audio"}</small>
+                      </div>
+                      <button type="button" className="soundza-auto-bind" onClick={() => void addSound(sound, sound.searchId || group.searchId, group.slotKey)} disabled={Boolean(importingId) || !group.searchId}>
+                        {importingId === sound.id ? "..." : "Pilih & Ikat"}
+                      </button>
+                    </div>
+                  ))}
+                  {group.hasMore && <button type="button" className="soundza-load-more" onClick={() => void loadMoreAutoGroup(group)} disabled={group.loading}>Lihat 3 lainnya</button>}
+                  <form className="soundza-cue-manual-search" onSubmit={event => { event.preventDefault(); void searchCueManually(group); }}>
+                    <input value={manualCueQueries[group.cueId] ?? ""} onChange={event => setManualCueQueries(current => ({ ...current, [group.cueId]: event.target.value }))} placeholder="Cari suara lain untuk cue ini..." />
+                    <button type="submit" disabled={group.loading || (manualCueQueries[group.cueId] || "").trim().length < 2}>Cari / Ganti</button>
+                  </form>
+                </div>}
+              </article>
+            );
+          })}
+
         </div>
       )}
 
+      <details className="soundza-manual-library">
+        <summary>Pencarian manual &amp; simpan ke pustaka</summary>
       <div className="soundza-type-tabs" role="group" aria-label="Jenis suara">
         <button type="button" className={type === "sound_effect" ? "is-active" : ""} aria-pressed={type === "sound_effect"} onClick={() => setType("sound_effect")}>SFX</button>
         <button type="button" className={type === "music" ? "is-active" : ""} aria-pressed={type === "music"} onClick={() => setType("music")}>Musik / BGM</button>
@@ -385,7 +469,7 @@ export function SoundzaAssetPicker({
                   <small>{sound.type === "sound_effect" ? "SFX" : sound.type === "music" ? "BGM" : "Ambience"}{sound.durationSec != null ? " · " + sound.durationSec.toFixed(1) + " detik" : ""}{sound.fileExtension ? " · " + sound.fileExtension.toUpperCase() : ""}</small>
                   {sound.description && <p>{sound.description}</p>}
                   {sound.tags.length > 0 && <span>{sound.tags.slice(0, 7).join(" · ")}</span>}
-                  {sound.previewUrl ? <audio controls preload="none" src={sound.previewUrl}>Browser tidak mendukung preview audio.</audio> : <small>Preview belum tersedia untuk suara ini.</small>}
+                  {sound.previewUrl ? <button type="button" className="soundza-mini-play" onClick={() => togglePreview(sound)}>{previewingId === sound.id ? "Ⅱ" : "▶"}</button> : <small>Preview belum tersedia untuk suara ini.</small>}
                 </div>
                 <div className="soundza-result-action">
                   <button type="button" onClick={() => void addSound(sound)} disabled={Boolean(importingId)}>{importingId === sound.id ? "Menyimpan..." : targetSlot ? "Tambahkan & Ikat" : "Simpan ke Pustaka"}</button>
@@ -398,6 +482,7 @@ export function SoundzaAssetPicker({
         </>
       )}
       <small className="soundza-picker-footnote">Suara mengikuti Soundza Standard License. File pilihan disimpan privat untuk proyek ini; tidak dibagikan sebagai file lepas. <a href="https://soundza.com/license" target="_blank" rel="noreferrer">Baca lisensi</a>.</small>
+      </details>
     </section>
   );
 }
