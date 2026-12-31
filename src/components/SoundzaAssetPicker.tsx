@@ -386,7 +386,9 @@ export function SoundzaAssetPicker({
               Cari ulang semua cue
             </button>
           </div>
-          <div className="soundza-auto-bulk-actions">
+          <details className="soundza-auto-bulk">
+            <summary>Aksi cepat · pasang otomatis per Scene</summary>
+            <div className="soundza-auto-bulk-actions">
             {!studioKey.trim() && <button type="button" className="back-home" onClick={() => void runAutoSearches(autoSearches, true)} disabled={autoGroups.some(group => group.loading) || Boolean(autoBindingScope)}>
               Hubungkan akses Studio &amp; cari cue
             </button>}
@@ -400,7 +402,8 @@ export function SoundzaAssetPicker({
             <button type="button" className="button-primary" onClick={() => void autoBindGroups(autoGroups, "Semua Scene")} disabled={!autoReadyCount || Boolean(autoBindingScope) || Boolean(importingId)}>
               {autoBindingScope === "Semua Scene" ? "Memasang Semua Scene..." : "Pasang Semua Scene (" + autoReadyCount + ")"}
             </button>
-          </div>
+            </div>
+          </details>
           <p className="soundza-auto-note">Hasil dikelompokkan sesuai Scene, Shot, dan cue asal. Tombol pilihan akan menyimpan aset sekaligus mengikatnya ke slot yang benar.</p>
           {autoGroups.map(group => {
             const expanded = activeCueId === group.cueId;
