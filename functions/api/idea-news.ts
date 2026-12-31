@@ -1,6 +1,10 @@
 import { XMLParser, XMLValidator } from "fast-xml-parser";
 import { buildSmartNewsQuery, isTrendNewsMatch, type TokConnectTrendItem } from "../lib/trendQueryExtractor";
-interface Env { UNESCO_API_KEY?: string; THEMEALDB_API_KEY?: string }
+interface Env {
+  UNESCO_API_KEY?: string;
+  THEMEALDB_API_KEY?: string;
+  AI?: { run: (model: string, input: Record<string, unknown>) => Promise<any> };
+}
 type Feed = { source: string; url: string; broad?: boolean };
 type FetchBudget = { remaining: number };
 const LEGACY_CATEGORY: Record<string, string> = {
@@ -475,6 +479,57 @@ function parseFeed(xml: string, feed: Feed) {
 function json(data:unknown,status=200):Response {
  return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store, max-age=0","CDN-Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 }
+
+function fallbackSearchTopic(headline: string): string {
+ const cleaned = headline
+  .replace(/\s+[|–—-]\s+[^|–—-]{2,80}$/u, "")
+  .replace(/\[[^\]]*\]|\([^)]*\)/g, " ")
+  .replace(/[^\p{L}\p{N}\s'-]/gu, " ")
+  .replace(/\s+/g, " ").trim();
+ const words = cleaned.split(" ").filter(Boolean);
+ return words.slice(0, Math.min(6, Math.max(3, words.length))).join(" ");
+}
+function isValidSearchTopic(value: unknown): value is string {
+ if (typeof value !== "string") return false;
+ const words = value.trim().split(/\s+/).filter(Boolean);
+ return words.length >= 3 && words.length <= 6 && value.length <= 90 &&
+  !/[.!?]/.test(value) && !/^bagaimana|^cara\s/i.test(value.trim());
+}
+async function summarizeNewsTopics(items: Array<{ title: string; source: string }>, env: Env): Promise<Array<{ searchTopic: string; trendLabel: string }>> {
+ const fallback = items.map(item => ({ searchTopic: fallbackSearchTopic(item.title), trendLabel: "Sorotan Berita" }));
+ if (!env.AI || !items.length) return fallback;
+ try {
+  const result = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
+   messages: [
+    { role: "system", content: [
+     "Kamu adalah editor topik berita untuk kreator Indonesia.",
+     "Ringkas setiap judul berita nyata menjadi frasa topik 3–6 kata, seperti 'pembaruan xrp', 'gamis lebaran 2027', atau 'AI tolak klaim asuransi'.",
+     "Jangan ubah kejadian, entitas, angka, lokasi, atau makna. Jangan ubah menjadi pertanyaan atau how-to.",
+     "Jangan menambahkan fakta, popularitas, atau klaim tren yang tidak ada pada judul.",
+     "Pertahankan indeks input. Keluarkan JSON saja: { items: [{ index: 0, searchTopic: '...', trendLabel: 'Sorotan Berita' }] }"
+    ].join("\n") },
+    { role: "user", content: JSON.stringify(items.map((item,index)=>({index,title:item.title,source:item.source}))) }
+   ],
+   temperature: 0.1,
+   max_tokens: Math.min(1400, 120 + items.length * 90)
+  });
+  const raw = String(result?.response || result?.result?.response || "");
+  const start = raw.indexOf("{"), end = raw.lastIndexOf("}");
+  if (start < 0 || end <= start) return fallback;
+  const parsed = JSON.parse(raw.slice(start,end+1));
+  if (!Array.isArray(parsed?.items)) return fallback;
+  const mapped = new Map<number,string>();
+  for (const entry of parsed.items) {
+   if (Number.isInteger(entry?.index) && entry.index >= 0 && entry.index < items.length && isValidSearchTopic(entry.searchTopic)) {
+    mapped.set(entry.index, entry.searchTopic.trim().replace(/\s+/g," "));
+   }
+  }
+  return fallback.map((item,index)=>({...item,searchTopic:mapped.get(index)||item.searchTopic}));
+ } catch {
+  return fallback;
+ }
+}
+
 export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
  const url=new URL(request.url),category=(url.searchParams.get("category")||"").toLowerCase(),focus=normalizeText(url.searchParams.get("q")||""),trendContext=(url.searchParams.get("trend")||"").slice(0,6000),trendTopics:string[]=[];
  let trendItems: TokConnectTrendItem[] = [];
@@ -546,9 +601,19 @@ export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
     const ageHours = (Date.now() - Date.parse(item.publishedAt)) / 3600000;
     return Number.isFinite(ageHours) && ageHours >= -3 && ageHours <= 168 && (hasTrendQuery ? isTrendNewsMatch(item.title + " " + item.summary, smartNewsQuery) : relevance(item, category).relevant);
    }).length;
-   if (sevenDayMatches < 3 && evergreenCategories.has(category)) {
+   if (sevenDayMatches < 3) {
+    const broadCategoryQuery = categoryQuery[category] || category;
+    if (normalizeText(broadCategoryQuery) !== normalizeText(smartNewsQuery)) {
+     await runGoogleNewsFallback("7d", broadCategoryQuery);
+    }
+   }
+   const refreshedSevenDayMatches = allItems.filter(item => {
+    const ageHours = (Date.now() - Date.parse(item.publishedAt)) / 3600000;
+    return Number.isFinite(ageHours) && ageHours >= -3 && ageHours <= 168 && relevance(item, category).relevant;
+   }).length;
+   if (refreshedSevenDayMatches < 3 && evergreenCategories.has(category)) {
     allow30DayArchive = true;
-    await runGoogleNewsFallback("30d");
+    await runGoogleNewsFallback("30d", categoryQuery[category] || category);
    }
   } catch (error) { failedSources.push("Google News RSS fallback" + (error instanceof Error ? ": " + error.message : ": gagal")); }
  }
@@ -574,7 +639,8 @@ export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
  const fresh=unique.filter(item=>item.ageHours<=48).sort((a,b)=>a.ageHours-b.ageHours||b.publisherScore-a.publisherScore||b.relevanceScore-a.relevanceScore);
  const archive=unique.filter(item=>item.ageHours>48).sort((a,b)=>a.ageHours-b.ageHours||b.publisherScore-a.publisherScore||b.relevanceScore-a.relevanceScore);
  const selected=fresh.length>=3?fresh.slice(0,7):[...fresh,...archive.slice(0,Math.max(0,7-fresh.length))].slice(0,7);
- const news=selected.map(item=>({...item, freshnessLabel:item.freshnessTier==="fresh"?"Terbaru · ≤48 jam":item.ageHours<=168?"Arsip terbaru · 2–7 hari":"Referensi evergreen · ≤30 hari"}));
+ const topicLabels = await summarizeNewsTopics(selected.map(item=>({title:item.title,source:item.source})), env);
+ const news=selected.map((item,index)=>({...item, searchTopic:topicLabels[index]?.searchTopic || fallbackSearchTopic(item.title), trendLabel:topicLabels[index]?.trendLabel || "Sorotan Berita", originalHeadline:item.title, freshnessLabel:item.freshnessTier==="fresh"?"Terbaru · ≤48 jam":item.ageHours<=168?"Arsip terbaru · 2–7 hari":"Referensi evergreen · ≤30 hari"}));
  const sourcesSucceeded=good.filter(result=>result.value.items.length>0).map(result=>result.value.source);
  if (category === "makanan-minuman" && !env.THEMEALDB_API_KEY) apiDiscovery.diagnostics.push("TheMealDB: belum diaktifkan; perlu API key produksi dan pemeriksaan lisensi.");
  if (category === "tarian" && !env.UNESCO_API_KEY) apiDiscovery.diagnostics.push("UNESCO DataHub: belum diaktifkan; perlu API key untuk akses API.");
