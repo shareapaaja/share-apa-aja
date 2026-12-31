@@ -427,6 +427,14 @@ function termMatches(text:string,term:string):boolean {
  const normalizedText=" "+normalizeText(text)+" ", normalizedTerm=normalizeText(term);
  return normalizedText.includes(" "+normalizedTerm+" ");
 }
+function headlineSimilarity(a: string, b: string): number {
+ const left = new Set(normalizeText(a).split(" ").filter(token => token.length > 2));
+ const right = new Set(normalizeText(b).split(" ").filter(token => token.length > 2));
+ if (!left.size || !right.size) return 0;
+ let intersection = 0;
+ for (const token of left) if (right.has(token)) intersection++;
+ return intersection / (left.size + right.size - intersection);
+}
 function publisherTrust(source:string):number {
  const name=source.toLocaleLowerCase("id-ID");
  if(name.includes("antara")||name.includes("bbc")||name.includes("cna")||name.includes("nasa")||name.includes("sciencedaily")||name.includes("phys.org")||name.includes("scientific american")||name.includes("mongabay")||name.includes("nature")||name.includes("npr")||name.includes("reuters")||name.includes("associated press")||name.includes("kff health")||name.includes("stat news")||name.includes("deepmind")||name.includes("berkeley")||name.includes("mit news"))return 4;
@@ -628,13 +636,22 @@ export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
    freshnessTier:freshnessHours<=48?"fresh":freshnessHours<=168?"archive": "evergreen",relevant};
  }).filter(item=>item.relevant&&Number.isFinite(item.ageHours)&&item.ageHours>=-3&&item.ageHours<=(allow30DayArchive?720:168))
  .filter(item=>!focus||normalizeText(item.title+" "+item.summary).includes(focus));
- const seenUrls=new Set<string>(),seenTitles=new Set<string>();
- const unique=candidates.filter(item=>{
+ const seenUrls=new Set<string>();
+ const unique: typeof candidates = [];
+ for (const item of candidates) {
   const canonical=item.url.toLowerCase().replace(/[?#].*$/,"").replace(/\/$/,"");
-  const title=normalizeText(item.title);
-  if(seenUrls.has(canonical)||seenTitles.has(title))return false;
-  seenUrls.add(canonical);seenTitles.add(title);return true;
- });
+  if (seenUrls.has(canonical)) continue;
+  const duplicate = unique.find(existing => headlineSimilarity(existing.title,item.title) >= 0.82);
+  if (duplicate) {
+   const names = (duplicate as typeof duplicate & { alsoReportedBy?: string[] }).alsoReportedBy || [];
+   if (item.source && item.source !== duplicate.source && !names.includes(item.source)) {
+    (duplicate as typeof duplicate & { alsoReportedBy?: string[] }).alsoReportedBy = [...names,item.source].slice(0,5);
+   }
+   continue;
+  }
+  seenUrls.add(canonical);
+  unique.push(item);
+ }
  const apiDiscovery=await discoverApiIdeas(category, env, fetchBudget, []);
  const fresh=unique.filter(item=>item.ageHours<=48).sort((a,b)=>a.ageHours-b.ageHours||b.publisherScore-a.publisherScore||b.relevanceScore-a.relevanceScore);
  const archive=unique.filter(item=>item.ageHours>48).sort((a,b)=>a.ageHours-b.ageHours||b.publisherScore-a.publisherScore||b.relevanceScore-a.relevanceScore);
