@@ -2287,7 +2287,9 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
           {phase5Blueprint && <div className="director-phase5-mixer">
             <div className="director-column-heading"><span className="eyebrow">STEP 5B · DERIVED AUDIO MIX</span><strong>{phase5MixAssetId ? "MIX TERSIMPAN" : "AUDIO MIXER"}</strong></div>
             <p>Ambil aset master dari pustaka privat, tempatkan SFX relatif terhadap awal VO scene, dan ducking BGM mengikuti aktivitas VO. Hasil akhir disimpan sebagai satu file WAV agar Canva menerima satu track audio.</p>
-            <div className="director-phase5-library-upload">
+            <details className="director-phase5-library-upload">
+              <summary>＋ Tambah aset master manual ke pustaka</summary>
+              <div className="director-phase5-library-upload-fields">
               <strong>Tambah aset master ke pustaka privat</strong>
               <label className="field-label">Kategori aset
                 <select value={phase5LibraryUploadCategory} onChange={event => { const category = event.target.value as "sfx"|"bgm"|"vfx"; setPhase5LibraryUploadCategory(category); setPhase5LibraryUploadGain(category === "bgm" ? "0.25" : category === "sfx" ? "0.85" : "1"); }} disabled={isUploadingPhase5LibraryAsset}>
@@ -2318,7 +2320,8 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
               <label className="field-label"><span><input type="checkbox" checked={phase5LibraryUploadAiGenerated} onChange={event => setPhase5LibraryUploadAiGenerated(event.target.checked)} disabled={isUploadingPhase5LibraryAsset} /> Aset ini dibuat menggunakan AI</span></label>
               <button className="button-primary" type="button" onClick={() => void uploadPhase5LibraryAsset()} disabled={isUploadingPhase5LibraryAsset || !phase5LibraryUploadFile || !phase5LibraryUploadTitle.trim() || !phase5LibraryUploadSlug.trim() || !phase5LibraryUploadLicense.trim()}>{isUploadingPhase5LibraryAsset ? "Mengunggah aset master..." : "Simpan ke Pustaka Supabase"}</button>
               <small>File privat maksimal 25 MB. Isi lisensi/sumber agar aset tidak tercatat tanpa asal-usul yang jelas.</small>
-            </div>
+              </div>
+            </details>
             <button className="back-home" type="button" onClick={() => void loadPhase5Library()} disabled={isLoadingPhase5Library}>{isLoadingPhase5Library ? "Memuat pustaka..." : phase5LibraryAssets.length ? "Perbarui Pustaka Aset" : "Muat Pustaka Aset"}</button>
             <small>{phase5LibraryAssets.length} aset aktif · {phase5LibraryAssets.filter(asset => asset.category === "sfx").length} SFX · {phase5LibraryAssets.filter(asset => asset.category === "bgm").length} BGM · {phase5LibraryAssets.filter(asset => asset.category === "vfx").length} VFX</small>
             <button className="back-home" type="button" onClick={() => void rerunPhase5AutoMatches()} disabled={!phase5LibraryAssets.length || isRenderingPhase5Mix || isSavingPhase5}>Cocokkan Ulang Otomatis dari Tags</button>
@@ -2329,6 +2332,20 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
                 .filter(([slot]) => slot.startsWith("sfx-"))
                 .map(([, assetId]) => phase5LibraryAssets.find(asset => asset.id === assetId)?.metadata.soundzaSoundId)
                 .filter((value): value is string => typeof value === "string" && Boolean(value))}
+              cueControls={Object.fromEntries(phase5Blueprint.sfx.map((cue, index) => {
+                const key = "sfx-" + index;
+                const sceneIndex = (audioTimeline || []).findIndex(item => item.sceneId === cue.sceneId);
+                const scene = (audioTimeline || [])[sceneIndex];
+                const sceneStart = (audioTimeline || []).slice(0, Math.max(0, sceneIndex)).reduce((sum, item) => sum + Math.round((item.audioDurationSec || 0) * 1000) + phase5SceneGapMs, 0);
+                const selected = phase5LibraryAssets.find(asset => asset.id === phase5AssetSelection[key]);
+                return [key, {
+                  offsetMs: phase5CueEdits[key]?.offsetMs ?? Math.max(0, Math.round(cue.startSec * 1000 - sceneStart)),
+                  maxOffsetMs: Math.max(0, Math.round((scene?.audioDurationSec || 0) * 1000) - Math.round(cue.durationSec * 1000)),
+                  volume: phase5CueEdits[key]?.volume ?? cue.volume,
+                  selectedTitle: selected?.title || "",
+                }];
+              }))}
+              onCueChange={(key, patch) => void updatePhase5Sfx(key, patch)}
               onStudioKeyChange={setPhase5StudioUploadKey}
               slots={phase5Blueprint ? [
                 ...(phase5Blueprint.bgm.length ? [{key:"bgm-0",label:"BGM Global · "+phase5Blueprint.bgm[0].name,category:"bgm" as const}] : []),
