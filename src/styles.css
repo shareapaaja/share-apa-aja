@@ -1728,3 +1728,15 @@ button:focus-visible,a:focus-visible,input:focus-visible{
 .soundza-auto-bulk[open]>summary:after{content:"−"}
 .soundza-auto-bulk .soundza-auto-bulk-actions{display:flex;flex-wrap:wrap;gap:7px;padding-top:9px}
 .soundza-auto-bulk .soundza-auto-bulk-actions button{min-height:34px;padding:7px 10px;font-size:10px}
+
+.news-original-headline {
+  margin: 0.45rem 0 0.85rem;
+  color: var(--muted, #777);
+  font-size: 0.82rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.news-idea-card h3 {
+  letter-spacing: -0.015em;
+  text-transform: none;
+}
