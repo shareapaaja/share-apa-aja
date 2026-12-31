@@ -626,12 +626,40 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
   async function directScenes() {
     if (isDirecting || isGeneratingAll || !script.trim()) return;
     setIsDirecting(true); setError(""); setApproved(false);
-    try {      const response = await fetch("/api/audio-director", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ script, ideaTitle: idea.title, category, narrativeStyle, creativeDirection: idea.creativeDirection || null, preferredGender: preferredGender === "male" || preferredGender === "female" ? preferredGender : "auto", voiceSelection }) });
-      const payload = await response.json() as { scenes?: VoiceScene[]; error?: string; integrityVerified?: boolean };
-      if (!response.ok || !Array.isArray(payload.scenes) || !payload.scenes.length || !payload.integrityVerified) throw new Error(payload.error || "AI Audio Director belum menghasilkan pemecahan scene yang valid.");
+    const requestId = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `scene-${Date.now()}`;
+    const requestBody = JSON.stringify({ script, ideaTitle: idea.title, category, narrativeStyle, creativeDirection: idea.creativeDirection || null, preferredGender: preferredGender === "male" || preferredGender === "female" ? preferredGender : "auto", voiceSelection });
+    try {
+      let response: Response | null = null;
+      let lastNetworkError: unknown = null;
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const controller = new AbortController();
+        const timeout = window.setTimeout(() => controller.abort(), 90000);
+        try {
+          response = await fetch("/api/audio-director", { method: "POST", headers: { "content-type": "application/json", "x-request-id": requestId }, body: requestBody, signal: controller.signal });
+          window.clearTimeout(timeout);
+          break;
+        } catch (networkError) {
+          window.clearTimeout(timeout);
+          if (networkError instanceof DOMException && networkError.name === "AbortError") throw new Error(`Permintaan pembagian scene melewati batas 90 detik. Naskah tetap aman. ID diagnostik: ${requestId}`);
+          lastNetworkError = networkError;
+          if (attempt === 0) {
+            setError("Koneksi terputus. Mencoba ulang pembagian scene satu kali…");
+            await new Promise(resolve => window.setTimeout(resolve, 1200));
+            continue;
+          }
+        }
+      }
+      if (!response) throw new Error(`Tidak berhasil terhubung ke AI Audio Director setelah satu kali percobaan ulang. Periksa koneksi lalu coba lagi. ID diagnostik: ${requestId}. ${lastNetworkError instanceof Error ? lastNetworkError.message : ""}`);
+      const raw = await response.text();
+      let payload: { scenes?: VoiceScene[]; error?: string; integrityVerified?: boolean; diagnosticId?: string } = {};
+      try { payload = raw ? JSON.parse(raw) : {}; } catch { throw new Error(`Server mengirim respons yang tidak dapat dibaca (HTTP ${response.status}). ID diagnostik: ${response.headers.get("x-request-id") || requestId}`); }
+      if (!response.ok || !Array.isArray(payload.scenes) || !payload.scenes.length || !payload.integrityVerified) throw new Error(`${payload.error || `AI Audio Director gagal (HTTP ${response.status}).`} ID diagnostik: ${payload.diagnosticId || response.headers.get("x-request-id") || requestId}`);
       setScenes(payload.scenes.map(scene => ({ ...scene, status: "pending", reviewAcknowledged: false })));
       setBatchProgress({ completed: 0, total: payload.scenes.length, failed: 0 });
-    } catch (reason) { setError(reason instanceof Error ? reason.message : "Gagal menganalisis naskah."); }    finally { setIsDirecting(false); }  }
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Gagal menganalisis naskah. Naskah tetap tersimpan; silakan coba lagi.");
+    } finally { setIsDirecting(false); }
+  }
 
   async function waitWithCountdown(seconds: number, reason: string): Promise<void> {
     const total = Math.max(1, Math.min(180, Math.ceil(seconds)));
