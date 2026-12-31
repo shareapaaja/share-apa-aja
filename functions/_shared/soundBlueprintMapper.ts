@@ -404,7 +404,7 @@ export function buildHybridBlueprintFromGemma(params: {
           : clamp(rawTrigger, shot.startSec, shot.endSec - 0.1);
       const rawDuration = finite(rawCue.durationSec, 0.8);
       const duration = role === "ambient"
-        ? clamp(rawDuration, Math.min(0.1, remaining), Math.min(60, remaining))
+        ? remaining
         : role === "foley" || role === "accent"
           ? clamp(rawDuration, Math.min(0.3, shot.endSec - trigger), Math.min(1.5, shot.endSec - trigger))
           : clamp(rawDuration, 0.1, Math.min(12, shot.endSec - trigger));
@@ -412,9 +412,9 @@ export function buildHybridBlueprintFromGemma(params: {
       if (usedCueIds.has(cueId)) cueId = "sfx_" + shot.shotId + "_" + (index + 1);
       if (usedCueIds.has(cueId)) return [];
       usedCueIds.add(cueId);
-      const queryType: SoundzaType = rawCue.soundzaQuery?.type === "ambience" ? "ambience" : "sound_effect";
+      const queryType: SoundzaType = role === "ambient" ? "ambience" : "sound_effect";
       const mood = allowed(rawCue.soundzaQuery?.mood, VALID_MOODS, "cinematic");
-      const goodFor = allowed(rawCue.soundzaQuery?.good_for, VALID_GOOD_FOR, "transition");
+      const goodFor = allowed(rawCue.soundzaQuery?.good_for, VALID_GOOD_FOR, role === "ambient" ? "background_bed" : role === "transition" ? "transition" : "impact_on_beat");
       const query = normalizeSoundzaQuery(rawCue.soundzaQuery, {
         q: "soft air whoosh",
         type: queryType,
@@ -430,7 +430,7 @@ export function buildHybridBlueprintFromGemma(params: {
         triggerAtSec: round2(trigger),
         durationSec: round2(duration),
         volume: round2(role === "ambient" ? clamp(finite(rawCue.volume, 0.2), 0.15, 0.25) : role === "foley" || role === "accent" ? clamp(finite(rawCue.volume, 0.5), 0.4, 0.6) : clamp(finite(rawCue.volume, 0.35), 0.15, 0.8)),
-        timingReason: cleanText(rawCue.timingReason, role === "ambient" ? "Ambience dimulai bersama shot dan mengisi suasana." : role === "transition" ? "Pre-roll 0,25 detik sebelum cut di akhir shot." : "Waktu aksi divalidasi dalam batas shot; periksa sumber timestamp pada naskah atau visual.", 240),
+        timingReason: role === "ambient" ? "Ambience dimulai bersama shot dan mengisi suasana sepanjang shot." : role === "transition" ? "Pre-roll 0,25 detik sebelum cut di akhir shot." : cleanText(rawCue.timingReason, "Waktu aksi divalidasi dalam batas shot; periksa sumber timestamp pada naskah atau visual.", 200) + (Math.abs(rawTrigger - trigger) > 0.02 ? " Backend menggeser cue ke batas shot terdekat." : ""),
         soundzaQuery: query,
         ...(rawCue.aiFallbackPrompt ? { aiFallbackPrompt: cleanText(rawCue.aiFallbackPrompt, "", 80) } : {})
       }];
