@@ -179,6 +179,30 @@ function estimateSfxOffsetMs(
   return Math.min(maxOffset, Math.max(0, Math.round(ratio * voDurationMs)));
 }
 
+function assetSearchText(asset: LibraryAssetItem): string {
+  return normalize([asset.title, asset.slug, ...(asset.tags || [])].join(" "));
+}
+
+function isAmbientAsset(asset: LibraryAssetItem): boolean {
+  return /\\b(ambient|ambience|atmosphere|room tone|background bed|crowd|traffic|rain|wind|forest|birds|ocean|waves|drone|machine hum)\\b/.test(assetSearchText(asset));
+}
+
+function isTransitionAsset(asset: LibraryAssetItem): boolean {
+  return /\\b(whoosh|swoosh|riser|sweep|swipe|transition)\\b/.test(assetSearchText(asset));
+}
+
+function isRoleCompatible(asset: LibraryAssetItem, role: string): boolean {
+  const normalizedRole = normalize(role);
+  if (["ambient", "ambience", "room tone", "background bed"].includes(normalizedRole)) return isAmbientAsset(asset);
+  if (normalizedRole === "transition") return isTransitionAsset(asset);
+  // Never put a bed/ambience into a one-shot click, impact, accent, or foley slot.
+  if (isAmbientAsset(asset) || isTransitionAsset(asset)) return false;
+  const text = assetSearchText(asset);
+  if (/click|button|switch|tap|ui/.test(normalizedRole)) return /\\b(click|button|switch|tap|mouse|keyboard|interface|ui)\\b/.test(text);
+  if (/impact|hit|boom/.test(normalizedRole)) return /\\b(impact|hit|boom|thud|slam|crash)\\b/.test(text);
+  return true;
+}
+
 function rankPool(pool: LibraryAssetItem[], weights: Map<string, number>) {
   return pool
     .map(asset => scoreAsset(asset, weights))
@@ -216,8 +240,9 @@ export function autoMatchProductionAssets(
     for (let index = 0; index < targetCount; index += 1) {
       const role = (scene.sfxRoles?.[index] || "accent").toLowerCase();
       const reusableAtmosphere = ["ambient", "ambience", "room_tone", "background_bed"].includes(role);
-      const unusedAccent = rankedSfx.find(item => !usedAccentAssetIds.has(item.asset.id));
-      const candidate = reusableAtmosphere ? rankedSfx[0] : unusedAccent || rankedSfx[0];
+      const roleRankedSfx = rankedSfx.filter(item => isRoleCompatible(item.asset, role));
+      const unusedAccent = roleRankedSfx.find(item => !usedAccentAssetIds.has(item.asset.id));
+      const candidate = reusableAtmosphere ? roleRankedSfx[0] : unusedAccent;
       if (!candidate) break;
 
       const matchedTags = candidate.matchedTags;
