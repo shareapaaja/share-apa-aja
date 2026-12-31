@@ -149,7 +149,7 @@ export const onRequestPost:PagesFunction<Env>=async({request,env})=>{
   if(typeof timestampPayload.audio_base64!=="string"||!timestampPayload.audio_base64)throw new Error("ElevenLabs tidak mengembalikan audio_base64 untuk Scene "+scene.sceneId+".");
   const audioBuffer=decodeBase64Audio(timestampPayload.audio_base64);
   if(!audioBuffer.byteLength)throw new Error("ElevenLabs mengembalikan audio kosong untuk Scene "+scene.sceneId+".");
-  const wordTimings=extractWordTimings(timestampPayload.alignment || timestampPayload.normalized_alignment);
+  const originalAlignmentTimings=extractWordTimings(timestampPayload.alignment);\n  const wordTimings=originalAlignmentTimings.length?originalAlignmentTimings:extractWordTimings(timestampPayload.normalized_alignment);
   const durationMeasurement=measureMp3Duration(audioBuffer);
   const audioDurationSec=durationMeasurement.duration;
   const sceneDurationSec=audioDurationSec;
