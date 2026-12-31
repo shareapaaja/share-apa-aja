@@ -185,6 +185,7 @@ function fallbackDirection(category:string,style:string,role:string,emotion:stri
  return base+" "+(ROLE_GUIDANCE[role]||ROLE_GUIDANCE.explanation)+". Emotion: "+emotion+". Speak naturally in Indonesian.";
 }
 export const onRequestPost: PagesFunction<Env> = async ({request,env}) => {
+ const requestId=(request.headers.get("x-request-id")||"").slice(0,80)||crypto.randomUUID();
  const origin=request.headers.get("Origin");if(origin&&new URL(origin).host!==new URL(request.url).host)return json({error:"Origin tidak diizinkan."},403);
  if(!env.AI)return json({error:"Workers AI belum tersedia pada Preview."},503);
  let body:any;try{body=await request.json()}catch{return json({error:"JSON permintaan tidak valid."},400)}
@@ -271,8 +272,8 @@ Setiap scene maksimal dua kalimat. Satu sentenceDirections untuk setiap kalimat 
   const result=await env.AI.run(MODEL,{messages:[{role:"system",content:systemPrompt},{role:"user",content:"Buat rencana audio untuk naskah ini. Pertahankan sourceText persis.\n"+JSON.stringify({ideaTitle:clean(body.ideaTitle,250),scenes:sourceScenes})}],max_tokens:5000,temperature:0.15,response_format:{type:"json_object"},chat_template_kwargs:{enable_thinking:false}});
   const candidate=typeof result?.response==="string"?result.response:typeof result?.choices?.[0]?.message?.content==="string"?result.choices[0].message.content:"";
   parsed=parseModelObject(candidate);
- }catch{parsed=null;parseFallback=true;}
- if(parseFallback)return json({error:"AI Audio Director gagal menghasilkan JSON yang valid. Belum ada scene yang dibuat agar teks fonetik tidak ditebak atau diproses dengan fallback.",deterministicFallback:true},502);
+ }catch(error){parsed=null;parseFallback=true;const detail=error instanceof Error?error.message:String(error);console.error("[audio-director] inference_failed",JSON.stringify({requestId,name:error instanceof Error?error.name:"UnknownError",message:detail.slice(0,500)}));}
+ if(parseFallback)return json({error:"AI Audio Director gagal menghasilkan JSON yang valid. Belum ada scene yang dibuat agar teks fonetik tidak ditebak atau diproses dengan fallback.",deterministicFallback:true,diagnosticId:requestId},502);
  const modelScenes=Array.isArray(parsed?.scenes)?parsed.scenes:[];
  if(modelScenes.length!==sourceScenes.length)return json({error:"Jumlah scene dari Gemma tidak cocok dengan pembagian naskah. Silakan analisis ulang; audio belum dibuat.",deterministicFallback:false},502);
  for(const source of sourceScenes){
