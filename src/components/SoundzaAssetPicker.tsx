@@ -39,18 +39,29 @@ type ImportedAsset = {
   targetSlot: string | null;
 };
 
+function soundRelevanceScore(sound: SoundzaSound, query: string): number {
+  const tokens = query.toLocaleLowerCase("en").split(/[^a-z0-9]+/).filter(token =>
+    token.length > 2 && !["the", "and", "for", "with", "from", "sound", "effect", "audio"].includes(token)
+  );
+  if (!tokens.length) return 0;
+  const haystack = [sound.title, sound.description, ...sound.tags].join(" ").toLocaleLowerCase("en");
+  return tokens.reduce((score, token) => score + (haystack.includes(token) ? (sound.title.toLocaleLowerCase("en").includes(token) ? 3 : 1) : 0), 0);
+}
+
 export function SoundzaAssetPicker({
   studioKey,
   onStudioKeyChange,
   onImported,
   slots,
   autoSearches = [],
+  usedSoundzaIds = [],
 }: {
   studioKey: string;
   onStudioKeyChange: (value: string) => void;
   onImported: (key: string, slot: string, asset: ImportedAsset) => void | Promise<void>;
   slots: BindingSlot[];
   autoSearches?: AutoSearchSuggestion[];
+  usedSoundzaIds?: string[];
 }) {
   const [query, setQuery] = useState("");
   const [type, setType] = useState<SearchType>("sound_effect");
@@ -149,9 +160,19 @@ export function SoundzaAssetPicker({
   }
 
   useEffect(() => {
-    if (autoSearches.length) void runAutoSearches(autoSearches);
-    else setAutoGroups([]);
-    // autoSearches is memoized by the parent from the current blueprint.
+    if (!autoSearches.length) {
+      setAutoGroups([]);
+      return;
+    }
+    if (studioKey.trim()) {
+      void runAutoSearches(autoSearches);
+      return;
+    }
+    setAutoGroups(autoSearches.map(item => ({
+      ...item, searchId: "", sounds: [], totalResults: 0, loading: false,
+      error: "Hubungkan akses Studio untuk mulai mencari aset Soundza.",
+    })));
+    // Do not open a browser prompt from an effect; mobile browsers can block it.
   }, [autoSearches, studioKey]);
 
   async function searchSounds(event?: FormEvent) {
@@ -243,12 +264,29 @@ export function SoundzaAssetPicker({
     setError("");
     let succeeded = 0;
     let failed = 0;
+    let skippedDuplicateOrWeak = 0;
+    const used = new Set(usedSoundzaIds.map(id => id.trim()).filter(Boolean));
     for (const group of ready) {
-      const ok = await addSound(group.sounds[0], group.searchId, group.slotKey, key);
-      if (ok) succeeded++;
-      else failed++;
+      const ranked = group.sounds
+        .filter(sound => sound.type === group.query.type || sound.type == null)
+        .map(sound => ({ sound, score: soundRelevanceScore(sound, group.query.q) }))
+        .sort((a, b) => b.score - a.score);
+      const candidate = ranked.find(item => item.score > 0 && !used.has(item.sound.id));
+      if (!candidate) {
+        skippedDuplicateOrWeak++;
+        continue;
+      }
+      const ok = await addSound(candidate.sound, group.searchId, group.slotKey, key);
+      if (ok) {
+        succeeded++;
+        used.add(candidate.sound.id);
+      } else {
+        failed++;
+      }
     }
-    setStatus("Pemasangan " + scope + " selesai: " + succeeded + " cue berhasil diikat" + (failed ? ", " + failed + " cue gagal dan dapat dicoba ulang." : "."));
+    setStatus("Pemasangan " + scope + " selesai: " + succeeded + " cue berhasil diikat" +
+      (failed ? ", " + failed + " gagal" : "") +
+      (skippedDuplicateOrWeak ? ", " + skippedDuplicateOrWeak + " dilewati karena kandidat kurang relevan atau duplikat" : "") + ".");
     setAutoBindingScope("");
   }
 
@@ -275,6 +313,9 @@ export function SoundzaAssetPicker({
             </button>
           </div>
           <div className="soundza-auto-bulk-actions">
+            {!studioKey.trim() && <button type="button" className="back-home" onClick={() => void runAutoSearches(autoSearches, true)} disabled={autoGroups.some(group => group.loading) || Boolean(autoBindingScope)}>
+              Hubungkan akses Studio &amp; cari cue
+            </button>}
             {autoSceneIds.map(sceneId => {
               const sceneGroups = autoGroups.filter(group => group.sceneId === sceneId);
               const readyCount = sceneGroups.filter(group => !group.loading && !group.error && group.searchId && group.sounds.length > 0).length;
