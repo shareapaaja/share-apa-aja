@@ -277,11 +277,6 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
     const trendTask = fetch(`/api/idea-trends?category=${encodeURIComponent(selectedCategory.slug)}`, { cache: "no-store" })
       .then(async response => { const type = response.headers.get("content-type") || ""; if (!type.includes("application/json")) { const body = (await response.text()).slice(0, 160); throw new Error(`Endpoint tren tidak mengembalikan JSON (HTTP ${response.status}). ${body.startsWith("<") ? "Server mengirim HTML, bukan data API." : ""}`); } const payload = await response.json(); if (!response.ok) throw new Error(payload.error || "Sumber tren TikTok sedang tidak tersedia."); return payload; });
     const trendResult = await trendTask.then(value => ({ status: "fulfilled" as const, value })).catch(reason => ({ status: "rejected" as const, reason }));
-    const trendContext = trendResult.status === "fulfilled"
-      ? (trendResult.value.ideas || []).filter((item: any) => item.score >= 30)
-          .filter((item: any) => !focus || (item.title + " " + item.hook + " " + item.summary + " " + item.hashtag + " " + item.trendDescription + " " + (item.sampleCaptions || []).join(" ")).toLocaleLowerCase("id-ID").includes(focus))
-          .slice(0, 3).map((item: any) => ({ hashtag: item.hashtag || "", description: String(item.trendDescription || "").slice(0,350), sampleCaptions: (item.sampleCaptions || []).slice(0,2).map((caption: string) => String(caption).slice(0,120)), categoryLabel: item.categoryLabel || selectedCategory.name }))
-      : [];
     const newsTask = fetch(`/api/idea-news?category=${encodeURIComponent(selectedCategory.slug)}`, { cache: "no-store" })
       .then(async response => { const type = response.headers.get("content-type") || ""; if (!type.includes("application/json")) { const body = (await response.text()).slice(0, 160); throw new Error(`Endpoint berita tidak mengembalikan JSON (HTTP ${response.status}). ${body.startsWith("<") ? "Server mengirim HTML, bukan data API." : ""}`); } const payload = await response.json(); if (!response.ok) throw new Error(payload.error || "Sumber berita sedang tidak tersedia."); return payload; });
     const [newsResult] = await Promise.allSettled([newsTask]);
