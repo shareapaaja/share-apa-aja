@@ -215,14 +215,14 @@ export async function onRequestGet({ request }: { request: Request }): Promise<R
       const angle = legacyAngle || inferAngle(item.name, category, extraTerms);
       return angle ? toIdea(item, angle, asOf, trendPeriod, feed, now) : null;
     }).filter((idea): idea is NonNullable<typeof idea> => idea !== null);
-    const primaryIdeas = toCandidate().filter(idea => idea.score >= 60).sort((a,b) => b.score-a.score);
+    const primaryIdeas = toCandidate().filter(idea => idea.score >= 30).sort((a,b) => b.score-a.score);
     let ideas = primaryIdeas.slice(0,5);
     let fallbackUsed = false;
     if (ideas.length < 3) {
       fallbackUsed = true;
       const existing = new Set(ideas.map(idea => idea.id));
       const fallbackIdeas = toCandidate(CATEGORY_SYNONYMS[category] || [])
-        .filter(idea => !existing.has(idea.id) && idea.score >= 45)
+        .filter(idea => !existing.has(idea.id) && idea.score >= 30)
         .sort((a,b) => b.score-a.score)
         .map(idea => ({ ...idea, trendLevel: "Tren Berkembang" as const }));
       ideas = [...ideas, ...fallbackIdeas].slice(0,5);
@@ -236,8 +236,8 @@ export async function onRequestGet({ request }: { request: Request }): Promise<R
       fetchedAt: now.toISOString(),
       sourceSnapshot: feed.retrievedOn,
       trendDataAsOf: feed.hashtagsAsOf,
-      threshold: 60,
-      fallbackThreshold: 45,
+      threshold: 30,
+      fallbackThreshold: 30,
       fallbackUsed,
       ideas,
     }, { headers: { "Cache-Control": "public, max-age=300", "Access-Control-Allow-Origin": "*" } });
