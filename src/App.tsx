@@ -824,7 +824,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
       {error && <div className="voice-error" role="alert" style={{ whiteSpace: "pre-line" }}>{error}</div>}
       {scenes.length > 0 && <>
         <section className="voice-action-panel voice-tts-panel voice-render-card"><div><span className="eyebrow">STEP 3B · ELEVENLABS TTS</span><h2>Generate seluruh voice-over</h2><p>Satu tombol menjalankan antrean otomatis satu per satu dengan jeda 10 detik antar-scene. Jika ElevenLabs mengirim HTTP 429, sistem mengikuti waktu retry dari server lalu mencoba ulang scene yang sama. Scene yang sudah berhasil tidak dibuat ulang. Model: eleven_v3. Voice Router mencocokkan mood narasi dengan suara Indonesia; arahan ekspresif memakai audio tags. Model v3 mendukung pengaturan stability, tetapi tidak mendukung speed, speaker boost, atau SSML break; jeda antar-scene tetap diatur pada timeline.</p></div></section>
-        <section className="voice-summary voice-metrics"><div><strong>{scenes.length}</strong><span>SCENE</span></div><div><strong>{scenes.filter(scene => Boolean(scene.storageAssetId)).length}/{scenes.length}</strong><span>TERSIMPAN</span></div><div><strong>{totalAudio.toFixed(2)}s</strong><span>DURASI VO</span></div></section>
+        <section className="voice-summary voice-metrics"><div><strong>{scenes.length}</strong><span>SCENE</span></div><div><strong>{scenes.filter(scene => Boolean(scene.storageAssetId)).length}/{scenes.length}</strong><span>TERSIMPAN</span></div><div><strong>{totalAudio.toFixed(2)}s</strong><span>DURASI VO</span></div></section>\n        <small className="voice-alignment-status">{scenes.filter(scene => scene.alignmentStatus === "available").length}/{scenes.length} scene memiliki timestamp kata aktual dari ElevenLabs untuk sinkronisasi SFX dan subtitle. Scene tanpa alignment akan memakai estimasi.</small>
         <section className="voice-batch-actions voice-sticky-actions voice-control-dock">
           <button className="button-primary" onClick={generateAllVo} disabled={isBusy || audioGeneratedReady}>{isGeneratingAll ? "Sedang generate semua VO..." : audioGeneratedReady ? "Semua VO berhasil dibuat ✓" : scenes.some(scene => scene.audioDataUrl) ? "Lanjutkan Generate VO yang belum selesai" : "Generate Semua VO ♫"}</button>
           {audioGeneratedReady && <div className="voice-storage-batch">
@@ -2088,6 +2088,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         voiceId: scene.voiceId,
         assetStatus: scene.storageAssetId ? "stored_in_supabase" : "asset_required",
         storageAssetId: scene.storageAssetId || null,
+        wordTimingSource: scene.alignmentStatus === "available" ? "elevenlabs_character_alignment" : "unavailable",
         wordTimings: (scene.wordTimings || []).map(item => ({ word: item.word, startSec: Number((startSec + item.startSec).toFixed(3)), endSec: Number((startSec + item.endSec).toFixed(3)) }))
       };
     });
