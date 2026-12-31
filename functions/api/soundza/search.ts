@@ -49,6 +49,8 @@ export const onRequestGet: PagesFunction<SoundzaEnv> = async ({ request, env }) 
   const type = (incoming.searchParams.get("type") || "sound_effect").toLowerCase();
   const pageValue = Number(incoming.searchParams.get("page") || 1);
   const page = Number.isFinite(pageValue) ? Math.max(1, Math.min(10, Math.floor(pageValue))) : 1;
+  const perPageValue = Number(incoming.searchParams.get("per_page") || 3);
+  const perPage = Number.isFinite(perPageValue) ? Math.max(1, Math.min(3, Math.floor(perPageValue))) : 3;
 
   if (q.length < 2) return productionAssetJson({ error: "Masukkan kata pencarian minimal 2 karakter." }, 400);
   if (!TYPES.has(type)) return productionAssetJson({ error: "Jenis pencarian Soundza tidak valid." }, 400);
@@ -74,7 +76,7 @@ export const onRequestGet: PagesFunction<SoundzaEnv> = async ({ request, env }) 
     fitSeconds = Math.round(parsed * 100) / 100;
   }
 
-  const query = new URLSearchParams({ q, type, page: String(page), per_page: "20" });
+  const query = new URLSearchParams({ q, type, page: String(page), per_page: String(perPage) });
   if (mood) query.set("mood", mood);
   if (goodFor) query.set("good_for", goodFor);
   if (loopInput !== null) query.set("loop_seamless", loopInput);
