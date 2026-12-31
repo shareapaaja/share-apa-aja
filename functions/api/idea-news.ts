@@ -1,5 +1,5 @@
 import { XMLParser, XMLValidator } from "fast-xml-parser";
-import { buildSmartNewsQuery, isTrendNewsMatch, type TokConnectTrendItem } from "../lib/trendQueryExtractor";
+import type { TokConnectTrendItem } from "../lib/trendQueryExtractor";
 interface Env {
   UNESCO_API_KEY?: string;
   THEMEALDB_API_KEY?: string;
@@ -539,19 +539,7 @@ async function summarizeNewsTopics(items: Array<{ title: string; source: string 
 }
 
 export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
- const url=new URL(request.url),category=(url.searchParams.get("category")||"").toLowerCase(),focus=normalizeText(url.searchParams.get("q")||""),trendContext=(url.searchParams.get("trend")||"").slice(0,6000),trendTopics:string[]=[];
- let trendItems: TokConnectTrendItem[] = [];
- try {
-  const parsed = JSON.parse(trendContext);
-  if (Array.isArray(parsed)) trendItems = parsed.slice(0, 5).filter((item:any) => item && typeof item === "object").map((item:any) => ({
-   hashtag: typeof item.hashtag === "string" ? item.hashtag.slice(0,120) : "",
-   description: typeof item.description === "string" ? item.description.slice(0,700) : "",
-   sampleCaptions: Array.isArray(item.sampleCaptions) ? item.sampleCaptions.filter((value:any)=>typeof value==="string").slice(0,5).map((value:string)=>value.slice(0,240)) : [],
-   categoryLabel: typeof item.categoryLabel === "string" ? item.categoryLabel.slice(0,80) : category
-  })).filter(item => item.hashtag || item.description || item.sampleCaptions?.length);
- } catch { /* Older clients may still send legacy title/hook text; do not treat template copy as trend context. */ }
- const smartNewsQuery = trendItems.map(item => buildSmartNewsQuery(item)).filter(Boolean).slice(0,3).join(" ");
- const hasTrendQuery = Boolean(smartNewsQuery.trim());
+ const url=new URL(request.url),category=(url.searchParams.get("category")||"").toLowerCase(),focus=normalizeText(url.searchParams.get("q")||"");
  const legacyCategory=LEGACY_CATEGORY[category] || category;
  const feeds=FEEDS[legacyCategory];
  if(!feeds)return json({category,error:"Unsupported category",news:[]},400);
@@ -591,7 +579,7 @@ export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
   "seni-kreatif":"seni kreatif desain seniman", "tarian":"tarian dance koreografi budaya"
  };
  const runGoogleNewsFallback = async (windowLabel: "7d" | "30d", overrideQuery = "") => {
-  const query = overrideQuery || smartNewsQuery || categoryQuery[category] || category;
+  const query = overrideQuery || categoryQuery[category] || category;
   const searchUrl = "https://news.google.com/rss/search?q=" + encodeURIComponent(query + " when:" + windowLabel) + "&hl=id&gl=ID&ceid=ID:id";
   const { response } = await fetchPublicUrl(searchUrl,{headers:{Accept:"application/rss+xml, application/xml;q=0.9,*/*;q=0.5","User-Agent":"ShareApaAjaStudio/1.0"},signal:AbortSignal.timeout(7000)}, fetchBudget);
   if (!response.ok) { await response.body?.cancel(); throw new Error("HTTP " + response.status); }
@@ -601,17 +589,17 @@ export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
   allItems.push(...items);
   return items;
  };
- if (usableCategoryItems < 3 || hasTrendQuery) {
+ if (usableCategoryItems < 3) {
   googleNewsFallbackUsed = true;
   try {
    await runGoogleNewsFallback("7d");
    const sevenDayMatches = allItems.filter(item => {
     const ageHours = (Date.now() - Date.parse(item.publishedAt)) / 3600000;
-    return Number.isFinite(ageHours) && ageHours >= -3 && ageHours <= 168 && (hasTrendQuery ? isTrendNewsMatch(item.title + " " + item.summary, smartNewsQuery) : relevance(item, category).relevant);
+    return Number.isFinite(ageHours) && ageHours >= -3 && ageHours <= 168 && (relevance(item, category).relevant);
    }).length;
    if (sevenDayMatches < 3) {
     const broadCategoryQuery = categoryQuery[category] || category;
-    if (normalizeText(broadCategoryQuery) !== normalizeText(smartNewsQuery)) {
+    if (Boolean(broadCategoryQuery)) {
      await runGoogleNewsFallback("7d", broadCategoryQuery);
     }
    }
@@ -630,9 +618,8 @@ export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
   const match=relevance(item,KEYWORDS[category] ? category : legacyCategory),trust=publisherTrust(item.source),date=Date.parse(item.publishedAt);
   const ageHours=Number.isFinite(date)?(now-date)/3600000:Infinity;
   const freshnessHours=Math.max(0,ageHours);
-  const contextMatch = hasTrendQuery && isTrendNewsMatch(item.title+" "+item.summary, smartNewsQuery);
-  const relevant = hasTrendQuery ? contextMatch : match.relevant;
-  return {...item,relevanceScore:match.score,matchedTerms:hasTrendQuery ? [] : match.matches,publisherScore:trust,ageHours:freshnessHours,ageDays:Number.isFinite(freshnessHours)?Math.round(freshnessHours/24*10)/10:null,
+  const relevant = match.relevant;
+  return {...item,relevanceScore:match.score,matchedTerms:match.matches,publisherScore:trust,ageHours:freshnessHours,ageDays:Number.isFinite(freshnessHours)?Math.round(freshnessHours/24*10)/10:null,
    freshnessTier:freshnessHours<=48?"fresh":freshnessHours<=168?"archive": "evergreen",relevant};
  }).filter(item=>item.relevant&&Number.isFinite(item.ageHours)&&item.ageHours>=-3&&item.ageHours<=(allow30DayArchive?720:168))
  .filter(item=>!focus||normalizeText(item.title+" "+item.summary).includes(focus));
@@ -661,5 +648,5 @@ export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
  const sourcesSucceeded=good.filter(result=>result.value.items.length>0).map(result=>result.value.source);
  if (category === "makanan-minuman" && !env.THEMEALDB_API_KEY) apiDiscovery.diagnostics.push("TheMealDB: belum diaktifkan; perlu API key produksi dan pemeriksaan lisensi.");
  if (category === "tarian" && !env.UNESCO_API_KEY) apiDiscovery.diagnostics.push("UNESCO DataHub: belum diaktifkan; perlu API key untuk akses API.");
- return json({category,fetchedAt,googleNewsFallbackUsed,smartNewsQuery,trendContextUsed:hasTrendQuery,evergreenFallbackUsed:allow30DayArchive&&unique.some(item=>item.ageHours>168),apiSources:apiDiscovery.diagnostics,apiIdeas:apiDiscovery.ideas,subrequestsRemaining:fetchBudget.remaining,directoryFeedsDiscovered:directoryFeeds.length,sourcesAttempted:selectedFeeds.length,sourcesSucceeded,failedSources,sourceCount:good.length,rawItems:allItems.length,matchedItems:unique.length,freshCount:fresh.length,archiveCount:archive.length,newsCount:news.length,maxResults:7,freshnessPolicy:allow30DayArchive?"Prioritas 48 jam; cadangan 2–7 hari; topik edukasi/evergreen dapat memakai referensi relevan hingga 30 hari.":"Prioritas 48 jam; cadangan maksimal 7 hari. Artikel tidak relevan atau tanpa tanggal valid dikecualikan.",news});
+ return json({category,fetchedAt,googleNewsFallbackUsed,trendContextUsed:false,evergreenFallbackUsed:allow30DayArchive&&unique.some(item=>item.ageHours>168),apiSources:apiDiscovery.diagnostics,apiIdeas:apiDiscovery.ideas,subrequestsRemaining:fetchBudget.remaining,directoryFeedsDiscovered:directoryFeeds.length,sourcesAttempted:selectedFeeds.length,sourcesSucceeded,failedSources,sourceCount:good.length,rawItems:allItems.length,matchedItems:unique.length,freshCount:fresh.length,archiveCount:archive.length,newsCount:news.length,maxResults:7,freshnessPolicy:allow30DayArchive?"Prioritas 48 jam; cadangan 2–7 hari; topik edukasi/evergreen dapat memakai referensi relevan hingga 30 hari.":"Prioritas 48 jam; cadangan maksimal 7 hari. Artikel tidak relevan atau tanpa tanggal valid dikecualikan.",news});
 };
