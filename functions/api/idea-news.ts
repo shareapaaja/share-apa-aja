@@ -590,8 +590,8 @@ export const onRequestGet: PagesFunction<Env> = async ({request, env}) => {
   "olahraga":"olahraga atlet sport", "perjalanan":"perjalanan wisata geografi budaya",
   "seni-kreatif":"seni kreatif desain seniman", "tarian":"tarian dance koreografi budaya"
  };
- const runGoogleNewsFallback = async (windowLabel: "7d" | "30d") => {
-  const query = smartNewsQuery || categoryQuery[category] || category;
+ const runGoogleNewsFallback = async (windowLabel: "7d" | "30d", overrideQuery = "") => {
+  const query = overrideQuery || smartNewsQuery || categoryQuery[category] || category;
   const searchUrl = "https://news.google.com/rss/search?q=" + encodeURIComponent(query + " when:" + windowLabel) + "&hl=id&gl=ID&ceid=ID:id";
   const { response } = await fetchPublicUrl(searchUrl,{headers:{Accept:"application/rss+xml, application/xml;q=0.9,*/*;q=0.5","User-Agent":"ShareApaAjaStudio/1.0"},signal:AbortSignal.timeout(7000)}, fetchBudget);
   if (!response.ok) { await response.body?.cancel(); throw new Error("HTTP " + response.status); }
