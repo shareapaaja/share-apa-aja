@@ -147,7 +147,7 @@ export function SoundzaAssetPicker({
     if (!force && lastAutoRunKey.current === runKey) return;
     lastAutoRunKey.current = runKey;
     setAutoGroups(items.map(item => ({
-      ...item, searchId: "", sounds: [], totalResults: 0, loading: true, error: "",
+      ...item, searchId: "", sounds: [], totalResults: 0, page: 0, hasMore: false, loading: true, error: "",
     })));
 
     const results = new Array<AutoSearchGroup>(items.length);
