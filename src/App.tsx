@@ -544,7 +544,7 @@ function StoryEngine({ idea, initialRecord, onBack, onHome, onLibrary, onVoice }
 
 
 
-type VoiceScene = { tone?: "hook" | "warning" | "story" | "cta"; recommendedStability?: number; recommendedStyle?: number; sceneId: number; sentenceCount: number; role: string; displayText: string; ttsText: string; voiceName: string; voiceId: string; fallbackCandidateId?: string; usedFallbackVoice?: boolean; fallbackReason?: string; mainVoiceId: string; mainVoiceName: string; altVoiceId: string; altVoiceName: string; voiceSelection?: "main" | "alternate"; emotion: string; deliveryStyle: string; voice_direction: string; narrativeRole?: string; speakingRate: number; pitch: string; pauseAfterSec: number; needsReview?: boolean; reviewNotes?: string[]; reviewAcknowledged?: boolean; durationMethod?: string; sentenceDirections?: Array<{ sourceText: string; text: string; voice_direction?: string; deliveryStyle?: string; emotion?: string; speakingRate?: number; pitch?: string }>; appliedVoiceSettings?: { stability: number; profile: string }; audioDataUrl?: string; audioDurationSec?: number; sceneDurationSec?: number; storageAssetId?: string; status?: string; errorMessage?: string };
+type VoiceScene = { tone?: "hook" | "warning" | "story" | "cta"; recommendedStability?: number; recommendedStyle?: number; sceneId: number; sentenceCount: number; role: string; displayText: string; ttsText: string; voiceName: string; voiceId: string; fallbackCandidateId?: string; usedFallbackVoice?: boolean; fallbackReason?: string; mainVoiceId: string; mainVoiceName: string; altVoiceId: string; altVoiceName: string; voiceSelection?: "main" | "alternate"; emotion: string; deliveryStyle: string; voice_direction: string; narrativeRole?: string; speakingRate: number; pitch: string; pauseAfterSec: number; needsReview?: boolean; reviewNotes?: string[]; reviewAcknowledged?: boolean; durationMethod?: string; sentenceDirections?: Array<{ sourceText: string; text: string; voice_direction?: string; deliveryStyle?: string; emotion?: string; speakingRate?: number; pitch?: string }>; appliedVoiceSettings?: { stability: number; profile: string }; wordTimings?: Array<{word:string;startSec:number;endSec:number}>; alignmentStatus?: "available"|"unavailable"; alignmentMethod?: string; audioDataUrl?: string; audioDurationSec?: number; sceneDurationSec?: number; storageAssetId?: string; status?: string; errorMessage?: string };
 function formatDuration(seconds: number): string {
   const safe = Math.max(0, Math.round(seconds));
   const minutes = Math.floor(safe / 60);
@@ -682,7 +682,7 @@ function VoiceEngine({ script, duration, idea, category, narrativeStyle, onBack,
               speakingRate: scene.speakingRate, pitch: scene.pitch, sentenceDirections: scene.sentenceDirections
             }] })
           });
-          const payload = await response.json() as { scenes?: Array<{ sceneId: number; audioDataUrl: string; audioDurationSec: number; sceneDurationSec: number; usedFallbackVoice?: boolean; fallbackReason?: string; voiceId?: string; voiceName?: string; appliedVoiceSettings?: { stability: number; profile: string } }>; error?: string };
+          const payload = await response.json() as { scenes?: Array<{ sceneId: number; audioDataUrl: string; audioDurationSec: number; sceneDurationSec: number; usedFallbackVoice?: boolean; fallbackReason?: string; voiceId?: string; voiceName?: string; appliedVoiceSettings?: { stability: number; profile: string }; wordTimings?: Array<{word:string;startSec:number;endSec:number}>; alignmentStatus?:"available"|"unavailable"; alignmentMethod?:string }>; error?: string };
           if (!response.ok || !Array.isArray(payload.scenes) || !payload.scenes.length) {
             throw new Error(payload.error || `ElevenLabs TTS belum berhasil membuat audio untuk Scene ${sceneId}.`);
           }
@@ -904,8 +904,8 @@ type VisualProject = {
   scenes: VisualScene[];
 };
 type Phase5SoundzaQuery = { q:string; type:"music"|"sound_effect"|"ambience"; mood:string; good_for?:string; loop_seamless?:boolean; fit_seconds:number };
-type Phase5Cue = { effectId:string; name:string; sceneId:number|null; shotId:string|null; startSec:number; endSec:number; durationSec:number; volume:number; intensity:number; reason:string; soundzaQuery?:Phase5SoundzaQuery; swellVolume?:number; preset?:string; cueId?:string; role?:string };
-type Phase5HybridShot = { shotId:string; sceneId:number; startSec:number; endSec:number; visualOverlay:{preset:string;intensity:number}; visualContext?:{composition:string;lighting:string;cameraMovement:string;imagePrompt:string;videoPrompt:string}; phase5Guidance?:VisualShot["phase5Guidance"]; sfxCues:Array<{cueId:string;effectId:string;role:string;triggerAtSec:number;durationSec:number;volume:number;soundzaQuery:Phase5SoundzaQuery;aiFallbackPrompt?:string}> };
+type Phase5Cue = { effectId:string; name:string; sceneId:number|null; shotId:string|null; startSec:number; endSec:number; durationSec:number; volume:number; intensity:number; reason:string; timingReason?:string; soundzaQuery?:Phase5SoundzaQuery; swellVolume?:number; preset?:string; cueId?:string; role?:string };
+type Phase5HybridShot = { shotId:string; sceneId:number; startSec:number; endSec:number; visualOverlay:{preset:string;intensity:number}; visualContext?:{composition:string;lighting:string;cameraMovement:string;imagePrompt:string;videoPrompt:string}; phase5Guidance?:VisualShot["phase5Guidance"]; sfxCues:Array<{cueId:string;effectId:string;role:string;triggerAtSec:number;durationSec:number;volume:number;timingReason?:string;soundzaQuery:Phase5SoundzaQuery;aiFallbackPrompt?:string}> };
 type Phase5BoundAsset = { assetId:string; storagePath:string; storageBucket:string; soundzaId:string; title:string; category:"sfx"|"bgm"|"vfx" };
 type Phase5LibraryAsset = { id:string; category:"sfx"|"bgm"|"vfx"; slug:string; title:string; tags:string[]; mimeType:string; durationMs:number; fileSizeBytes:number; defaultGain:number; metadata:Record<string,unknown>; signedUrl:string; expiresAt:string };
 type Phase5Blueprint = { schema:string; schemaVersion:"2.0-hybrid"; projectId:string; summary:string; timelineEndSec:number; bgmGlobal:{id:string;effectId:string;label:string;baseVolume:number;swellVolume:number;musicDirection?:string;emotionalArc?:Array<{sceneId:number;emotion:string;intensity:number;direction:string}>;soundzaQuery:Phase5SoundzaQuery}; shotTimeline:Phase5HybridShot[]; bgm:Phase5Cue[]; sfx:Phase5Cue[]; visualEffects:Phase5Cue[]; reviewNotes:string[]; catalogNotice:string; validation:{inputScenes:number;inputShots:number;acceptedCueCount:number;rejectedUnknownEffectNames:boolean;timingSource:"phase4_storyboard_plus_actual_vo"} };
@@ -1966,7 +1966,8 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         emotion: scene.emotion,
         deliveryStyle: scene.deliveryStyle,
         voiceDirection: scene.voice_direction,
-        narrativeRole: scene.narrativeRole
+        narrativeRole: scene.narrativeRole,
+        wordTimings: Array.isArray(scene.wordTimings) ? scene.wordTimings : []
       }));
       const shots = project.scenes.flatMap(scene => (scene.shots || []).map(shot => ({
         shotId: shot.shotId,
@@ -2085,7 +2086,8 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         voiceName: scene.voiceName,
         voiceId: scene.voiceId,
         assetStatus: scene.storageAssetId ? "stored_in_supabase" : "asset_required",
-        storageAssetId: scene.storageAssetId || null
+        storageAssetId: scene.storageAssetId || null,
+        wordTimings: (scene.wordTimings || []).map(item => ({ word: item.word, startSec: Number((startSec + item.startSec).toFixed(3)), endSec: Number((startSec + item.endSec).toFixed(3)) }))
       };
     });
     const sceneStart = new Map(voiceTracks.map(item => [item.sceneId, item.startSec]));
