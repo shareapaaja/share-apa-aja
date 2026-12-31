@@ -12,6 +12,8 @@ interface Env {
 
 const MODEL = "@cf/google/gemma-4-26b-a4b-it";
 
+type WordTiming = { word: string; startSec: number; endSec: number };
+
 type Scene = {
   sceneId: number;
   displayText: string;
@@ -20,6 +22,7 @@ type Scene = {
   deliveryStyle?: string;
   voiceDirection?: string;
   narrativeRole?: string;
+  wordTimings?: WordTiming[];
 };
 
 type ShotInput = {
@@ -240,7 +243,14 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     emotion: cleanText(raw?.emotion, 120),
     deliveryStyle: cleanText(raw?.deliveryStyle, 120),
     voiceDirection: cleanText(raw?.voiceDirection, 500),
-    narrativeRole: cleanText(raw?.narrativeRole, 120)
+    narrativeRole: cleanText(raw?.narrativeRole, 120),
+    wordTimings: (Array.isArray(raw?.wordTimings) ? raw.wordTimings : []).slice(0, 1200).flatMap((item: any) => {
+      const word = cleanText(item?.word, 60);
+      const startSec = finite(item?.startSec);
+      const endSec = finite(item?.endSec);
+      if (!word || startSec === null || endSec === null || startSec < 0 || endSec < startSec || endSec > (finite(raw?.audioDurationSec) ?? 0) + 0.25) return [];
+      return [{ word, startSec: round3(startSec), endSec: round3(endSec) }];
+    }).sort((a: WordTiming, b: WordTiming) => a.startSec - b.startSec)
   }));
   const shots: ShotInput[] = body.shots.map((raw: any) => ({
     shotId: raw?.shotId,
@@ -280,7 +290,15 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       emotion: scene.emotion || "",
       deliveryStyle: scene.deliveryStyle || "",
       voiceDirection: scene.voiceDirection || "",
-      narrativeRole: scene.narrativeRole || ""
+      narrativeRole: scene.narrativeRole || "",
+      sceneStartSec: canonicalTimeline.phase4Shots.find(shot => shot.sceneId === scene.sceneId)?.startSec ?? 0,
+      wordTimings: (scene.wordTimings || []).map(item => ({
+        word: item.word,
+        startSec: item.startSec,
+        endSec: item.endSec,
+        globalStartSec: round3((canonicalTimeline.phase4Shots.find(shot => shot.sceneId === scene.sceneId)?.startSec ?? 0) + item.startSec),
+        globalEndSec: round3((canonicalTimeline.phase4Shots.find(shot => shot.sceneId === scene.sceneId)?.startSec ?? 0) + item.endSec)
+      }))
     })),
     authoritativeShotTimeline: canonicalTimeline.phase4Shots.map(shot => ({
       sceneId: shot.sceneId,
@@ -310,7 +328,7 @@ PRESET VISUAL OVERLAY YANG DIIZINKAN: vfx_film_grain, vfx_vignette_dark, vfx_red
 ATURAN WAJIB:
 - Kembalikan tepat satu objek JSON tanpa markdown.
 - Satu BGM global untuk seluruh video pada bgmGlobal. Pilih effectId dari KATALOG BGM. Sertakan label, baseVolume (0.08–0.25), swellVolume (0.25–0.55), dan soundzaQuery {q,mood}. Query BGM harus instrumental tanpa vokal; backend akan menambahkan type=music, vocals=none melalui endpoint pencarian, loop_seamless=true, dan fit_seconds sesuai durasi video.
-- Baca setiap scene sebagai satu rangkaian cerita: gabungkan naskah VO (kejadian yang disebut, tindakan, benda, tempat, dan emosi) dengan imagePrompt, videoPrompt, composition, cameraMovement, serta phase5Guidance pada setiap shot. Visual context adalah sumber utama untuk mengenali apa yang benar-benar tampak; naskah memberi konteks sebab-akibat dan hal yang tidak tertangkap oleh satu frame.\n- Ubah setiap kejadian yang secara masuk akal dapat DIDENGAR menjadi cue SFX tersendiri: aksi manusia, langkah/gerakan, interaksi benda, mesin/kendaraan, suara hewan, cuaca/alam, suasana tempat/kerumunan, dampak, dan aksen transisi/emosi bila relevan. Jangan hanya mengulang nama contoh katalog.\n- Cakup semua kejadian audio-relevan yang didukung naskah dan visual. Umumnya 2–8 cue per shot; maksimal 8. Jangan mengisi kuota dengan suara dekoratif. Jika satu shot memiliki lebih dari 8 kejadian, gabungkan hanya kejadian yang secara akustik sejenis ke satu cue berlapis, dan jangan menghilangkan aksi utama. Jangan membuat suara untuk hal abstrak atau aktivitas yang tidak disebut/tidak tampak.\n- Setiap kejadian berbeda harus punya cueId unik, deskripsi soundzaQuery q yang spesifik (utamakan istilah pencarian bahasa Inggris yang natural), dan timing triggerAtSec yang sesuai momen kejadian di shot. Hindari query generik dan hindari dua cue yang mencari suara identik untuk peristiwa yang sama.\n- Prioritaskan ambience sebagai lapisan latar bila lokasi membutuhkannya, lalu foley/aksi spesifik yang terjadi, kemudian texture dan accent/transition. role salah satu transition/foley/ambient/accent/texture. Setiap cue harus memakai effectId terdekat dari KATALOG SFX, triggerAtSec di dalam shot, volume 0.15–0.8, soundzaQuery {q,type,good_for,mood}. type hanya sound_effect atau ambience. good_for dan mood harus dari allowlist. q singkat, spesifik, maksimal 60 karakter. Setiap cue akan dicari terpisah secara otomatis di Soundza; pertahankan identitas cue dan shot asalnya.
+- Baca setiap scene sebagai satu rangkaian cerita: gabungkan naskah VO (kejadian yang disebut, tindakan, benda, tempat, dan emosi) dengan imagePrompt, videoPrompt, composition, cameraMovement, serta phase5Guidance pada setiap shot. Visual context adalah sumber utama untuk mengenali apa yang benar-benar tampak; naskah memberi konteks sebab-akibat dan hal yang tidak tertangkap oleh satu frame.\n- Ubah setiap kejadian yang secara masuk akal dapat DIDENGAR menjadi cue SFX tersendiri: aksi manusia, langkah/gerakan, interaksi benda, mesin/kendaraan, suara hewan, cuaca/alam, suasana tempat/kerumunan, dampak, dan aksen transisi/emosi bila relevan. Jangan hanya mengulang nama contoh katalog.\n- Cakup semua kejadian audio-relevan yang didukung naskah dan visual. Umumnya 2–8 cue per shot; maksimal 8. Jangan mengisi kuota dengan suara dekoratif. Jika satu shot memiliki lebih dari 8 kejadian, gabungkan hanya kejadian yang secara akustik sejenis ke satu cue berlapis, dan jangan menghilangkan aksi utama. Jangan membuat suara untuk hal abstrak atau aktivitas yang tidak disebut/tidak tampak.\n- MICRO-TIMING WAJIB: gunakan wordTimings dari VO bila tersedia. Timestamp wordTimings relatif terhadap awal audio scene; globalStartSec/globalEndSec sudah dihitung backend dan menjadi acuan utama. Cocokkan kata/frasa pemicu dalam naskah dengan wordTimings, lalu tempatkan triggerAtSec pada globalStartSec kata paling relevan (atau awal frasa). Jangan memakai proporsi kalimat jika timestamp kata tersedia. Field timingReason wajib menjelaskan kata/aksi visual yang menjadi alasan dan sumber waktunya.\n- Jika wordTimings kosong/tidak tersedia, estimasi posisi kata secara proporsional dari urutan kata dalam displayText dan durasi audio scene; tandai timingReason dengan jelas sebagai estimasi, bukan timestamp aktual. Jangan mengklaim presisi milidetik.\n- SILANGKAN VISUAL + VO: cocokkan kata pemicu dengan composition/videoPrompt/phase5Guidance. Untuk aksi yang tampak bergerak dalam videoPrompt, gunakan urutan aksi/gerak yang tertulis untuk mengestimasi posisi di dalam shot; jangan mengarang timestamp gerak jika prompt hanya menggambarkan satu frame statis.\n- SFX TRANSISI: untuk cue role transition yang mengantar cut ke shot berikutnya, tempatkan triggerAtSec sekitar 0.20–0.30 detik sebelum akhir shot saat ini (gunakan shot.endSec - 0.25); jangan membuat transition cue pada shot terakhir tanpa cut berikutnya.\n- SFX AMBIENCE: mulai pada shot.startSec dan isi durasi shot (atau sampai shot.endSec), volume 0.15–0.25. Ambience bukan pengganti foley/aksi spesifik.\n- SFX FOLEY/ACCENT: letakkan tepat pada globalStartSec kata pemicu bila kata tersedia; untuk aksi visual gunakan estimasi posisi berdasarkan urutan aksi yang benar-benar tertulis. Durasi umumnya 0.3–1.5 detik dan volume 0.40–0.60, tetapi turunkan bila perlu agar tidak menutupi VO.\n- Setiap kejadian berbeda harus punya cueId unik, deskripsi soundzaQuery q yang spesifik (utamakan istilah pencarian bahasa Inggris yang natural), dan timingReason. Hindari query generik dan hindari dua cue yang mencari suara identik untuk peristiwa yang sama.\n- Prioritaskan ambience sebagai lapisan latar bila lokasi membutuhkannya, lalu foley/aksi spesifik yang terjadi, kemudian texture dan accent/transition. role salah satu transition/foley/ambient/accent/texture. Setiap cue harus memakai effectId terdekat dari KATALOG SFX, triggerAtSec global di dalam shot, volume 0.15–0.8, soundzaQuery {q,type,good_for,mood}. type hanya sound_effect atau ambience. good_for dan mood harus dari allowlist. q singkat, spesifik, maksimal 60 karakter. Setiap cue akan dicari terpisah secara otomatis di Soundza; pertahankan identitas cue dan shot asalnya.
 - Maksimal satu visualOverlay per shot. preset harus salah satu dari allowlist. intensity 0–1. Gunakan none bila tidak ada alasan visual yang jelas.
 - Jangan mengembalikan startSec/endSec untuk shot atau mengubah timing. Backend mengunci waktu dari authoritativeShotTimeline Fase 4 dan VO aktual. triggerAtSec hanya titik di dalam shot.
 - Gunakan phase5Guidance dari Phase 4 sebagai petunjuk utama, lalu cocokkan dengan imagePrompt, videoPrompt, composition, aksi visual, narasi, mood, dan arahan delivery VO. Boleh memperkaya, menggabungkan, atau mengabaikan petunjuk yang tidak relevan.
@@ -318,14 +336,14 @@ ATURAN WAJIB:
 - SFX tidak boleh menutupi kata VO. Hindari cue dekoratif berlebihan; gunakan lapisan yang punya fungsi naratif.
 - Jika tidak ada efek yang sesuai, gunakan sfxCues: [] dan preset none.
 - Format JSON:
-{"summary":"...","bgmGlobal":{"effectId":"cinematic_ambient","label":"Main Background Music","baseVolume":0.15,"swellVolume":0.4,"musicDirection":"...", "emotionalArc":[{"sceneId":1,"emotion":"curiosity","intensity":6,"direction":"restrained pulse"}],"soundzaQuery":{"q":"cinematic ambient underscore","mood":"cinematic"}},"shotTimeline":[{"shotId":"1A","visualOverlay":{"preset":"vfx_film_grain","intensity":0.25},"sfxCues":[{"cueId":"sfx_1A_1","effectId":"soft_whoosh","role":"transition","triggerAtSec":1.2,"durationSec":0.8,"volume":0.35,"soundzaQuery":{"q":"soft air whoosh transition","type":"sound_effect","good_for":"transition","mood":"airy"}}]}],"reviewNotes":[]}
+{"summary":"...","bgmGlobal":{"effectId":"cinematic_ambient","label":"Main Background Music","baseVolume":0.15,"swellVolume":0.4,"musicDirection":"...", "emotionalArc":[{"sceneId":1,"emotion":"curiosity","intensity":6,"direction":"restrained pulse"}],"soundzaQuery":{"q":"cinematic ambient underscore","mood":"cinematic"}},"shotTimeline":[{"shotId":"1A","visualOverlay":{"preset":"vfx_film_grain","intensity":0.25},"sfxCues":[{"cueId":"sfx_1A_1","effectId":"soft_whoosh","role":"transition","triggerAtSec":1.2,"durationSec":0.8,"volume":0.35,"timingReason":"Pre-roll sebelum cut shot berikutnya.","soundzaQuery":{"q":"soft air whoosh transition","type":"sound_effect","good_for":"transition","mood":"airy"}}]}],"reviewNotes":[]}
 Input tervalidasi dan authoritative (gunakan hanya untuk memahami konteks; jangan mengubah timing):
 ${JSON.stringify(context)}`;
 
   try {
     const response = await env.AI.run(MODEL, {
       messages: [
-        { role: "system", content: "Keluarkan satu objek JSON valid saja. Jangan mengarang effectId, mood, good_for, atau preset. Jangan mengubah timing storyboard." },
+        { role: "system", content: "Keluarkan satu objek JSON valid saja. Jangan mengarang effectId, mood, good_for, atau preset. Gunakan timestamp kata jika tersedia. Semua triggerAtSec adalah waktu global dan timingReason wajib. Jangan mengubah timing shot storyboard." },
         { role: "user", content: prompt }
       ],
       max_tokens: 6500,
