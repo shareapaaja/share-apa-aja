@@ -184,11 +184,11 @@ function assetSearchText(asset: LibraryAssetItem): string {
 }
 
 function isAmbientAsset(asset: LibraryAssetItem): boolean {
-  return /\\b(ambient|ambience|atmosphere|room tone|background bed|crowd|traffic|rain|wind|forest|birds|ocean|waves|drone|machine hum)\\b/.test(assetSearchText(asset));
+  return /\b(ambient|ambience|atmosphere|room tone|background bed|crowd|traffic|rain|wind|forest|birds|ocean|waves|drone|machine hum)\b/.test(assetSearchText(asset));
 }
 
 function isTransitionAsset(asset: LibraryAssetItem): boolean {
-  return /\\b(whoosh|swoosh|riser|sweep|swipe|transition)\\b/.test(assetSearchText(asset));
+  return /\b(whoosh|swoosh|riser|sweep|swipe|transition)\b/.test(assetSearchText(asset));
 }
 
 function isRoleCompatible(asset: LibraryAssetItem, role: string): boolean {
@@ -198,8 +198,8 @@ function isRoleCompatible(asset: LibraryAssetItem, role: string): boolean {
   // Never put a bed/ambience into a one-shot click, impact, accent, or foley slot.
   if (isAmbientAsset(asset) || isTransitionAsset(asset)) return false;
   const text = assetSearchText(asset);
-  if (/click|button|switch|tap|ui/.test(normalizedRole)) return /\\b(click|button|switch|tap|mouse|keyboard|interface|ui)\\b/.test(text);
-  if (/impact|hit|boom/.test(normalizedRole)) return /\\b(impact|hit|boom|thud|slam|crash)\\b/.test(text);
+  if (/click|button|switch|tap|ui/.test(normalizedRole)) return /\b(click|button|switch|tap|mouse|keyboard|interface|ui)\b/.test(text);
+  if (/impact|hit|boom/.test(normalizedRole)) return /\b(impact|hit|boom|thud|slam|crash)\b/.test(text);
   return true;
 }
 
