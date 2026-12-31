@@ -148,11 +148,11 @@ export async function renderDerivedAudioMix(params: {
   const totalSamples = Math.ceil((totalDurationMs / 1000) * SAMPLE_RATE);
   const offlineCtx = new OfflineAudioContext(2, totalSamples, SAMPLE_RATE);
   const master = offlineCtx.createDynamicsCompressor();
-  master.threshold.setValueAtTime(-3, 0);
-  master.knee.setValueAtTime(6, 0);
-  master.ratio.setValueAtTime(8, 0);
-  master.attack.setValueAtTime(0.003, 0);
-  master.release.setValueAtTime(0.18, 0);
+  master.threshold.setValueAtTime(-6, 0);
+  master.knee.setValueAtTime(12, 0);
+  master.ratio.setValueAtTime(3, 0);
+  master.attack.setValueAtTime(0.01, 0);
+  master.release.setValueAtTime(0.25, 0);
   master.connect(offlineCtx.destination);
 
   const voIntervals: Array<{ start: number; end: number }> = [];
