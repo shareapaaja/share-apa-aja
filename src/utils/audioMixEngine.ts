@@ -8,9 +8,11 @@ export interface SceneSfxCue {
   sceneId: number;
   signedUrl: string;
   offsetMs: number;
+  durationMs?: number;
   volume: number;
   fadeInMs?: number;
   fadeOutMs?: number;
+  duckDuringVo?: boolean;
 }
 
 export interface BgmTrackConfig {
@@ -101,7 +103,10 @@ export async function renderDerivedAudioMix(params: {
   }
   for (const cue of sfxCues) {
     if (!sceneIds.has(cue.sceneId)) throw new Error(`SFX merujuk Scene ${cue.sceneId} yang tidak memiliki VO.`);
-    if (!cue.signedUrl || !Number.isFinite(cue.offsetMs) || cue.offsetMs < 0) throw new Error("Offset atau URL SFX tidak valid.");
+    if (!cue.signedUrl || !Number.isFinite(cue.offsetMs) || cue.offsetMs < 0 ||
+        (cue.durationMs !== undefined && (!Number.isFinite(cue.durationMs) || cue.durationMs <= 0))) {
+      throw new Error("Offset, durasi, atau URL SFX tidak valid.");
+    }
   }
 
   const decodeCtx = new OfflineAudioContext(2, SAMPLE_RATE, SAMPLE_RATE);
@@ -131,7 +136,8 @@ export async function renderDerivedAudioMix(params: {
         ...cue,
         volume: clamp(cue.volume, 0, 1),
         fadeInMs: clamp(cue.fadeInMs ?? 50, 0, 5000),
-        fadeOutMs: clamp(cue.fadeOutMs ?? 100, 0, 5000),
+        fadeOutMs: clamp(cue.fadeOutMs ?? 120, 0, 5000),
+        duckDuringVo: cue.duckDuringVo !== false,
         startMs: sceneStartMs + cue.offsetMs,
         buffer: await fetchAndDecodeAudio(decodeCtx, cue.signedUrl)
       };
@@ -163,23 +169,32 @@ export async function renderDerivedAudioMix(params: {
     const startSec = sfx.startMs / 1000;
     if (startSec >= totalDurationMs / 1000) continue;
     const source = offlineCtx.createBufferSource();
-    const gain = offlineCtx.createGain();
+    const duckGain = offlineCtx.createGain();
+    const envelopeGain = offlineCtx.createGain();
     source.buffer = sfx.buffer;
-    const endSec = Math.min(totalDurationMs / 1000, startSec + sfx.buffer.duration);
-    const fadeInSec = Math.min(sfx.fadeInMs / 1000, Math.max(0, endSec - startSec));
-    const fadeOutSec = Math.min(sfx.fadeOutMs / 1000, Math.max(0, endSec - startSec));
-    gain.gain.setValueAtTime(0.0001, startSec);
-    if (fadeInSec > 0) gain.gain.linearRampToValueAtTime(sfx.volume, startSec + fadeInSec);
-    else gain.gain.setValueAtTime(sfx.volume, startSec);
+    const requestedDurationSec = sfx.durationMs === undefined
+      ? sfx.buffer.duration
+      : Math.min(sfx.buffer.duration, sfx.durationMs / 1000);
+    const endSec = Math.min(totalDurationMs / 1000, startSec + requestedDurationSec);
+    const audibleDurationSec = Math.max(0, endSec - startSec);
+    if (audibleDurationSec <= 0) continue;
+    const fadeInSec = Math.min(sfx.fadeInMs / 1000, audibleDurationSec / 2);
+    const fadeOutSec = Math.min(sfx.fadeOutMs / 1000, audibleDurationSec / 2);
+    envelopeGain.gain.setValueAtTime(0.0001, startSec);
+    if (fadeInSec > 0) envelopeGain.gain.linearRampToValueAtTime(sfx.volume, startSec + fadeInSec);
+    else envelopeGain.gain.setValueAtTime(sfx.volume, startSec);
     if (fadeOutSec > 0 && endSec - fadeOutSec > startSec + fadeInSec) {
-      gain.gain.setValueAtTime(sfx.volume, endSec - fadeOutSec);
-      gain.gain.linearRampToValueAtTime(0.0001, endSec);
+      envelopeGain.gain.setValueAtTime(sfx.volume, endSec - fadeOutSec);
+      envelopeGain.gain.linearRampToValueAtTime(0.0001, endSec);
     } else if (fadeOutSec > 0) {
-      gain.gain.linearRampToValueAtTime(0.0001, endSec);
+      envelopeGain.gain.linearRampToValueAtTime(0.0001, endSec);
     }
-    source.connect(gain);
-    gain.connect(master);
-    source.start(startSec);
+    if (sfx.duckDuringVo) scheduleBgmDucking(duckGain, voIntervals, 0.46, totalDurationMs / 1000);
+    else duckGain.gain.setValueAtTime(1, 0);
+    source.connect(duckGain);
+    duckGain.connect(envelopeGain);
+    envelopeGain.connect(master);
+    source.start(startSec, 0, audibleDurationSec);
     source.stop(endSec);
   }
 
