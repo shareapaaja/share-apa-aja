@@ -335,8 +335,8 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
           source: item.source || payload.source || "Tren TikTok Indonesia",
           sourceUrl: item.sourceUrl || "https://tokconnect.com/trends/indonesia/",
           evidenceUrl: item.evidenceUrl || "https://tokconnect.com/data/trends-markets/ID.json",
-          url: item.evidenceUrl || "https://tokconnect.com/data/trends-markets/ID.json",
-          link: item.evidenceUrl || "https://tokconnect.com/data/trends-markets/ID.json",
+          // Do not populate articleUrl/url/link with the TokConnect JSON feed.
+          // Phase 1 research treats it as trend metadata, not a publisher article.
           sourceExcerpt: item.trendDescription || item.summary || "",
           posts: item.posts, views: item.views, rank: item.rank,
           trendPeriod: item.trendPeriod, checkedAt: payload.fetchedAt,
