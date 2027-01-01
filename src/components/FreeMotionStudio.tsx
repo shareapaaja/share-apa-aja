@@ -83,6 +83,68 @@ function createCoverRect(sourceWidth: number, sourceHeight: number, width: numbe
   return { x: (width - drawW) / 2, y: (height - drawH) / 2, width: drawW, height: drawH };
 }
 
+function drawComicFx(ctx: CanvasRenderingContext2D, width: number, height: number, t: number, effect: "impact" | "speed" | "reveal" | "none") {
+  if (effect === "none") return;
+  let alpha = 0;
+  if (effect === "impact") alpha = Math.max(0, 1 - t / 0.34) * Math.min(1, t / 0.035);
+  else if (effect === "speed") alpha = 0.22 + Math.sin(t * Math.PI) * 0.12;
+  else alpha = Math.max(0, Math.min(1, (t - 0.08) / 0.18)) * (t > 0.82 ? (1 - t) / 0.18 : 1);
+  if (alpha <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(0.42, alpha));
+  ctx.lineJoin = "miter";
+  if (effect === "speed") {
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 5;
+    for (let i = 0; i < 13; i++) {
+      const y = (i / 12) * height;
+      ctx.beginPath();
+      ctx.moveTo(width * 0.72, y - height * 0.12);
+      ctx.lineTo(width * (0.95 + (i % 3) * 0.025), y - height * 0.2);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = "#ff4fa3";
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 9; i++) {
+      const y = (i / 8) * height;
+      ctx.beginPath();
+      ctx.moveTo(0, y + height * 0.08);
+      ctx.lineTo(width * 0.28, y);
+      ctx.stroke();
+    }
+  } else {
+    const cx = width * 0.5;
+    const cy = height * 0.48;
+    const pulse = effect === "impact" ? 1 + t * 0.65 : 1;
+    const rays = 26;
+    for (let i = 0; i < rays; i++) {
+      const a = (Math.PI * 2 * i) / rays;
+      const inner = Math.min(width, height) * (effect === "impact" ? 0.10 : 0.22);
+      const outer = Math.min(width, height) * (effect === "impact" ? 0.56 : 0.68) * pulse;
+      const spread = Math.PI / rays * 0.34;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a - spread) * inner, cy + Math.sin(a - spread) * inner);
+      ctx.lineTo(cx + Math.cos(a) * outer, cy + Math.sin(a) * outer);
+      ctx.lineTo(cx + Math.cos(a + spread) * inner, cy + Math.sin(a + spread) * inner);
+      ctx.closePath();
+      ctx.fillStyle = i % 2 ? "#ff4fa3" : "#ffffff";
+      ctx.fill();
+      ctx.strokeStyle = "#171020";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+    ctx.fillStyle = "rgba(255,255,255,0.20)";
+    for (let y = cy - 90; y < cy + 90; y += 15) for (let x = cx - 90; x < cx + 90; x += 15) {
+      if (((x + y) / 15) % 2 === 0) {
+        ctx.beginPath();
+        ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+  ctx.restore();
+}
+
 export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narration, imagePrompt, videoPrompt }) => {
   const [playing, setPlaying] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -267,6 +329,7 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
             ctx.globalAlpha = 1;
           }
         }
+        drawComicFx(ctx, width, height, t, plan.comicFx);
         setProgress(Math.round(t * 100));
         if (t < 1) requestAnimationFrame(draw);
         else {
@@ -298,12 +361,13 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
       <div><span>FREE MOTION ENGINE · ON-DEVICE AI</span><h4>Gerakkan Gambar</h4></div>
       <span className="free-motion-free">Tanpa kredit API</span>
     </div>
-    <div className="free-motion-plan"><strong>{plan.label}</strong><p>{plan.description}</p><small>Blueprint {plan.schemaVersion} · {plan.intensity} · Durasi {plan.durationSec.toFixed(1)} detik · 720 × 1280 · 30 fps</small><small>Modul: {plan.modules.map(module => module.id.replaceAll("_", " ") + " [" + module.stage + "]").join(" · ")}</small></div>
+    <div className="free-motion-plan"><strong>{plan.label}</strong><p>{plan.description}</p><small>Blueprint {plan.schemaVersion} · {plan.intensity} · Durasi {plan.durationSec.toFixed(1)} detik · 720 × 1280 · 30 fps</small><small>Modul: {plan.modules.map(module => module.id.replaceAll("_", " ") + " [" + module.stage + "]").join(" · ")} · Comic FX: {plan.comicFx}</small></div>
     <div className={"free-motion-preview" + (playing ? " is-playing" : "")} style={{ ["--motion-duration" as string]: plan.durationSec + "s", ["--motion-zoom-from" as string]: plan.camera.zoomFrom, ["--motion-zoom-to" as string]: plan.camera.zoomTo, ["--motion-x-from" as string]: plan.camera.xFrom + "px", ["--motion-x-to" as string]: plan.camera.xTo + "px", ["--motion-y-from" as string]: plan.camera.yFrom + "px", ["--motion-y-to" as string]: plan.camera.yTo + "px" } as React.CSSProperties}>
       <div className="free-motion-camera">
         <img className="free-motion-base" src={layers?.backgroundUrl || imageUrl} alt="Latar gambar untuk preview gerakan" />
         {layers && <img className={"free-motion-subject subject-" + plan.subjectMotion} src={layers.foregroundUrl} alt="Subjek yang dipisahkan otomatis" />}
         {layers?.faceOverlayUrl && plan.eyeAction !== "none" && <img className={"free-motion-eyelids eye-" + plan.eyeAction} src={layers.faceOverlayUrl} alt="Lapisan animasi kelopak mata" />}
+        {plan.comicFx !== "none" && <div className={"free-motion-comic-fx fx-" + plan.comicFx} aria-hidden="true" />}
       </div>
     </div>
     <div className="free-motion-actions">
