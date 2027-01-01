@@ -129,7 +129,7 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
   const makePrompt = useCallback((scene: Phase4Scene, shot: Phase4Shot) => [
     "Create one cinematic still image for a short-form educational video. Single frame only; no collage, storyboard, panels, captions, text, logos, or watermark.",
     "Vertical portrait composition, 9:16.",
-    "GLOBAL STYLE PRESET — RETRO PIXEL-VERSE COMIC (LOCKED): 2D retro pixel-comic illustration, thick aliased black ink outlines, prominent Ben-Day dot halftone shading, crisp cel-shading, vibrant magenta pink and deep purple palette, slight glossy cartoon highlights, educational medical/science cross-section close-up illustration when relevant, Spider-Verse comic energy mixed with low-res indie game pixel art. Keep this exact rendering language across every shot; never switch to photorealism, 3D, watercolor, or generic corporate vector art.",
+    "GLOBAL STYLE PRESET — ANIMATION-READY CINEMATIC 2D (LOCKED): clean 2D character illustration, consistent medium-weight outlines, clean layered cel-shading, readable anatomy and silhouettes, symmetrical visible eyes, grouped hair shapes, clearly separated limbs and joints when relevant, magenta pink and deep purple identity, subtle comic halftone accents only. Design every image for safe 2D animation; avoid excessive micro-detail around eyes, joints and moving parts. Preserve the full composition and avoid unnecessary face close-ups. Never switch to photorealism, 3D, watercolor, distressed ink or noisy pixel texture.",
     "PROJECT VISUAL IDENTITY: " + project.visualMoodBoard.visualConsistencyRule,
     "COLOR PALETTE: " + project.visualMoodBoard.colorPalette,
     "LIGHTING STYLE: " + project.visualMoodBoard.lightingStyle,
@@ -360,7 +360,7 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
       motionBlueprint: buildHybridMotionPlan({ narration: shot.narrationBeat || scene.displayText, narrationBeat: shot.narrationBeat || scene.displayText, imagePrompt: shot.imagePrompt, videoPrompt: shot.videoPrompt, durationSec: shot.durationSec }),
       narrativeSync: { sourceSceneId: scene.sceneId, sourceShotId: shot.shotId, narrationBeat: shot.narrationBeat || scene.displayText, beatIndex: shot.beatIndex || 1, timingBasis: "estimated_from_narration_beat" },
       visualStyle: PIXEL_VERSE_VISUAL_STYLE,
-      renderInstructions: { aspectRatio: "9:16", resolution: "432x768 (Pollinations Classic maximum area)", keepVisualConsistency: true, noTextOrLogos: true }
+      renderInstructions: { aspectRatio: "9:16", resolution: "432x768 (Pollinations Classic maximum area)", keepVisualConsistency: true, noTextOrLogos: true, animationFirst: true, preserveComposition: true, preserveSharpness: true, motionProfile: buildHybridMotionPlan({ narration: shot.narrationBeat || scene.displayText, narrationBeat: shot.narrationBeat || scene.displayText, imagePrompt: shot.imagePrompt, videoPrompt: shot.videoPrompt, durationSec: shot.durationSec }).motionProfile }
     };
   }
 
