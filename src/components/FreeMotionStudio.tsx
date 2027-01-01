@@ -66,6 +66,7 @@ type SubjectLayers = {
   faceOverlayUrl?: string;
   faceDetected?: boolean;
   poseStatus: string;
+  poseDiagnostics: string;
 };
 
 const MEDIAPIPE_VERSION = "1.5.0";
@@ -421,6 +422,7 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
     let faceOverlayUrl = "";
     let puppetParts: PuppetPart[] = [];
     let poseStatus = "Deteksi pose belum dijalankan.";
+    let poseDiagnostics = "Visibilitas landmark: belum tersedia.";
     try {
       const moduleUrl = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@" + MEDIAPIPE_VERSION + "/vision_bundle.mjs";
       const vision = await import(/* @vite-ignore */ moduleUrl) as unknown as MediaPipeVisionModule;
@@ -478,7 +480,7 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
         baseOptions: { modelAssetPath, delegate: "CPU" },
         runningMode: "IMAGE",
         numPoses: 1,
-        minPoseDetectionConfidence: 0.40,
+        minPoseDetectionConfidence: 0.30,
         minPosePresenceConfidence: 0.30
       });
       const poseLiteUrl = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
@@ -561,6 +563,16 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
           }
         }
       }
+      const landmarkLabels = [
+        { index: 11, label: "bahu kiri" }, { index: 12, label: "bahu kanan" },
+        { index: 13, label: "siku kiri" }, { index: 14, label: "siku kanan" },
+        { index: 15, label: "pergelangan kiri" }, { index: 16, label: "pergelangan kanan" }
+      ];
+      poseDiagnostics = landmarkLabels.map(item => {
+        const point = pose?.[item.index];
+        const visibility = point ? Math.round((point.visibility ?? 1) * 100) : 0;
+        return item.label + " " + (point ? visibility + "%" : "—");
+      }).join(" · ");
       if (!pose) {
         poseStatus = poseStatus.startsWith("Deteksi pose tidak tersedia:")
           ? poseStatus
@@ -572,7 +584,7 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
         const armPointCount = [11, 12, 13, 14, 15, 16].filter(index => pose?.[index] && (pose[index].visibility ?? 1) >= 0.30).length;
         poseStatus = puppetParts.length
           ? "Pose parsial terdeteksi; " + puppetParts.length + " bagian lengan siap dianimasikan. Landmark lengan terbaca: " + armPointCount + "/6. Pinggang dan kaki tertutup selimut tidak digerakkan."
-          : "Pose terdeteksi tetapi landmark lengan belum cukup kuat (" + armPointCount + "/6; crop ulang " + (cropRetryAttempted ? "sudah dicoba" : "tidak diperlukan") + "). Gerakan napas subjek menjadi fallback.";
+          : "Pose terdeteksi tetapi landmark lengan belum cukup kuat (" + armPointCount + "/6; crop ulang " + (cropRetryAttempted ? "sudah dicoba" : "tidak diperlukan") + "). Mode 2.5D parallax digunakan; tidak ada perpindahan badan paksa.";
       }
       if (poseModelNote) poseStatus = poseStatus + " " + poseModelNote;
       backgroundUrl = await canvasToObjectUrl(backgroundCanvas);
@@ -581,7 +593,7 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
       faceOverlayUrl = "";
       setLayers({
         backgroundCanvas, foregroundCanvas, backgroundUrl, foregroundUrl, subjectRatio,
-        sourceWidth: image.naturalWidth, sourceHeight: image.naturalHeight, puppetParts, poseStatus,
+        sourceWidth: image.naturalWidth, sourceHeight: image.naturalHeight, puppetParts, poseStatus, poseDiagnostics,
         faceOverlayUrl: undefined, faceDetected: false
       });
       setMessage(puppetParts.length
@@ -642,27 +654,27 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
       const draw = (now: number) => {
         const t = Math.min(1, (now - start) / ms);
         const eased = t * t * (3 - 2 * t);
-        const zoom = plan.camera.zoomFrom + (plan.camera.zoomTo - plan.camera.zoomFrom) * eased;
-        const px = plan.camera.xFrom + (plan.camera.xTo - plan.camera.xFrom) * eased;
-        const py = plan.camera.yFrom + (plan.camera.yTo - plan.camera.yFrom) * eased;
-        const rect = createCoverRect(img.naturalWidth, img.naturalHeight, width, height, zoom);
+        const cameraZoom = plan.camera.zoomFrom + (plan.camera.zoomTo - plan.camera.zoomFrom) * eased;
+        const shakeEnvelope = t < 0.125 ? 1 - t / 0.125 : 0;
+        const shakeX = Math.sin(t * Math.PI * 40) * 2.2 * shakeEnvelope;
+        const shakeY = Math.cos(t * Math.PI * 34) * 1.4 * shakeEnvelope;
+        const px = plan.camera.xFrom + (plan.camera.xTo - plan.camera.xFrom) * eased + shakeX;
+        const py = plan.camera.yFrom + (plan.camera.yTo - plan.camera.yFrom) * eased + shakeY;
+        const backgroundZoom = cameraZoom * (backgroundImage ? 1 + 0.05 * eased : 1);
+        const rect = createCoverRect(img.naturalWidth, img.naturalHeight, width, height, backgroundZoom);
         ctx.fillStyle = plan.visualStyle.palette.nearBlack;
         ctx.fillRect(0, 0, width, height);
         ctx.drawImage(backgroundImage || img, rect.x + px, rect.y + py, rect.width, rect.height);
         if (backgroundImage && foregroundImage) {
-          const subjectBreath = layers!.puppetParts.length ? 0 : Math.sin(t * Math.PI);
-          const subjectX = 0;
+          const subjectBreath = Math.sin(t * Math.PI);
+          const subjectScale = cameraZoom * (1.02 + 0.12 * eased);
+          const subjectRect = createCoverRect(img.naturalWidth, img.naturalHeight, width, height, subjectScale);
           const subjectY = plan.subjectMotion === "breathing" ? -4 * subjectBreath : 0;
-          const subjectScale = plan.subjectMotion === "breathing" && !layers!.puppetParts.length
-            ? 1 + 0.012 * subjectBreath
-            : 1;
-          // If no safe limb rig exists, use a restrained breathing pulse on
-          // the isolated foreground over the reconstructed clean plate.
-          const subjectW = rect.width * subjectScale;
-          const subjectH = rect.height * subjectScale;
-          const subjectXPos = (width - subjectW) / 2 + px + subjectX;
-          const subjectYPos = (height - subjectH) / 2 + py + subjectY;
-          ctx!.drawImage(foregroundImage!, subjectXPos, subjectYPos, subjectW, subjectH);
+          const subjectXPos = subjectRect.x + px;
+          const subjectYPos = subjectRect.y + py + subjectY;
+          // Foreground is scaled independently over the reconstructed clean plate.
+          // No rigid-body translation: this keeps the cutout anchored and avoids statue-like trails.
+          ctx!.drawImage(foregroundImage!, subjectXPos, subjectYPos, subjectRect.width, subjectRect.height);
           if (layers?.puppetParts.length) {
             const puppetRect = createCoverRect(img.naturalWidth, img.naturalHeight, width, height, zoom);
             layers.puppetParts.forEach(part => drawPuppetPart(ctx!, part, img.naturalWidth, img.naturalHeight, puppetRect, px, py, t, plan.actionCues));
@@ -744,6 +756,7 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
       <button type="button" onClick={() => void exportWebM()} disabled={exporting || detecting}>{exporting ? "Merender " + progress + "%" : "Ekspor Video WebM"}</button>
     </div>
     {layers && <small className="free-motion-detected" role="status">Subjek terdeteksi · {Math.round(layers.subjectRatio * 100)}% area gambar · {layers.faceDetected ? "wajah dan mata terdeteksi" : "wajah tidak terdeteksi"} · {layers.puppetParts.length ? layers.puppetParts.length + " rig lengan/kaki" : "rig tubuh tidak tersedia"} · {layers.poseStatus} · pemrosesan lokal</small>}
+    {layers && <small className="free-motion-detected free-motion-pose-diagnostics" role="status">Visibilitas landmark (0–100%): {layers.poseDiagnostics}</small>}
     <p className="free-motion-disclaimer">AI lokal mencoba memisahkan subjek dan mendeteksi pose. Rig hanya digunakan jika landmark cukup jelas. Animasi wajah dan mata dinonaktifkan untuk mencegah artefak; jika deteksi tidak meyakinkan, gerakan kamera menjadi fallback. Gambar sumber dipertahankan utuh dalam framing contain dan diproses di browser.</p>
     {message && <small className="free-motion-message" role="status">{message}</small>}
   </section>;
