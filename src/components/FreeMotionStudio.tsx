@@ -216,7 +216,8 @@ async function createPuppetParts(
   maskCanvas: HTMLCanvasElement,
   foregroundCanvas: HTMLCanvasElement,
   landmarks: Array<{ x: number; y: number; visibility?: number }>,
-  motion: "breathing" | "running" | "falling" | "impact" | "float"
+  motion: "breathing" | "running" | "falling" | "impact" | "float",
+  partialBody = false
 ): Promise<PuppetPart[]> {
   const point = (index: number) => {
     const p = landmarks[index];
@@ -234,10 +235,12 @@ async function createPuppetParts(
     { id: "left-forearm", a: 13, b: 15, pivot: 13, factor: 0.15, kind: "arm" as const, amp: armAmplitude * 0.72, phase: 0.12 },
     { id: "right-upper-arm", a: 12, b: 14, pivot: 12, factor: 0.19, kind: "arm" as const, amp: armAmplitude, phase: 0.5 },
     { id: "right-forearm", a: 14, b: 16, pivot: 14, factor: 0.15, kind: "arm" as const, amp: armAmplitude * 0.72, phase: 0.62 },
-    { id: "left-thigh", a: 23, b: 25, pivot: 23, factor: 0.27, kind: "leg" as const, amp: legAmplitude, phase: 0.25 },
-    { id: "left-shin", a: 25, b: 27, pivot: 25, factor: 0.19, kind: "leg" as const, amp: legAmplitude * 0.68, phase: 0.37 },
-    { id: "right-thigh", a: 24, b: 26, pivot: 24, factor: 0.27, kind: "leg" as const, amp: legAmplitude, phase: 0.75 },
-    { id: "right-shin", a: 26, b: 28, pivot: 26, factor: 0.19, kind: "leg" as const, amp: legAmplitude * 0.68, phase: 0.87 }
+    ...(!partialBody ? [
+      { id: "left-thigh", a: 23, b: 25, pivot: 23, factor: 0.27, kind: "leg" as const, amp: legAmplitude, phase: 0.25 },
+      { id: "left-shin", a: 25, b: 27, pivot: 25, factor: 0.19, kind: "leg" as const, amp: legAmplitude * 0.68, phase: 0.37 },
+      { id: "right-thigh", a: 24, b: 26, pivot: 24, factor: 0.27, kind: "leg" as const, amp: legAmplitude, phase: 0.75 },
+      { id: "right-shin", a: 26, b: 28, pivot: 26, factor: 0.19, kind: "leg" as const, amp: legAmplitude * 0.68, phase: 0.87 }
+    ] : [])
   ];
   const parts: PuppetPart[] = [];
   const eraseContext = foregroundCanvas.getContext("2d");
@@ -475,41 +478,95 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
         baseOptions: { modelAssetPath, delegate: "CPU" },
         runningMode: "IMAGE",
         numPoses: 1,
-        minPoseDetectionConfidence: 0.35,
-        minPosePresenceConfidence: 0.35
+        minPoseDetectionConfidence: 0.30,
+        minPosePresenceConfidence: 0.30
       });
       const poseLiteUrl = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
       const poseFloat32Url = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float32/1/pose_landmarker_lite.task";
-      let pose: Array<{ x: number; y: number; visibility?: number }> | undefined;
+      type PosePoint = { x: number; y: number; visibility?: number };
+      let pose: PosePoint[] | undefined;
+      let poseModelNote = "";
       try {
         poseLandmarker = await vision.PoseLandmarker.createFromOptions(fileset, poseOptions(poseLiteUrl));
-        pose = poseLandmarker.detect(image).landmarks?.[0];
       } catch {
-        poseLandmarker?.close();
-        poseLandmarker = null;
         try {
           poseLandmarker = await vision.PoseLandmarker.createFromOptions(fileset, poseOptions(poseFloat32Url));
-          pose = poseLandmarker.detect(image).landmarks?.[0];
-          poseStatus = "Model pose kompatibilitas aktif (float32).";
+          poseModelNote = "Model kompatibilitas float32.";
         } catch (fallbackError) {
           const detail = fallbackError instanceof Error ? fallbackError.message : String(fallbackError);
           poseStatus = "Deteksi pose tidak tersedia: " + detail;
         }
       }
+      if (poseLandmarker) {
+        // First try the full image. If the subject is small or lying down,
+        // retry on a padded, upscaled crop around the segmented person.
+        pose = poseLandmarker.detect(image).landmarks?.[0];
+        if (!pose) {
+          let minX = mask.width, minY = mask.height, maxX = -1, maxY = -1;
+          const maskData = maskContext.getImageData(0, 0, mask.width, mask.height).data;
+          for (let y = 0; y < mask.height; y += 2) for (let x = 0; x < mask.width; x += 2) {
+            if (maskData[(y * mask.width + x) * 4 + 3] > 0) {
+              minX = Math.min(minX, x); minY = Math.min(minY, y);
+              maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
+            }
+          }
+          if (maxX > minX && maxY > minY) {
+            const padX = Math.round((maxX - minX) * 0.18);
+            const padY = Math.round((maxY - minY) * 0.18);
+            const cropX = Math.max(0, minX - padX) * image.naturalWidth / mask.width;
+            const cropY = Math.max(0, minY - padY) * image.naturalHeight / mask.height;
+            const cropRight = Math.min(mask.width, maxX + padX) * image.naturalWidth / mask.width;
+            const cropBottom = Math.min(mask.height, maxY + padY) * image.naturalHeight / mask.height;
+            const cropWidth = Math.max(1, cropRight - cropX);
+            const cropHeight = Math.max(1, cropBottom - cropY);
+            const scale = Math.min(3, Math.max(1, 720 / Math.max(cropWidth, cropHeight)));
+            const cropCanvas = document.createElement("canvas");
+            cropCanvas.width = Math.max(1, Math.round(cropWidth * scale));
+            cropCanvas.height = Math.max(1, Math.round(cropHeight * scale));
+            const cropContext = cropCanvas.getContext("2d");
+            if (cropContext) {
+              cropContext.imageSmoothingEnabled = true;
+              cropContext.imageSmoothingQuality = "high";
+              cropContext.drawImage(image, cropX, cropY, cropWidth, cropHeight, 0, 0, cropCanvas.width, cropCanvas.height);
+              let cropUrl = "";
+              try {
+                cropUrl = await canvasToObjectUrl(cropCanvas);
+                const cropImage = await loadImage(cropUrl);
+                const cropPose = poseLandmarker.detect(cropImage).landmarks?.[0];
+                if (cropPose?.length) {
+                  pose = cropPose.map(point => ({
+                    ...point,
+                    x: (cropX + point.x * cropWidth),
+                    y: (cropY + point.y * cropHeight)
+                  })).map(point => ({
+                    ...point,
+                    x: point.x / image.naturalWidth,
+                    y: point.y / image.naturalHeight
+                  }));
+                  poseStatus = "Pose ditemukan setelah area subjek diperbesar.";
+                }
+              } finally {
+                if (cropUrl) URL.revokeObjectURL(cropUrl);
+              }
+            }
+          }
+        }
+      }
       if (!pose) {
-        poseStatus = poseStatus.startsWith("Model pose kompatibilitas")
-          ? poseStatus + " Namun kerangka tubuh tidak ditemukan pada gambar."
-          : poseStatus.startsWith("Deteksi pose tidak tersedia:")
-            ? poseStatus
-            : "Model pose aktif, tetapi tidak menemukan kerangka tubuh yang cukup jelas pada gambar.";
+        poseStatus = poseStatus.startsWith("Deteksi pose tidak tersedia:")
+          ? poseStatus
+          : "Model pose aktif, tetapi kerangka tubuh belum terbaca pada gambar penuh maupun crop subjek.";
       } else if (pose.length < 29) {
         poseStatus = "Pose terdeteksi, tetapi data landmark tubuh tidak lengkap (" + pose.length + " titik).";
       } else {
-        puppetParts = await createPuppetParts(image, maskCanvas, foregroundCanvas, pose, plan.subjectMotion);
+        // A person under a blanket is treated as a partial-body subject:
+        // only visible arm segments are eligible; hidden hips/legs are never animated.
+        puppetParts = await createPuppetParts(image, maskCanvas, foregroundCanvas, pose, plan.subjectMotion, true);
         poseStatus = puppetParts.length
-          ? "Pose terdeteksi; " + puppetParts.length + " bagian anggota tubuh siap dianimasikan."
-          : "Pose terdeteksi, tetapi titik sendi anggota tubuh belum cukup terlihat untuk rig yang aman.";
+          ? "Pose parsial terdeteksi; " + puppetParts.length + " bagian lengan yang terlihat siap dianimasikan. Pinggang dan kaki tertutup selimut tidak digerakkan."
+          : "Pose parsial terbaca, tetapi sendi lengan belum cukup terlihat untuk rig aman. Kamera menjadi fallback.";
       }
+      if (poseModelNote) poseStatus = poseStatus + " " + poseModelNote;
       backgroundUrl = await canvasToObjectUrl(backgroundCanvas);
       foregroundUrl = await canvasToObjectUrl(foregroundCanvas);
       // Facial overlays are intentionally disabled by default: avoid asymmetric or black-eye artifacts until both eyes pass dedicated validation.
