@@ -104,7 +104,7 @@ export function buildHybridMotionPlan(input: MotionInput): HybridMotionPlan {
   let eyeAction: FaceMotionAction = "none";
   let comicFx: ComicFx = "none";
   let zoomFrom = 1.015;
-  let zoomTo = 1.055;
+  let zoomTo = 1.12;
   let xFrom = -0.25;
   let xTo = 0.25;
   let yFrom = 0;
@@ -116,7 +116,7 @@ export function buildHybridMotionPlan(input: MotionInput): HybridMotionPlan {
     subjectMotion = "breathing";
     eyeAction = "none";
     zoomFrom = 1.0;
-    zoomTo = 1.025;
+    zoomTo = 1.12;
     yTo = 0.35;
     add("subject_layer", "conditional", "Pemisahan subjek manusia diperlukan untuk gerak napas terpisah.");
     add("face_motion", "conditional", "Overlay wajah hanya aktif jika landmark wajah berhasil dideteksi.");
