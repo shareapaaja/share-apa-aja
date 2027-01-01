@@ -901,6 +901,8 @@ type VisualShot = {
   imagePrompt: string;
   videoPrompt: string;
   negativePrompt: string;
+  narrationBeat?: string;
+  beatIndex?: number;
   phase5Guidance?: { soundEvents?: Array<{ event: string; role?: string; priority?: string; intensity?: string; character?: string; timingHint?: string }>; soundAtmosphere?: string; musicDirection?: string; vfxDirection?: string; avoidSounds?: string[] };
   imageJobId?: string;
   imageUrl?: string;
