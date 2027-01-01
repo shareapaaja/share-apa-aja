@@ -2,7 +2,7 @@ import type { FaceMotionAction } from "./faceMotion";
 import { ANIMATION_READY_VISUAL_STYLE } from "./visualStyleContract";
 
 export type SubjectMotion = "breathing" | "running" | "falling" | "impact" | "float";
-export type ComicFx = "impact" | "speed" | "reveal" | "none";
+export type ComicFx = "impact" | "reveal" | "none";
 export type MotionModuleId =
   | "cinematic_camera"
   | "parallax"
@@ -125,7 +125,6 @@ export function buildHybridMotionPlan(input: MotionInput): HybridMotionPlan {
     label = "Gerak · mengikuti subjek";
     description = "Kamera mengikuti aksi dengan dorongan horizontal kecil; gerak subjek dibuat terukur, bukan berguncang berlebihan.";
     subjectMotion = "running";
-    comicFx = "speed";
     zoomFrom = 1.0;
     zoomTo = 1.035;
     xFrom = -0.6;
@@ -153,7 +152,7 @@ export function buildHybridMotionPlan(input: MotionInput): HybridMotionPlan {
     zoomFrom = 1.0;
     zoomTo = 1.04;
     add("subject_layer", "conditional", "Layer subjek dapat menerima dorongan skala kecil pada impact.");
-    add("comic_fx", "planned", "Impact burst, speed lines, dan freeze-frame dapat dipasang pada momen benturan.");
+    add("comic_fx", "planned", "Impact burst dan freeze-frame dapat dipasang pada momen benturan.");
     add("hand_drawn", "planned", "Aksen garis tangan dapat menegaskan arah benturan tanpa memenuhi layar.");
   } else if (/berkedip|kedip|blink|blinking/.test(text)) {
     label = "Ekspresif · kedipan";
