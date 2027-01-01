@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import "./FreeMotionStudio.css";
+import { createFaceMotionOverlay, eyeClosureProgress, type FaceMotionAction } from "../utils/faceMotion";
 
 type Props = {
   imageUrl: string;
@@ -21,6 +22,7 @@ type MotionPlan = {
   yTo: number;
   durationSec: number;
   subjectMotion: SubjectMotion;
+  eyeAction: FaceMotionAction;
 };
 
 type MaskResult = {
@@ -42,6 +44,9 @@ type MediaPipeVisionModule = {
   ImageSegmenter: {
     createFromOptions(fileset: unknown, options: Record<string, unknown>): Promise<SegmenterInstance>;
   };
+  FaceLandmarker: {
+    createFromOptions(fileset: unknown, options: Record<string, unknown>): Promise<unknown>;
+  };
 };
 
 type SubjectLayers = {
@@ -50,6 +55,8 @@ type SubjectLayers = {
   backgroundUrl: string;
   foregroundUrl: string;
   subjectRatio: number;
+  faceOverlayUrl?: string;
+  faceDetected?: boolean;
 };
 
 const MEDIAPIPE_VERSION = "1.5.0";
@@ -60,18 +67,19 @@ function inferMotion(narration: string, imagePrompt: string, videoPrompt: string
   const text = (narration + " " + imagePrompt + " " + videoPrompt).toLowerCase();
   const duration = Math.max(2, Math.min(12, Number.isFinite(durationSec) ? durationSec : 5));
   if (/tidur|terlelap|memejamkan|mata tertutup|sleep|sleeping|eyes closed/.test(text)) {
-    return { label: "Tenang · subjek bernapas", description: "Setelah subjek manusia dipisahkan, tubuh diberi gerak napas yang sangat halus. Ini belum menutup kelopak mata.", zoomFrom: 1.01, zoomTo: 1.07, xFrom: 0, xTo: 0, yFrom: 0, yTo: 0.5, durationSec: duration, subjectMotion: "breathing" };
+    return { label: "Tenang · subjek bernapas", description: "Setelah subjek manusia dipisahkan, tubuh diberi gerak napas yang sangat halus. Ini belum menutup kelopak mata.", zoomFrom: 1.01, zoomTo: 1.07, xFrom: 0, xTo: 0, yFrom: 0, yTo: 0.5, durationSec: duration, subjectMotion: "breathing", eyeAction: "close" };
   }
   if (/berlari|lari|mengejar|run|running|chase/.test(text)) {
-    return { label: "Enerjik · subjek bergerak", description: "Subjek manusia diberi gerak naik-turun dan sedikit ayunan horizontal; kamera tetap menjadi lapisan terpisah.", zoomFrom: 1.02, zoomTo: 1.08, xFrom: -1, xTo: 1, yFrom: 0, yTo: 0, durationSec: duration, subjectMotion: "running" };
+    return { label: "Enerjik · subjek bergerak", description: "Subjek manusia diberi gerak naik-turun dan sedikit ayunan horizontal; kamera tetap menjadi lapisan terpisah.", zoomFrom: 1.02, zoomTo: 1.08, xFrom: -1, xTo: 1, yFrom: 0, yTo: 0, durationSec: duration, subjectMotion: "running", eyeAction: "none" };
   }
   if (/jatuh|terjun|drop|falling/.test(text)) {
-    return { label: "Dramatis · subjek jatuh", description: "Lapisan subjek manusia bergerak turun secara terpisah dari latar.", zoomFrom: 1.02, zoomTo: 1.06, xFrom: 0, xTo: 0, yFrom: 0, yTo: 0, durationSec: duration, subjectMotion: "falling" };
+    return { label: "Dramatis · subjek jatuh", description: "Lapisan subjek manusia bergerak turun secara terpisah dari latar.", zoomFrom: 1.02, zoomTo: 1.06, xFrom: 0, xTo: 0, yFrom: 0, yTo: 0, durationSec: duration, subjectMotion: "falling", eyeAction: "none" };
   }
   if (/meledak|ledakan|impact|tabrakan|explode/.test(text)) {
-    return { label: "Dramatis · impact subjek", description: "Lapisan subjek diberi dorongan singkat saat momen impact.", zoomFrom: 1, zoomTo: 1.08, xFrom: 0, xTo: 0, yFrom: 0, yTo: 0, durationSec: duration, subjectMotion: "impact" };
+    return { label: "Dramatis · impact subjek", description: "Lapisan subjek diberi dorongan singkat saat momen impact.", zoomFrom: 1, zoomTo: 1.08, xFrom: 0, xTo: 0, yFrom: 0, yTo: 0, durationSec: duration, subjectMotion: "impact", eyeAction: "none" };
   }
-  return { label: "Sinematik · subjek melayang halus", description: "Subjek manusia dipisahkan dari latar dan diberi gerakan mikro yang lembut.", zoomFrom: 1.02, zoomTo: 1.07, xFrom: -0.5, xTo: 0.5, yFrom: 0, yTo: 0, durationSec: duration, subjectMotion: "float" };
+  if (/berkedip|kedip|blink|blinking/.test(text)) return { label: "Ekspresif · kedipan mata", description: "Landmark wajah mendeteksi posisi mata dan menambahkan animasi kedip lokal jika wajah terlihat jelas.", zoomFrom: 1.02, zoomTo: 1.07, xFrom: -0.5, xTo: 0.5, yFrom: 0, yTo: 0, durationSec: duration, subjectMotion: "float", eyeAction: "blink" };
+  return { label: "Sinematik · subjek melayang halus", description: "Subjek manusia dipisahkan dari latar dan diberi gerakan mikro yang lembut.", zoomFrom: 1.02, zoomTo: 1.07, xFrom: -0.5, xTo: 0.5, yFrom: 0, yTo: 0, durationSec: duration, subjectMotion: "float", eyeAction: "none" };
 }
 
 function loadImage(url: string): Promise<HTMLImageElement> {
@@ -126,6 +134,7 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
     return () => {
       if (layers?.backgroundUrl) URL.revokeObjectURL(layers.backgroundUrl);
       if (layers?.foregroundUrl) URL.revokeObjectURL(layers.foregroundUrl);
+      if (layers?.faceOverlayUrl) URL.revokeObjectURL(layers.faceOverlayUrl);
     };
   }, [layers]);
 
@@ -137,6 +146,7 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
     let segmenter: SegmenterInstance | null = null;
     let backgroundUrl = "";
     let foregroundUrl = "";
+    let faceOverlayUrl = "";
     try {
       const moduleUrl = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@" + MEDIAPIPE_VERSION + "/vision_bundle.mjs";
       const vision = await import(/* @vite-ignore */ moduleUrl) as unknown as MediaPipeVisionModule;
@@ -194,11 +204,13 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
 
       backgroundUrl = await canvasToObjectUrl(backgroundCanvas);
       foregroundUrl = await canvasToObjectUrl(foregroundCanvas);
-      setLayers({ backgroundCanvas, foregroundCanvas, backgroundUrl, foregroundUrl, subjectRatio });
-      setMessage("Subjek manusia berhasil dipisahkan di perangkat. Coba preview gerakan subjek.");
+      try { faceOverlayUrl = await createFaceMotionOverlay(image, fileset, vision.FaceLandmarker); } catch { faceOverlayUrl = ""; }
+      setLayers({ backgroundCanvas, foregroundCanvas, backgroundUrl, foregroundUrl, subjectRatio, faceOverlayUrl: faceOverlayUrl || undefined, faceDetected: Boolean(faceOverlayUrl) });
+      setMessage(faceOverlayUrl ? "Subjek dan area mata berhasil dideteksi di perangkat. Gerakan mata dapat mengikuti narasi tidur/kedip." : "Subjek berhasil dipisahkan. Wajah/mata tidak terdeteksi jelas; gerakan subjek tetap tersedia.");
     } catch (error) {
       if (backgroundUrl) URL.revokeObjectURL(backgroundUrl);
       if (foregroundUrl) URL.revokeObjectURL(foregroundUrl);
+      if (faceOverlayUrl) URL.revokeObjectURL(faceOverlayUrl);
       setLayers(null);
       setMessage(error instanceof Error ? error.message : "Deteksi subjek gagal. Gerakan kamera tetap tersedia.");
     } finally {
@@ -219,11 +231,13 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
     let objectUrl = "";
     let backgroundImage: HTMLImageElement | null = null;
     let foregroundImage: HTMLImageElement | null = null;
+    let eyelidImage: HTMLImageElement | null = null;
     try {
       const img = await loadImage(imageUrl);
       if (layers) {
         backgroundImage = await loadImage(layers.backgroundUrl);
         foregroundImage = await loadImage(layers.foregroundUrl);
+        if (layers.faceOverlayUrl) eyelidImage = await loadImage(layers.faceOverlayUrl);
       }
       const width = 720;
       const height = 1280;
@@ -275,7 +289,14 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
           }
           const subjectW = rect.width * subjectScale;
           const subjectH = rect.height * subjectScale;
-          ctx.drawImage(foregroundImage, (width - subjectW) / 2 + px + subjectX, (height - subjectH) / 2 + py + subjectY, subjectW, subjectH);
+          const subjectXPos = (width - subjectW) / 2 + px + subjectX;
+          const subjectYPos = (height - subjectH) / 2 + py + subjectY;
+          ctx.drawImage(foregroundImage, subjectXPos, subjectYPos, subjectW, subjectH);
+          if (eyelidImage && plan.eyeAction !== "none") {
+            ctx.globalAlpha = eyeClosureProgress(t, plan.eyeAction);
+            ctx.drawImage(eyelidImage, subjectXPos, subjectYPos, subjectW, subjectH);
+            ctx.globalAlpha = 1;
+          }
         }
         setProgress(Math.round(t * 100));
         if (t < 1) requestAnimationFrame(draw);
@@ -312,14 +333,15 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
     <div className={"free-motion-preview" + (playing ? " is-playing" : "")} style={{ ["--motion-duration" as string]: plan.durationSec + "s", ["--motion-zoom-from" as string]: plan.zoomFrom, ["--motion-zoom-to" as string]: plan.zoomTo, ["--motion-x-from" as string]: plan.xFrom + "px", ["--motion-x-to" as string]: plan.xTo + "px", ["--motion-y-from" as string]: plan.yFrom + "px", ["--motion-y-to" as string]: plan.yTo + "px" } as React.CSSProperties}>
       <img className="free-motion-base" src={layers?.backgroundUrl || imageUrl} alt="Latar gambar untuk preview gerakan" />
       {layers && <img className={"free-motion-subject subject-" + plan.subjectMotion} src={layers.foregroundUrl} alt="Subjek yang dipisahkan otomatis" />}
+      {layers?.faceOverlayUrl && plan.eyeAction !== "none" && <img className={"free-motion-eyelids eye-" + plan.eyeAction} src={layers.faceOverlayUrl} alt="Lapisan animasi kelopak mata" />}
     </div>
     <div className="free-motion-actions">
       <button type="button" onClick={() => void detectAndSeparateSubject()} disabled={detecting || exporting}>{detecting ? "Mendeteksi subjek…" : layers ? "Deteksi ulang subjek" : "Deteksi & Pisahkan Subjek"}</button>
       <button type="button" onClick={() => setPlaying(value => !value)}>{playing ? "Jeda Preview" : "▶ Preview Gerakan"}</button>
       <button type="button" onClick={() => void exportWebM()} disabled={exporting || detecting}>{exporting ? "Merender " + progress + "%" : "Ekspor Video WebM"}</button>
     </div>
-    {layers && <small className="free-motion-detected" role="status">Subjek terdeteksi · {Math.round(layers.subjectRatio * 100)}% area gambar · pemrosesan lokal</small>}
-    <p className="free-motion-disclaimer">AI segmentasi memisahkan manusia (rambut, wajah, kulit, pakaian) dari latar menggunakan model lokal. Saat ini gerakan terpisah berlaku untuk lapisan tubuh/subjek secara halus; belum menggerakkan mata, jari, atau objek non-manusia satu per satu. Latar dibuat lembut untuk menyamarkan area yang tertinggal. Gambar tidak diunggah ke layanan AI.</p>
+    {layers && <small className="free-motion-detected" role="status">Subjek terdeteksi · {Math.round(layers.subjectRatio * 100)}% area gambar · {layers.faceDetected ? "wajah dan mata terdeteksi" : "wajah tidak terdeteksi"} · pemrosesan lokal</small>}
+    <p className="free-motion-disclaimer">AI lokal memisahkan subjek manusia dari latar dan, jika wajah terlihat jelas, membuat lapisan kelopak mata untuk animasi tidur/kedip. Gerakan mata masih berupa pendekatan visual 2D, bukan rekonstruksi anatomi sempurna. Jari dan objek non-manusia belum dianimasikan satu per satu. Latar dibuat lembut untuk menyamarkan area yang tertinggal. Gambar tidak diunggah ke layanan AI.</p>
     {message && <small className="free-motion-message" role="status">{message}</small>}
   </section>;
 };
