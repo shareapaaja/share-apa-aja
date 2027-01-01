@@ -682,8 +682,8 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
           ctx!.drawImage(img, rect.x + px, rect.y + py - 2 * breath, rect.width, rect.height);
         }
         if (false && eyelidImage && plan.eyeAction !== "none") {
-          ctx.globalAlpha = eyeClosureProgress(t, plan.eyeAction);
-          ctx.globalAlpha = 1;
+          ctx!.globalAlpha = eyeClosureProgress(t, plan.eyeAction);
+          ctx!.globalAlpha = 1;
         }
         drawComicFx(ctx, width, height, t, plan.comicFx, plan.visualStyle.palette);
         setProgress(Math.round(t * 100));
