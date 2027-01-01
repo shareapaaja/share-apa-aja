@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import "./FreeMotionStudio.css";
-import { createFaceMotionOverlay, eyeClosureProgress, type FaceMotionAction } from "../utils/faceMotion";
+import { createFaceMotionOverlay, eyeClosureProgress } from "../utils/faceMotion";
+import { buildHybridMotionPlan } from "../utils/hybridMotionBlueprint";
 
 type Props = {
   imageUrl: string;
@@ -10,20 +11,6 @@ type Props = {
   videoPrompt: string;
 };
 
-type SubjectMotion = "breathing" | "running" | "falling" | "impact" | "float";
-type MotionPlan = {
-  label: string;
-  description: string;
-  zoomFrom: number;
-  zoomTo: number;
-  xFrom: number;
-  xTo: number;
-  yFrom: number;
-  yTo: number;
-  durationSec: number;
-  subjectMotion: SubjectMotion;
-  eyeAction: FaceMotionAction;
-};
 
 type MaskResult = {
   categoryMask?: {
@@ -63,24 +50,6 @@ const MEDIAPIPE_VERSION = "1.5.0";
 const WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@" + MEDIAPIPE_VERSION + "/wasm";
 const MODEL_URL = "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite";
 
-function inferMotion(narration: string, imagePrompt: string, videoPrompt: string, durationSec: number): MotionPlan {
-  const text = (narration + " " + imagePrompt + " " + videoPrompt).toLowerCase();
-  const duration = Math.max(2, Math.min(12, Number.isFinite(durationSec) ? durationSec : 5));
-  if (/tidur|terlelap|memejamkan|mata tertutup|sleep|sleeping|eyes closed/.test(text)) {
-    return { label: "Tenang · subjek bernapas", description: "Tubuh mendapat gerak napas halus; jika wajah terdeteksi, kelopak mata juga menutup perlahan mengikuti narasi tidur.", zoomFrom: 1.01, zoomTo: 1.07, xFrom: 0, xTo: 0, yFrom: 0, yTo: 0.5, durationSec: duration, subjectMotion: "breathing", eyeAction: "close" };
-  }
-  if (/berlari|lari|mengejar|run|running|chase/.test(text)) {
-    return { label: "Enerjik · subjek bergerak", description: "Subjek manusia diberi gerak naik-turun dan sedikit ayunan horizontal; kamera tetap menjadi lapisan terpisah.", zoomFrom: 1.02, zoomTo: 1.08, xFrom: -1, xTo: 1, yFrom: 0, yTo: 0, durationSec: duration, subjectMotion: "running", eyeAction: "none" };
-  }
-  if (/jatuh|terjun|drop|falling/.test(text)) {
-    return { label: "Dramatis · subjek jatuh", description: "Lapisan subjek manusia bergerak turun secara terpisah dari latar.", zoomFrom: 1.02, zoomTo: 1.06, xFrom: 0, xTo: 0, yFrom: 0, yTo: 0, durationSec: duration, subjectMotion: "falling", eyeAction: "none" };
-  }
-  if (/meledak|ledakan|impact|tabrakan|explode/.test(text)) {
-    return { label: "Dramatis · impact subjek", description: "Lapisan subjek diberi dorongan singkat saat momen impact.", zoomFrom: 1, zoomTo: 1.08, xFrom: 0, xTo: 0, yFrom: 0, yTo: 0, durationSec: duration, subjectMotion: "impact", eyeAction: "none" };
-  }
-  if (/berkedip|kedip|blink|blinking/.test(text)) return { label: "Ekspresif · kedipan mata", description: "Landmark wajah mendeteksi posisi mata dan menambahkan animasi kedip lokal jika wajah terlihat jelas.", zoomFrom: 1.02, zoomTo: 1.07, xFrom: -0.5, xTo: 0.5, yFrom: 0, yTo: 0, durationSec: duration, subjectMotion: "float", eyeAction: "blink" };
-  return { label: "Sinematik · subjek melayang halus", description: "Subjek manusia dipisahkan dari latar dan diberi gerakan mikro yang lembut.", zoomFrom: 1.02, zoomTo: 1.07, xFrom: -0.5, xTo: 0.5, yFrom: 0, yTo: 0, durationSec: duration, subjectMotion: "float", eyeAction: "none" };
-}
 
 function loadImage(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -121,7 +90,7 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
   const [progress, setProgress] = useState(0);
   const [message, setMessage] = useState("");
   const [layers, setLayers] = useState<SubjectLayers | null>(null);
-  const plan = useMemo(() => inferMotion(narration, imagePrompt, videoPrompt, durationSec), [narration, imagePrompt, videoPrompt, durationSec]);
+  const plan = useMemo(() => buildHybridMotionPlan({ narration, imagePrompt, videoPrompt, durationSec }), [narration, imagePrompt, videoPrompt, durationSec]);
 
   useEffect(() => {
     setPlaying(false);
@@ -260,9 +229,9 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
       const draw = (now: number) => {
         const t = Math.min(1, (now - start) / ms);
         const eased = t * t * (3 - 2 * t);
-        const zoom = plan.zoomFrom + (plan.zoomTo - plan.zoomFrom) * eased;
-        const px = plan.xFrom + (plan.xTo - plan.xFrom) * eased;
-        const py = plan.yFrom + (plan.yTo - plan.yFrom) * eased;
+        const zoom = plan.camera.zoomFrom + (plan.camera.zoomTo - plan.camera.zoomFrom) * eased;
+        const px = plan.camera.xFrom + (plan.camera.xTo - plan.camera.xFrom) * eased;
+        const py = plan.camera.yFrom + (plan.camera.yTo - plan.camera.yFrom) * eased;
         const rect = createCoverRect(img.naturalWidth, img.naturalHeight, width, height, zoom);
         ctx.fillStyle = "#100b20";
         ctx.fillRect(0, 0, width, height);
@@ -329,8 +298,8 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
       <div><span>FREE MOTION ENGINE · ON-DEVICE AI</span><h4>Gerakkan Gambar</h4></div>
       <span className="free-motion-free">Tanpa kredit API</span>
     </div>
-    <div className="free-motion-plan"><strong>{plan.label}</strong><p>{plan.description}</p><small>Durasi target: {plan.durationSec.toFixed(1)} detik · 720 × 1280 · 30 fps</small></div>
-    <div className={"free-motion-preview" + (playing ? " is-playing" : "")} style={{ ["--motion-duration" as string]: plan.durationSec + "s", ["--motion-zoom-from" as string]: plan.zoomFrom, ["--motion-zoom-to" as string]: plan.zoomTo, ["--motion-x-from" as string]: plan.xFrom + "px", ["--motion-x-to" as string]: plan.xTo + "px", ["--motion-y-from" as string]: plan.yFrom + "px", ["--motion-y-to" as string]: plan.yTo + "px" } as React.CSSProperties}>
+    <div className="free-motion-plan"><strong>{plan.label}</strong><p>{plan.description}</p><small>Blueprint {plan.schemaVersion} · {plan.intensity} · Durasi {plan.durationSec.toFixed(1)} detik · 720 × 1280 · 30 fps</small><small>Modul terpilih: {plan.modules.map(module => module.id.replaceAll("_", " ")).join(" · ")}</small></div>
+    <div className={"free-motion-preview" + (playing ? " is-playing" : "")} style={{ ["--motion-duration" as string]: plan.durationSec + "s", ["--motion-zoom-from" as string]: plan.camera.zoomFrom, ["--motion-zoom-to" as string]: plan.camera.zoomTo, ["--motion-x-from" as string]: plan.camera.xFrom + "px", ["--motion-x-to" as string]: plan.camera.xTo + "px", ["--motion-y-from" as string]: plan.camera.yFrom + "px", ["--motion-y-to" as string]: plan.camera.yTo + "px" } as React.CSSProperties}>
       <div className="free-motion-camera">
         <img className="free-motion-base" src={layers?.backgroundUrl || imageUrl} alt="Latar gambar untuk preview gerakan" />
         {layers && <img className={"free-motion-subject subject-" + plan.subjectMotion} src={layers.foregroundUrl} alt="Subjek yang dipisahkan otomatis" />}
