@@ -2600,15 +2600,13 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
     if (!workspaceReady) return;
     void saveWorkspace("active-app", { page, voiceSource, savedIdea, selectedScript, directorSource }).catch(() => console.warn("[workspace-recovery] Could not persist active app state."));
   }, [workspaceReady, page, voiceSource, savedIdea, selectedScript, directorSource]);
-  async function startDiscovery() {
-    setShowCanvaGate(true);
-    setCanvaStatusChecked(false);
-    const status = await refreshCanvaStatus();
-    if (status.connected && status.canGenerate) {
-      setShowCanvaGate(false);
-      setPage("ideas");
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
+  function startDiscovery() {
+    // Idea discovery, research, narration and local visual upload do not depend
+    // on Canva. Keep Canva connection optional until a Canva-specific action.
+    setShowCanvaGate(false);
+    setPage("ideas");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    void refreshCanvaStatus();
   }
   function openLibrary() { setPage("library"); window.scrollTo({ top: 0, behavior: "smooth" }); }
   function chooseIdea(idea: Idea) { setSavedIdea(idea); setSelectedScript(null); }
