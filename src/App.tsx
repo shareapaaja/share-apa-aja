@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { deleteScript, listScripts, loadWorkspace, saveScript, saveWorkspace, type ScriptRecord, type ScriptVersion } from "./lib/script-storage";
 import { downloadJsonFile } from "./lib/capcut-handoff";
 import { buildHybridMotionPlan } from "./utils/hybridMotionBlueprint";
+import { PIXEL_VERSE_VISUAL_STYLE, createShotStyleLock } from "./utils/visualStyleContract";
 import { renderDerivedAudioMix } from "./utils/audioMixEngine";
 import { autoMatchProductionAssets, type LibraryAssetItem } from "./utils/assetTagMatcher";
 import { Phase5TimelineEditor } from "./components/Phase5TimelineEditor";
@@ -2147,6 +2148,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
           negativePrompt: shot.negativePrompt,
           narrationBeat: shot.narrationBeat || scene.displayText,
           beatIndex: shot.beatIndex || 1,
+          styleLock: createShotStyleLock(),
           motionBlueprint: buildHybridMotionPlan({ narration: shot.narrationBeat || scene.displayText, narrationBeat: shot.narrationBeat || scene.displayText, imagePrompt: shot.imagePrompt, videoPrompt: shot.videoPrompt, durationSec: shot.durationSec }),
           narrativeSync: { sourceSceneId: scene.sceneId, sourceShotId: shot.shotId, narrationBeat: shot.narrationBeat || scene.displayText, beatIndex: shot.beatIndex || 1, timingBasis: "estimated_from_narration_beat" },
           media: {
@@ -2162,12 +2164,14 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
     });
     const timeline = {
       schema: "share-apa-aja.master-timeline",
-      schemaVersion: "1.0.0",
+      schemaVersion: "1.1.0",
+      visualStyle: PIXEL_VERSE_VISUAL_STYLE,
       project: {
         projectId: project.projectId,
         title: project.ideaTitle,
         category: project.category,
         narrativeStyle: project.narrativeStyle,
+        visualStylePreset: PIXEL_VERSE_VISUAL_STYLE.presetId,
         aspectRatio: project.visualMoodBoard.aspectRatio,
         exportedAt: new Date().toISOString()
       },
