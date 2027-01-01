@@ -197,6 +197,16 @@ export async function onRequestGet({ request }: { request: Request }): Promise<R
     }
 
     const now = new Date();
+    const snapshotTime = Date.parse(feed.retrievedOn);
+    if (!Number.isFinite(snapshotTime) || snapshotTime > now.getTime() + 86_400_000 || now.getTime() - snapshotTime > 7 * 86_400_000) {
+      throw new Error("Snapshot tren Indonesia sudah kedaluwarsa atau tanggal pembaruannya tidak valid. Data lama tidak akan ditampilkan sebagai tren terkini.");
+    }
+    const isWithinTrendWindow = (asOf: string, maxAgeDays: number) => {
+      const timestamp = Date.parse(asOf);
+      if (!Number.isFinite(timestamp)) return false;
+      const ageDays = (now.getTime() - timestamp) / 86_400_000;
+      return ageDays >= -1 && ageDays <= maxAgeDays;
+    };
     const isValidTrendRecord = (item: unknown): item is TrendRecord => {
       if (!item || typeof item !== "object") return false;
       const record = item as Partial<TrendRecord>;
@@ -206,8 +216,12 @@ export async function onRequestGet({ request }: { request: Request }): Promise<R
         typeof record.views === "number" && Number.isFinite(record.views);
     };
     const recordsByName = new Map<string, { item: TrendRecord; asOf: string; trendPeriod: string }>();
-    for (const item of feed.hashtags30.slice(0, 1000).filter(isValidTrendRecord)) recordsByName.set(item.name, { item, asOf: feed.hashtags30AsOf, trendPeriod: "30 hari" });
-    for (const item of feed.hashtags7.slice(0, 1000).filter(isValidTrendRecord)) recordsByName.set(item.name, { item, asOf: feed.hashtagsAsOf, trendPeriod: "7 hari" });
+    if (isWithinTrendWindow(feed.hashtags30AsOf, 35)) {
+      for (const item of feed.hashtags30.slice(0, 1000).filter(isValidTrendRecord)) recordsByName.set(item.name, { item, asOf: feed.hashtags30AsOf, trendPeriod: "30 hari" });
+    }
+    if (isWithinTrendWindow(feed.hashtagsAsOf, 10)) {
+      for (const item of feed.hashtags7.slice(0, 1000).filter(isValidTrendRecord)) recordsByName.set(item.name, { item, asOf: feed.hashtagsAsOf, trendPeriod: "7 hari" });
+    }
     if (!recordsByName.size) throw new Error("Trend source tidak memiliki data hashtag yang valid.");
     const records = [...recordsByName.values()];
     const toCandidate = (extraTerms: string[] = []) => records.map(({ item, asOf, trendPeriod }) => {
