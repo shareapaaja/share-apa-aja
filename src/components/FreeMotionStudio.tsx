@@ -34,6 +34,24 @@ type MediaPipeVisionModule = {
   FaceLandmarker: {
     createFromOptions(fileset: unknown, options: Record<string, unknown>): Promise<{ detect(image: HTMLImageElement): { faceLandmarks?: Array<Array<{ x: number; y: number; z?: number }>> }; close(): void }>;
   };
+  PoseLandmarker: {
+    createFromOptions(fileset: unknown, options: Record<string, unknown>): Promise<{ detect(image: HTMLImageElement): { landmarks?: Array<Array<{ x: number; y: number; visibility?: number }>> }; close(): void }>;
+  };
+};
+
+type PuppetPart = {
+  id: string;
+  canvas: HTMLCanvasElement;
+  url: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  pivotX: number;
+  pivotY: number;
+  amplitudeDeg: number;
+  phase: number;
+  kind: "arm" | "leg";
 };
 
 type SubjectLayers = {
@@ -42,6 +60,9 @@ type SubjectLayers = {
   backgroundUrl: string;
   foregroundUrl: string;
   subjectRatio: number;
+  sourceWidth: number;
+  sourceHeight: number;
+  puppetParts: PuppetPart[];
   faceOverlayUrl?: string;
   faceDetected?: boolean;
 };
@@ -81,6 +102,119 @@ function createCoverRect(sourceWidth: number, sourceHeight: number, width: numbe
   drawW *= zoom;
   drawH *= zoom;
   return { x: (width - drawW) / 2, y: (height - drawH) / 2, width: drawW, height: drawH };
+}
+
+
+async function createPuppetParts(
+  image: HTMLImageElement,
+  maskCanvas: HTMLCanvasElement,
+  foregroundCanvas: HTMLCanvasElement,
+  landmarks: Array<{ x: number; y: number; visibility?: number }>,
+  motion: "breathing" | "running" | "falling" | "impact" | "float"
+): Promise<PuppetPart[]> {
+  const point = (index: number) => {
+    const p = landmarks[index];
+    if (!p || (p.visibility ?? 1) < 0.48) return null;
+    return { x: p.x * image.naturalWidth, y: p.y * image.naturalHeight };
+  };
+  const leftShoulder = point(11), rightShoulder = point(12);
+  const shoulderWidth = leftShoulder && rightShoulder
+    ? Math.hypot(leftShoulder.x - rightShoulder.x, leftShoulder.y - rightShoulder.y)
+    : image.naturalWidth * 0.18;
+  const armAmplitude = motion === "running" ? 4.2 : motion === "falling" ? 2.8 : motion === "impact" ? 2.2 : motion === "breathing" ? 0.9 : 1.3;
+  const legAmplitude = motion === "running" ? 3.2 : motion === "falling" ? 2.2 : motion === "impact" ? 1.6 : motion === "breathing" ? 0.45 : 0.9;
+  const definitions = [
+    { id: "left-upper-arm", a: 11, b: 13, pivot: 11, factor: 0.19, kind: "arm" as const, amp: armAmplitude, phase: 0 },
+    { id: "left-forearm", a: 13, b: 15, pivot: 13, factor: 0.15, kind: "arm" as const, amp: armAmplitude * 0.72, phase: 0.12 },
+    { id: "right-upper-arm", a: 12, b: 14, pivot: 12, factor: 0.19, kind: "arm" as const, amp: armAmplitude, phase: 0.5 },
+    { id: "right-forearm", a: 14, b: 16, pivot: 14, factor: 0.15, kind: "arm" as const, amp: armAmplitude * 0.72, phase: 0.62 },
+    { id: "left-thigh", a: 23, b: 25, pivot: 23, factor: 0.27, kind: "leg" as const, amp: legAmplitude, phase: 0.25 },
+    { id: "left-shin", a: 25, b: 27, pivot: 25, factor: 0.19, kind: "leg" as const, amp: legAmplitude * 0.68, phase: 0.37 },
+    { id: "right-thigh", a: 24, b: 26, pivot: 24, factor: 0.27, kind: "leg" as const, amp: legAmplitude, phase: 0.75 },
+    { id: "right-shin", a: 26, b: 28, pivot: 26, factor: 0.19, kind: "leg" as const, amp: legAmplitude * 0.68, phase: 0.87 }
+  ];
+  const parts: PuppetPart[] = [];
+  const eraseContext = foregroundCanvas.getContext("2d");
+  if (!eraseContext) return parts;
+  for (const definition of definitions) {
+    const a = point(definition.a), b = point(definition.b), pivot = point(definition.pivot);
+    if (!a || !b || !pivot) continue;
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    if (length < Math.max(18, image.naturalHeight * 0.025)) continue;
+    const strokeWidth = Math.max(9, shoulderWidth * definition.factor);
+    const pad = strokeWidth * 0.9 + 3;
+    const x = Math.max(0, Math.floor(Math.min(a.x, b.x) - pad));
+    const y = Math.max(0, Math.floor(Math.min(a.y, b.y) - pad));
+    const right = Math.min(image.naturalWidth, Math.ceil(Math.max(a.x, b.x) + pad));
+    const bottom = Math.min(image.naturalHeight, Math.ceil(Math.max(a.y, b.y) + pad));
+    const width = Math.max(1, right - x), height = Math.max(1, bottom - y);
+    const patch = document.createElement("canvas");
+    patch.width = width; patch.height = height;
+    const ctx = patch.getContext("2d");
+    if (!ctx) continue;
+    ctx.drawImage(image, x, y, width, height, 0, 0, width, height);
+    ctx.globalCompositeOperation = "destination-in";
+    const sx = (x / image.naturalWidth) * maskCanvas.width;
+    const sy = (y / image.naturalHeight) * maskCanvas.height;
+    const sw = (width / image.naturalWidth) * maskCanvas.width;
+    const sh = (height / image.naturalHeight) * maskCanvas.height;
+    ctx.drawImage(maskCanvas, sx, sy, sw, sh, 0, 0, width, height);
+    ctx.globalCompositeOperation = "destination-in";
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = strokeWidth;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(a.x - x, a.y - y);
+    ctx.lineTo(b.x - x, b.y - y);
+    ctx.stroke();
+    ctx.globalCompositeOperation = "source-over";
+    const url = await canvasToObjectUrl(patch);
+    parts.push({
+      id: definition.id, canvas: patch, url, x, y, width, height,
+      pivotX: pivot.x, pivotY: pivot.y,
+      amplitudeDeg: definition.amp, phase: definition.phase, kind: definition.kind
+    });
+    eraseContext.save();
+    eraseContext.globalCompositeOperation = "destination-out";
+    eraseContext.strokeStyle = "#000";
+    eraseContext.lineWidth = strokeWidth + 3;
+    eraseContext.lineCap = "round";
+    eraseContext.beginPath();
+    eraseContext.moveTo(a.x, a.y);
+    eraseContext.lineTo(b.x, b.y);
+    eraseContext.stroke();
+    eraseContext.restore();
+  }
+  return parts;
+}
+
+function drawPuppetPart(
+  ctx: CanvasRenderingContext2D,
+  part: PuppetPart,
+  sourceWidth: number,
+  sourceHeight: number,
+  rect: { x: number; y: number; width: number; height: number },
+  offsetX: number,
+  offsetY: number,
+  t: number
+) {
+  const scaleX = rect.width / sourceWidth;
+  const scaleY = rect.height / sourceHeight;
+  const pivotX = rect.x + part.pivotX * scaleX + offsetX;
+  const pivotY = rect.y + part.pivotY * scaleY + offsetY;
+  const angle = Math.sin(t * Math.PI * 2 + part.phase * Math.PI * 2) * part.amplitudeDeg * Math.PI / 180;
+  ctx.save();
+  ctx.translate(pivotX, pivotY);
+  ctx.rotate(angle);
+  ctx.drawImage(
+    part.canvas,
+    rect.x + part.x * scaleX + offsetX - pivotX,
+    rect.y + part.y * scaleY + offsetY - pivotY,
+    part.width * scaleX,
+    part.height * scaleY
+  );
+  ctx.restore();
 }
 
 function drawComicFx(ctx: CanvasRenderingContext2D, width: number, height: number, t: number, effect: "impact" | "speed" | "reveal" | "none") {
@@ -166,6 +300,7 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
       if (layers?.backgroundUrl) URL.revokeObjectURL(layers.backgroundUrl);
       if (layers?.foregroundUrl) URL.revokeObjectURL(layers.foregroundUrl);
       if (layers?.faceOverlayUrl) URL.revokeObjectURL(layers.faceOverlayUrl);
+      layers?.puppetParts.forEach(part => URL.revokeObjectURL(part.url));
     };
   }, [layers]);
 
@@ -175,9 +310,11 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
     setMessage("Memuat model segmentasi gratis dan mendeteksi subjek manusia di perangkat…");
     setPlaying(false);
     let segmenter: SegmenterInstance | null = null;
+    let poseLandmarker: { detect(image: HTMLImageElement): { landmarks?: Array<Array<{ x: number; y: number; visibility?: number }>> }; close(): void } | null = null;
     let backgroundUrl = "";
     let foregroundUrl = "";
     let faceOverlayUrl = "";
+    let puppetParts: PuppetPart[] = [];
     try {
       const moduleUrl = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@" + MEDIAPIPE_VERSION + "/vision_bundle.mjs";
       const vision = await import(/* @vite-ignore */ moduleUrl) as unknown as MediaPipeVisionModule;
@@ -233,18 +370,37 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
       foregroundContext.drawImage(maskCanvas, 0, 0, image.naturalWidth, image.naturalHeight);
       foregroundContext.globalCompositeOperation = "source-over";
 
+      try {
+        poseLandmarker = await vision.PoseLandmarker.createFromOptions(fileset, {
+          baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task", delegate: "CPU" },
+          runningMode: "IMAGE",
+          numPoses: 1,
+          minPoseDetectionConfidence: 0.45,
+          minPosePresenceConfidence: 0.45
+        });
+        const pose = poseLandmarker.detect(image).landmarks?.[0];
+        if (pose && pose.length >= 29) puppetParts = await createPuppetParts(image, maskCanvas, foregroundCanvas, pose, plan.subjectMotion);
+      } catch { puppetParts = []; }
       backgroundUrl = await canvasToObjectUrl(backgroundCanvas);
       foregroundUrl = await canvasToObjectUrl(foregroundCanvas);
       try { faceOverlayUrl = (await createFaceMotionOverlay(image, fileset, vision.FaceLandmarker)) || ""; } catch { faceOverlayUrl = ""; }
-      setLayers({ backgroundCanvas, foregroundCanvas, backgroundUrl, foregroundUrl, subjectRatio, faceOverlayUrl: faceOverlayUrl || undefined, faceDetected: Boolean(faceOverlayUrl) });
-      setMessage(faceOverlayUrl ? "Subjek dan area mata berhasil dideteksi di perangkat. Gerakan mata dapat mengikuti narasi tidur/kedip." : "Subjek berhasil dipisahkan. Wajah/mata tidak terdeteksi jelas; gerakan subjek tetap tersedia.");
+      setLayers({
+        backgroundCanvas, foregroundCanvas, backgroundUrl, foregroundUrl, subjectRatio,
+        sourceWidth: image.naturalWidth, sourceHeight: image.naturalHeight, puppetParts,
+        faceOverlayUrl: faceOverlayUrl || undefined, faceDetected: Boolean(faceOverlayUrl)
+      });
+      setMessage(puppetParts.length
+        ? "Subjek berhasil dipisahkan. Rig mikro " + puppetParts.length + " bagian lengan/kaki terdeteksi dan siap dianimasikan."
+        : "Subjek berhasil dipisahkan. Pose tubuh tidak cukup jelas untuk rig anggota badan; gerakan kamera dan subjek tetap tersedia.");
     } catch (error) {
       if (backgroundUrl) URL.revokeObjectURL(backgroundUrl);
       if (foregroundUrl) URL.revokeObjectURL(foregroundUrl);
       if (faceOverlayUrl) URL.revokeObjectURL(faceOverlayUrl);
+      puppetParts.forEach(part => URL.revokeObjectURL(part.url));
       setLayers(null);
       setMessage(error instanceof Error ? error.message : "Deteksi subjek gagal. Gerakan kamera tetap tersedia.");
     } finally {
+      if (poseLandmarker) poseLandmarker.close();
       if (segmenter) segmenter.close();
       setDetecting(false);
     }
@@ -323,6 +479,10 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
           const subjectXPos = (width - subjectW) / 2 + px + subjectX;
           const subjectYPos = (height - subjectH) / 2 + py + subjectY;
           ctx.drawImage(foregroundImage, subjectXPos, subjectYPos, subjectW, subjectH);
+          if (layers?.puppetParts.length) {
+            const puppetRect = createCoverRect(img.naturalWidth, img.naturalHeight, width, height, zoom);
+            layers.puppetParts.forEach(part => drawPuppetPart(ctx, part, img.naturalWidth, img.naturalHeight, puppetRect, px, py, t));
+          }
           if (eyelidImage && plan.eyeAction !== "none") {
             ctx.globalAlpha = eyeClosureProgress(t, plan.eyeAction);
             ctx.drawImage(eyelidImage, subjectXPos, subjectYPos, subjectW, subjectH);
@@ -366,6 +526,29 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
       <div className="free-motion-camera">
         <img className="free-motion-base" src={layers?.backgroundUrl || imageUrl} alt="Latar gambar untuk preview gerakan" />
         {layers && <img className={"free-motion-subject subject-" + plan.subjectMotion} src={layers.foregroundUrl} alt="Subjek yang dipisahkan otomatis" />}
+        {layers?.puppetParts.length ? <div className={"free-motion-puppet-layer subject-" + plan.subjectMotion} aria-hidden="true">
+          {(() => {
+            const previewRect = createCoverRect(layers.sourceWidth, layers.sourceHeight, 900, 1600, 1);
+            const scaleX = previewRect.width / layers.sourceWidth;
+            const scaleY = previewRect.height / layers.sourceHeight;
+            return layers.puppetParts.map(part => <img
+              key={part.id}
+              className={"free-motion-puppet-part puppet-" + part.kind}
+              src={part.url}
+              alt=""
+              style={{
+                left: ((previewRect.x + part.x * scaleX) / 900 * 100) + "%",
+                top: ((previewRect.y + part.y * scaleY) / 1600 * 100) + "%",
+                width: (part.width * scaleX / 900 * 100) + "%",
+                height: (part.height * scaleY / 1600 * 100) + "%",
+                transformOrigin: (((part.pivotX - part.x) / part.width) * 100) + "% " + (((part.pivotY - part.y) / part.height) * 100) + "%",
+                ["--puppet-from" as string]: (-part.amplitudeDeg) + "deg",
+                ["--puppet-to" as string]: part.amplitudeDeg + "deg",
+                animationDelay: (-part.phase * plan.durationSec) + "s"
+              } as React.CSSProperties}
+            />)
+          })()}
+        </div> : null}
         {layers?.faceOverlayUrl && plan.eyeAction !== "none" && <img className={"free-motion-eyelids eye-" + plan.eyeAction} src={layers.faceOverlayUrl} alt="Lapisan animasi kelopak mata" />}
         {plan.comicFx !== "none" && <div className={"free-motion-comic-fx fx-" + plan.comicFx} aria-hidden="true" />}
       </div>
@@ -375,8 +558,8 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
       <button type="button" onClick={() => setPlaying(value => !value)}>{playing ? "Jeda Preview" : "▶ Preview Gerakan"}</button>
       <button type="button" onClick={() => void exportWebM()} disabled={exporting || detecting}>{exporting ? "Merender " + progress + "%" : "Ekspor Video WebM"}</button>
     </div>
-    {layers && <small className="free-motion-detected" role="status">Subjek terdeteksi · {Math.round(layers.subjectRatio * 100)}% area gambar · {layers.faceDetected ? "wajah dan mata terdeteksi" : "wajah tidak terdeteksi"} · pemrosesan lokal</small>}
-    <p className="free-motion-disclaimer">AI lokal memisahkan subjek manusia dari latar dan, jika wajah terlihat jelas, membuat lapisan kelopak mata untuk animasi tidur/kedip. Gerakan mata masih berupa pendekatan visual 2D, bukan rekonstruksi anatomi sempurna. Jari dan objek non-manusia belum dianimasikan satu per satu. Latar dibuat lembut untuk menyamarkan area yang tertinggal. Gambar tidak diunggah ke layanan AI.</p>
+    {layers && <small className="free-motion-detected" role="status">Subjek terdeteksi · {Math.round(layers.subjectRatio * 100)}% area gambar · {layers.faceDetected ? "wajah dan mata terdeteksi" : "wajah tidak terdeteksi"} · {layers.puppetParts.length ? layers.puppetParts.length + " rig lengan/kaki" : "rig tubuh tidak tersedia"} · pemrosesan lokal</small>}
+    <p className="free-motion-disclaimer">AI lokal memisahkan subjek manusia dari latar, mendeteksi pose, dan membuat rig mikro 2D pada lengan serta kaki jika landmark cukup jelas. Gerakannya sengaja kecil agar tidak tampak terlepas dari tubuh. Overlay kelopak mata tetap pendekatan visual 2D. Jari dan objek non-manusia belum dianimasikan satu per satu. Latar dibuat lembut untuk menyamarkan area yang tertinggal. Gambar diproses di browser.</p>
     {message && <small className="free-motion-message" role="status">{message}</small>}
   </section>;
 };
