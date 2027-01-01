@@ -87,11 +87,8 @@ function loadImage(url: string): Promise<HTMLImageElement> {
     const timeout = window.setTimeout(() => finish(new Error("Waktu membaca gambar habis. Muat ulang gambar lalu coba lagi.")), 20000);
     image.decoding = "async";
     image.onload = () => {
-      if (typeof image.decode === "function") {
-        image.decode().then(() => finish()).catch(() => finish(new Error("Browser gagal mendekode gambar. Pastikan format PNG, JPG, atau WEBP dan file tidak rusak.")));
-      } else {
-        finish();
-      }
+      if (image.naturalWidth > 0 && image.naturalHeight > 0) finish();
+      else finish(new Error("Browser tidak menemukan dimensi gambar yang valid. Pastikan file PNG, JPG, atau WEBP."));
     };
     image.onerror = () => finish(new Error("Gambar gagal dimuat. Jika berasal dari URL eksternal, server gambar harus mengizinkan CORS; jika gambar lokal, muat ulang dari galeri."));
     try {
@@ -106,9 +103,9 @@ function loadImage(url: string): Promise<HTMLImageElement> {
       return;
     }
     image.src = url;
-    if (image.complete && image.naturalWidth > 0) {
-      if (typeof image.decode === "function") image.decode().then(() => finish()).catch(() => finish(new Error("Browser gagal mendekode gambar.")));
-      else finish();
+    if (image.complete) {
+      if (image.naturalWidth > 0 && image.naturalHeight > 0) finish();
+      else if (image.naturalWidth === 0) finish(new Error("Browser tidak dapat membaca file gambar. Periksa format dan coba pilih ulang."));
     }
   });
 }
