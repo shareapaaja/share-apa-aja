@@ -1543,6 +1543,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
 
   function applyPhase5AutoMatches(blueprint: Phase5Blueprint, catalog: Phase5LibraryAsset[], force = false) {
     if (!project || !audioTimeline?.length || !catalog.length) return;
+    if (force) setPhase5BoundAssets({});
     const sceneInputs = audioTimeline.map(scene => {
       const visualScene = project.scenes.find(item => item.sceneId === scene.sceneId);
       const visualPrompt = (visualScene?.shots || []).map(shot =>
@@ -1764,6 +1765,12 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
       await markPhase5TimelineDirty("phase5_sfx_timeline_changed");
       if (patch.selectedAssetId !== undefined) {
         setPhase5AssetSelection(current => ({ ...current, [key]: patch.selectedAssetId || "" }));
+        setPhase5BoundAssets(current => {
+          if (!current[key]) return current;
+          const next = { ...current };
+          delete next[key];
+          return next;
+        });
       }
       setPhase5CueEdits(current => ({
         ...current,
@@ -1783,6 +1790,12 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
     try {
       await markPhase5TimelineDirty("phase5_vfx_selection_changed");
       setPhase5AssetSelection(current => ({ ...current, [key]: assetId }));
+      setPhase5BoundAssets(current => {
+        if (!current[key]) return current;
+        const next = { ...current };
+        delete next[key];
+        return next;
+      });
       setPhase5Error("");
     } catch (reason) {
       setPhase5Error(reason instanceof Error ? reason.message : "Perubahan VFX gagal diterapkan.");
@@ -1793,7 +1806,15 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
     if (isRenderingPhase5Mix || isSavingPhase5) return;
     try {
       await markPhase5TimelineDirty("phase5_bgm_configuration_changed");
-      if (patch.selectedAssetId !== undefined) setPhase5AssetSelection(current => ({ ...current, "bgm-0": patch.selectedAssetId || "" }));
+      if (patch.selectedAssetId !== undefined) {
+        setPhase5AssetSelection(current => ({ ...current, "bgm-0": patch.selectedAssetId || "" }));
+        setPhase5BoundAssets(current => {
+          if (!current["bgm-0"]) return current;
+          const next = { ...current };
+          delete next["bgm-0"];
+          return next;
+        });
+      }
       setPhase5BgmEdit(current => {
         const volume = patch.volume ?? current.volume;
         return {
@@ -2147,6 +2168,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
       setPhase5PreviewUrl(null);
       setPhase5CueEdits({});
       setPhase5AssetSelection({});
+      setPhase5BoundAssets({});
       setPhase5BgmEdit({
         volume: Math.min(0.25, Math.max(0.08, payload.bgmGlobal.baseVolume)),
         duckingVolume: 0.12
