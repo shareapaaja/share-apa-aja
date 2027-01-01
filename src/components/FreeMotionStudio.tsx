@@ -676,12 +676,12 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
           // No rigid-body translation: this keeps the cutout anchored and avoids statue-like trails.
           ctx!.drawImage(foregroundImage!, subjectXPos, subjectYPos, subjectRect.width, subjectRect.height);
           if (layers?.puppetParts.length) {
-            const puppetRect = createCoverRect(img.naturalWidth, img.naturalHeight, width, height, zoom);
+            const puppetRect = createCoverRect(img.naturalWidth, img.naturalHeight, width, height, subjectScale);
             layers.puppetParts.forEach(part => drawPuppetPart(ctx!, part, img.naturalWidth, img.naturalHeight, puppetRect, px, py, t, plan.actionCues));
           }
           if (false && eyelidImage && plan.eyeAction !== "none") {
             ctx!.globalAlpha = eyeClosureProgress(t, plan.eyeAction);
-            ctx!.drawImage(eyelidImage!, subjectXPos, subjectYPos, subjectW, subjectH);
+            ctx!.drawImage(eyelidImage!, subjectXPos, subjectYPos, subjectRect.width, subjectRect.height);
             ctx!.globalAlpha = 1;
           }
         }
