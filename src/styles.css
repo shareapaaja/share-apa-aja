@@ -1740,3 +1740,24 @@ button:focus-visible,a:focus-visible,input:focus-visible{
   letter-spacing: -0.015em;
   text-transform: none;
 }
+
+
+/* Free-first browser motion studio */
+.free-motion-studio{margin:18px 0;padding:16px;border:1px solid rgba(194,166,255,.24);border-radius:16px;background:linear-gradient(145deg,rgba(43,22,70,.72),rgba(17,13,32,.92));color:#f7f0ff}
+.free-motion-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.free-motion-heading span:first-child{font-size:10px;letter-spacing:.12em;color:#d4a7ff;font-weight:800}
+.free-motion-heading h4{font-size:18px;margin:5px 0 0}
+.free-motion-free{font-size:11px;padding:6px 9px;border-radius:99px;background:rgba(82,211,154,.13);color:#80e5b7;white-space:nowrap}
+.free-motion-plan{margin:12px 0;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.055)}
+.free-motion-plan strong{font-size:13px}
+.free-motion-plan p{font-size:12px;line-height:1.5;margin:5px 0;color:#d9cde7}
+.free-motion-plan small,.free-motion-disclaimer,.free-motion-message{font-size:11px;color:#bcaecb;line-height:1.5}
+.free-motion-preview{height:min(65vh,520px);aspect-ratio:9/16;max-width:260px;margin:12px auto;overflow:hidden;border-radius:12px;background:#100b20;position:relative}
+.free-motion-preview img{width:100%;height:100%;object-fit:cover;transform-origin:center;will-change:transform}
+.free-motion-preview.is-playing img{animation:free-motion-pan var(--motion-duration) ease-in-out both}
+@keyframes free-motion-pan{from{transform:translate(var(--motion-x-from),var(--motion-y-from)) scale(var(--motion-zoom-from))}to{transform:translate(var(--motion-x-to),var(--motion-y-to)) scale(var(--motion-zoom-to))}}
+.free-motion-actions{display:flex;flex-wrap:wrap;gap:8px}
+.free-motion-actions button{flex:1;min-width:130px;border:1px solid rgba(213,177,255,.35);border-radius:10px;padding:10px 12px;background:#512b75;color:#fff;font-weight:700}
+.free-motion-actions button:disabled{opacity:.55}
+.free-motion-disclaimer{margin:12px 0 0}
+.free-motion-message{display:block;margin-top:8px;color:#9be7bd}
