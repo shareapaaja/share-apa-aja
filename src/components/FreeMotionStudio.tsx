@@ -660,16 +660,16 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
         const shakeY = Math.cos(t * Math.PI * 34) * 1.4 * shakeEnvelope;
         const px = plan.camera.xFrom + (plan.camera.xTo - plan.camera.xFrom) * eased + shakeX;
         const py = plan.camera.yFrom + (plan.camera.yTo - plan.camera.yFrom) * eased + shakeY;
-        ctx.fillStyle = plan.visualStyle.palette.nearBlack;
-        ctx.fillRect(0, 0, width, height);
+        ctx!.fillStyle = plan.visualStyle.palette.nearBlack;
+        ctx!.fillRect(0, 0, width, height);
         const hasValidatedRig = Boolean(layers && layers.puppetParts.length > 0 && backgroundImage && foregroundImage);
         if (hasValidatedRig) {
           // Keep the separated layers registered to the same camera transform.
           // Independent foreground enlargement is intentionally disabled: the
           // reconstructed plate is approximate and must not expose duplicate edges.
           const rect = createCoverRect(img.naturalWidth, img.naturalHeight, width, height, cameraZoom);
-          ctx.drawImage(backgroundImage!, rect.x + px, rect.y + py, rect.width, rect.height);
-          ctx.drawImage(foregroundImage!, rect.x + px, rect.y + py, rect.width, rect.height);
+          ctx!.drawImage(backgroundImage!, rect.x + px, rect.y + py, rect.width, rect.height);
+          ctx!.drawImage(foregroundImage!, rect.x + px, rect.y + py, rect.width, rect.height);
           const puppetRect = rect;
           layers!.puppetParts.forEach(part => drawPuppetPart(ctx!, part, img.naturalWidth, img.naturalHeight, puppetRect, px, py, t, plan.actionCues));
         } else {
@@ -679,7 +679,7 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
           const breath = plan.subjectMotion === "breathing" ? Math.sin(t * Math.PI) : 0;
           const wholeImageZoom = cameraZoom * (1 + 0.006 * breath);
           const rect = createCoverRect(img.naturalWidth, img.naturalHeight, width, height, wholeImageZoom);
-          ctx.drawImage(img, rect.x + px, rect.y + py - 2 * breath, rect.width, rect.height);
+          ctx!.drawImage(img, rect.x + px, rect.y + py - 2 * breath, rect.width, rect.height);
         }
         if (false && eyelidImage && plan.eyeAction !== "none") {
           ctx.globalAlpha = eyeClosureProgress(t, plan.eyeAction);
