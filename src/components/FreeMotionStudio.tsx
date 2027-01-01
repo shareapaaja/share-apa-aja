@@ -64,14 +64,16 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
     setMessage("");
     let objectUrl = "";
     try {
-      const img = imageRef.current || new Image();
-      if (!img.complete || !img.naturalWidth) {
-        img.src = imageUrl;
-        await new Promise<void>((resolve, reject) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.src = imageUrl;
+      await new Promise<void>((resolve, reject) => {
+        if (img.complete && img.naturalWidth) resolve();
+        else {
           img.onload = () => resolve();
-          img.onerror = () => reject(new Error("Gambar tidak dapat dibaca untuk ekspor."));
-        });
-      }
+          img.onerror = () => reject(new Error("Gambar tidak dapat dibaca untuk ekspor. Pastikan aset mengizinkan akses lintas origin."));
+        }
+      });
       const width = 720;
       const height = 1280;
       const canvas = document.createElement("canvas");
