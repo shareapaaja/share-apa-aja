@@ -4,6 +4,8 @@ export type SubjectMotion = "breathing" | "running" | "falling" | "impact" | "fl
 export type MotionModuleId =
   | "cinematic_camera"
   | "parallax"
+  | "subject_layer"
+  | "face_motion"
   | "puppet_object"
   | "comic_fx"
   | "explainer"
@@ -85,7 +87,9 @@ export function buildHybridMotionPlan(input: MotionInput): HybridMotionPlan {
     zoomFrom = 1.01;
     zoomTo = 1.06;
     yTo = 0.35;
-    add("puppet_object", "conditional", "Layer subjek manusia diperlukan untuk gerak napas terpisah.");
+    add("subject_layer", "conditional", "Pemisahan subjek manusia diperlukan untuk gerak napas terpisah.");
+    add("face_motion", "conditional", "Overlay wajah hanya aktif jika landmark wajah berhasil dideteksi.");
+    add("puppet_object", "planned", "Rig bagian tubuh/objek terpisah merupakan tahap engine berikutnya.");
   } else if (/berlari|lari|mengejar|run|running|chase/.test(text)) {
     label = "Gerak · mengikuti subjek";
     description = "Kamera mengikuti aksi dengan dorongan horizontal kecil; gerak subjek dibuat terukur, bukan berguncang berlebihan.";
@@ -94,8 +98,9 @@ export function buildHybridMotionPlan(input: MotionInput): HybridMotionPlan {
     zoomTo = 1.065;
     xFrom = -0.6;
     xTo = 0.6;
-    add("parallax", "conditional", "Pemisahan foreground dan background memperkuat kedalaman saat subjek bergerak.");
-    add("puppet_object", "conditional", "Layer subjek diperlukan untuk gerak tubuh terpisah.");
+    add("parallax", "planned", "Depth map dan layer foreground/background akan menjadi modul parallax lanjutan.");
+    add("subject_layer", "conditional", "Layer subjek manusia diperlukan untuk gerak mikro terpisah.");
+    add("puppet_object", "planned", "Rig kepala, tangan, dan kaki akan ditambahkan pada tahap puppet.");
   } else if (/jatuh|terjun|drop|falling/.test(text)) {
     label = "Dramatis · gerak jatuh";
     description = "Push-in sinematik dan pergeseran vertikal kecil mengikuti aksi jatuh.";
@@ -103,8 +108,9 @@ export function buildHybridMotionPlan(input: MotionInput): HybridMotionPlan {
     zoomFrom = 1.015;
     zoomTo = 1.06;
     yTo = 0.5;
-    add("parallax", "conditional", "Kedalaman layer membantu menegaskan arah gerak jatuh.");
-    add("puppet_object", "conditional", "Layer subjek atau objek diperlukan untuk gerak jatuh terpisah.");
+    add("parallax", "planned", "Depth map dan layer terpisah akan memperkuat arah gerak jatuh.");
+    add("subject_layer", "conditional", "Layer subjek diperlukan untuk gerak jatuh terpisah.");
+    add("puppet_object", "planned", "Rig gerak objek/bagian tubuh merupakan tahap lanjutan.");
     add("comic_fx", "planned", "Impact frame dapat ditambahkan pada titik akhir aksi jika cerita membutuhkannya.");
   } else if (/meledak|ledakan|impact|tabrakan|explode|benturan/.test(text)) {
     label = "Dramatis · impact terukur";
@@ -112,13 +118,14 @@ export function buildHybridMotionPlan(input: MotionInput): HybridMotionPlan {
     subjectMotion = "impact";
     zoomFrom = 1.005;
     zoomTo = 1.07;
+    add("subject_layer", "conditional", "Layer subjek dapat menerima dorongan skala kecil pada impact.");
     add("comic_fx", "planned", "Impact burst, speed lines, dan freeze-frame dapat dipasang pada momen benturan.");
     add("hand_drawn", "planned", "Aksen garis tangan dapat menegaskan arah benturan tanpa memenuhi layar.");
   } else if (/berkedip|kedip|blink|blinking/.test(text)) {
     label = "Ekspresif · kedipan";
     description = "Kamera tetap tenang; overlay kelopak mata aktif bila wajah terdeteksi jelas.";
     eyeAction = "blink";
-    add("puppet_object", "conditional", "Overlay wajah menjadi layer ekspresi terpisah.");
+    add("face_motion", "conditional", "Overlay wajah menjadi layer ekspresi jika deteksi wajah berhasil.");
   }
 
   if (/jantung|darah|organ|sel|molekul|proses|cara kerja|mekanisme|mengalir|bereaksi|tumbuh|berubah|mesin|teknologi|sistem tubuh|diagram/.test(text)) {
@@ -130,7 +137,8 @@ export function buildHybridMotionPlan(input: MotionInput): HybridMotionPlan {
     add("transition", "planned", "Panel reveal atau perpindahan adegan dapat mengikuti momen penemuan.");
   }
   if (/karakter|orang|manusia|wajah|tangan|berjalan|menunjuk|mengangkat|memegang/.test(text)) {
-    add("puppet_object", "conditional", "Gerak karakter atau objek memerlukan layer terpisah yang sesuai.");
+    add("subject_layer", "conditional", "Layer subjek saat ini mendukung gerak mikro manusia.");
+    add("puppet_object", "planned", "Rig karakter dan objek per bagian akan ditambahkan pada tahap berikutnya.");
   }
 
   return {
