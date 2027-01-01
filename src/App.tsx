@@ -10,7 +10,7 @@ import { getCategoryVoicePreset } from "./categoryVoicePresets";
 import { STUDIO_VOICE_SHORTLIST, type VoiceSelectionState } from "./utils/voiceRouter";
 
 type Page = "home" | "ideas" | "story" | "library" | "voice" | "director";
-type Category = { slug: string; name: string; icon: string; description: string; coverage: string };
+type Category = { slug: string; name: string; icon: string; description: string; coverage: string; newsCategory: string };
 type IdeaBrief = {
   rawSeed: { coreFact: string; educationalAngle: string; motivationalAngle: string; evidence: Array<{ publisher: string; url: string; claim: string }> };
   workingTitle: string; coreAngle: string;
@@ -23,21 +23,16 @@ type IdeaBrief = {
   research: { status: string; crossCheckSummary: string; sources: Array<{ title: string; publisher: string; url: string; publishedAt: string; excerpt: string }> };
   warnings: string[];
 };
-type Idea = { id: string; title: string; originalHeadline?: string; searchTopic?: string; trendLabel?: string; hook: string; summary: string; format: string; score: number; reason: string; category: string; sourceType?: "trend" | "news" | "api"; publishedAt?: string; source?: string; sourceUrl?: string; evidenceUrl?: string; articleUrl?: string; url?: string; link?: string; sourceExcerpt?: string; hashtag?: string; posts?: number; views?: number; rank?: number; trendPeriod?: string; checkedAt?: string; strongTrend?: boolean; freshnessLabel?: string; ageDays?: number | null; publisherScore?: number; contextSource?: string; contextUrl?: string; trendTopic?: string; trendDescription?: string; sampleCaptions?: string[]; categoryLabel?: string; trendLevel?: string; creativeBrief?: IdeaBrief; selectedHook?: { type: string; text: string }; subcategories?: string[]; creativeDirection?: { schemaVersion: string; primaryMood: string; supportingMoods: string[]; storytellingStyle: string; emotionalJourney: Array<{ phaseId: string; emotion: string; intensity: number; performanceIntent: string; visualIntent: string; soundIntent: string }>; continuityNotes: string[]; factualGuardrails: string[] } };
+type Idea = { id: string; title: string; visualPotential?: string; factCheckFocus?: string; verificationStatus?: string; originalHeadline?: string; searchTopic?: string; trendLabel?: string; hook: string; summary: string; format: string; score: number; reason: string; category: string; sourceType?: "trend" | "news" | "api"; publishedAt?: string; source?: string; sourceUrl?: string; evidenceUrl?: string; articleUrl?: string; url?: string; link?: string; sourceExcerpt?: string; hashtag?: string; posts?: number; views?: number; rank?: number; trendPeriod?: string; checkedAt?: string; strongTrend?: boolean; freshnessLabel?: string; ageDays?: number | null; publisherScore?: number; contextSource?: string; contextUrl?: string; trendTopic?: string; trendDescription?: string; sampleCaptions?: string[]; categoryLabel?: string; trendLevel?: string; creativeBrief?: IdeaBrief; selectedHook?: { type: string; text: string }; subcategories?: string[]; creativeDirection?: { schemaVersion: string; primaryMood: string; supportingMoods: string[]; storytellingStyle: string; emotionalJourney: Array<{ phaseId: string; emotion: string; intensity: number; performanceIntent: string; visualIntent: string; soundIntent: string }>; continuityNotes: string[]; factualGuardrails: string[] } };
 
 const categories: Category[] = [
-  { slug: "alam", name: "Alam", icon: "🏞️", description: "Fenomena alam, bumi, iklim, lingkungan, dan ekosistem.", coverage: "Alam & lingkungan" },
-  { slug: "fesyen-kecantikan", name: "Fesyen & Kecantikan", icon: "💄", description: "Edukasi gaya berpakaian, perawatan, kecantikan, dan industri fesyen.", coverage: "Fesyen & kecantikan" },
-  { slug: "gaya-hidup", name: "Gaya hidup", icon: "🪴", description: "Kebiasaan, pengembangan diri, produktivitas, relasi, dan kehidupan sehari-hari.", coverage: "Gaya hidup" },
-  { slug: "hewan-peliharaan", name: "Hewan Peliharaan", icon: "🐱", description: "Perilaku, perawatan, kesehatan, dan kesejahteraan hewan peliharaan.", coverage: "Hewan peliharaan" },
-  { slug: "humor", name: "Humor", icon: "🐤", description: "Humor cerdas, komedi, satir, dan fakta ringan yang memberi wawasan.", coverage: "Humor edukatif" },
-  { slug: "kesehatan-kebugaran", name: "Kesehatan & Kebugaran", icon: "💗", description: "Kesehatan tubuh, nutrisi, olahraga, kebugaran, dan kesejahteraan.", coverage: "Kesehatan" },
-  { slug: "konten-buatan-ai", name: "Konten Buatan AI", icon: "🤖", description: "Kecerdasan buatan, kreativitas, teknologi generatif, dan cara kerja AI.", coverage: "AI & teknologi" },
-  { slug: "makanan-minuman", name: "Makanan & Minuman", icon: "🍦", description: "Kuliner, nutrisi, sains pangan, resep, dan budaya makanan.", coverage: "Makanan & minuman" },
-  { slug: "olahraga", name: "Olahraga", icon: "🏀", description: "Olahraga, kebugaran, ilmu performa, atlet, dan sportivitas.", coverage: "Olahraga" },
-  { slug: "perjalanan", name: "Perjalanan", icon: "🧳", description: "Destinasi, geografi, budaya lokal, perjalanan, dan wawasan dunia.", coverage: "Perjalanan" },
-  { slug: "seni-kreatif", name: "Seni Kreatif", icon: "🖌️", description: "Seni, desain, ilustrasi, musik, kreativitas, dan proses berkarya.", coverage: "Seni kreatif" },
-  { slug: "tarian", name: "Tarian", icon: "🕺", description: "Tari, gerak, budaya, koreografi, dan seni pertunjukan.", coverage: "Tarian" },
+  { slug: "misteri-sehari-hari", name: "Misteri Kehidupan Sehari-hari", icon: "🔎", description: "Kejadian sederhana yang sering dialami, tetapi jarang dipahami.", coverage: "Kenapa hal ini terjadi?", newsCategory: "psikologi" },
+  { slug: "cara-kerja-benda", name: "Cara Kerja Benda & Teknologi", icon: "⚙️", description: "Mekanisme alat rumah tangga, mesin, perangkat, dan teknologi.", coverage: "Bagaimana sesuatu bekerja?", newsCategory: "rekayasa" },
+  { slug: "tubuh-manusia", name: "Tubuh Manusia", icon: "🧠", description: "Otak, saraf, organ, refleks, tidur, rasa sakit, dan respons tubuh.", coverage: "Rahasia tubuh manusia", newsCategory: "kesehatan" },
+  { slug: "sains-sekitar", name: "Sains di Sekitar Kita", icon: "🧪", description: "Fisika, kimia, biologi, cahaya, suara, cuaca, dan fenomena alam.", coverage: "Sains yang dekat dengan kita", newsCategory: "sains" },
+  { slug: "hewan-alam", name: "Hewan & Keajaiban Alam", icon: "🐾", description: "Perilaku hewan, adaptasi, tumbuhan, dan ekosistem.", coverage: "Keunikan makhluk hidup", newsCategory: "hewan" },
+  { slug: "mitos-fakta", name: "Mitos vs Fakta", icon: "🧩", description: "Klaim populer dan miskonsepsi yang perlu diuji dengan bukti.", coverage: "Benarkah seperti yang dipercaya?", newsCategory: "sains" },
+  { slug: "fakta-ekstrem", name: "Fakta Ekstrem & Perbandingan", icon: "⚡", description: "Fenomena langka, batas kemampuan, skala, dan perbandingan terukur.", coverage: "Seberapa jauh batasnya?", newsCategory: "sains" },
 ];
 const workflow = [
   { number: "01", icon: "✳", title: "Pencari Ide", text: "Temukan topik, tren, sumber, dan hook edukatif." },
@@ -212,7 +207,7 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);  const [ideas, setIdeas] = useState<Idea[]>([]);
   const [newsIdeas, setNewsIdeas] = useState<Idea[]>([]);  const [newsError, setNewsError] = useState("");
   const [newsSourceStatus, setNewsSourceStatus] = useState("");
-  const [researchTab, setResearchTab] = useState<"trends" | "articles">("articles");
+  const [researchTab, setResearchTab] = useState<"curiosity" | "articles">("curiosity");
   const [isSearching, setIsSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);  const [lastUpdated, setLastUpdated] = useState("");
   const [sourceError, setSourceError] = useState("");
@@ -273,41 +268,56 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
   async function discover() {
     if (!selectedCategory || isSearching) return;
     setIsSearching(true); setHasSearched(false); setSourceError(""); setNewsError(""); setNewsSourceStatus(""); setIdeas([]); setNewsIdeas([]);
-    const focus = topicQuery.trim().toLocaleLowerCase("id-ID");
-    const trendTask = fetch(`/api/idea-trends?category=${encodeURIComponent(selectedCategory.slug)}`, { cache: "no-store" })
-      .then(async response => { const type = response.headers.get("content-type") || ""; if (!type.includes("application/json")) { const body = (await response.text()).slice(0, 160); throw new Error(`Endpoint tren tidak mengembalikan JSON (HTTP ${response.status}). ${body.startsWith("<") ? "Server mengirim HTML, bukan data API." : ""}`); } const payload = await response.json(); if (!response.ok) throw new Error(payload.error || "Sumber tren TikTok sedang tidak tersedia."); return payload; });
-    const trendResult = await trendTask.then(value => ({ status: "fulfilled" as const, value })).catch(reason => ({ status: "rejected" as const, reason }));
-    const newsTask = fetch(`/api/idea-news?category=${encodeURIComponent(selectedCategory.slug)}`, { cache: "no-store" })
-      .then(async response => { const type = response.headers.get("content-type") || ""; if (!type.includes("application/json")) { const body = (await response.text()).slice(0, 160); throw new Error(`Endpoint berita tidak mengembalikan JSON (HTTP ${response.status}). ${body.startsWith("<") ? "Server mengirim HTML, bukan data API." : ""}`); } const payload = await response.json(); if (!response.ok) throw new Error(payload.error || "Sumber berita sedang tidak tersedia."); return payload; });
-    const [newsResult] = await Promise.allSettled([newsTask]);
-    if (trendResult.status === "fulfilled") {
-      const payload = trendResult.value;
-      const matchingIdeas = (payload.ideas || []).filter((item: any) => item.score >= 30)
-        .filter((item: any) => !focus || (item.title + " " + item.hook + " " + item.summary + " " + item.hashtag + " " + item.trendDescription + " " + (item.sampleCaptions || []).join(" ")).toLocaleLowerCase("id-ID").includes(focus))
-        .slice(0, 5).map((item: any) => ({ ...item, sourceType: "trend" as const,
-          reason: "Peringkat #" + item.rank + " · " + Number(item.posts || 0).toLocaleString("id-ID") + " unggahan · " + Number(item.views || 0).toLocaleString("id-ID") + " tayangan · periode " + item.trendPeriod + (item.trendLevel === "Tren Berkembang" ? " · Tren Berkembang" : "") }));
-      setIdeas(matchingIdeas);
-      setLastUpdated("snapshot " + (payload.sourceSnapshot || "sumber") + " · data tren " + (payload.trendDataAsOf || "terbaru") + (payload.fallbackUsed ? " · fallback sinonim/skor aktif" : ""));
-      if (!matchingIdeas.length) setSourceError("Belum ada hashtag TokConnect yang relevan dengan kategori dan kata kunci pilihan. Coba hapus kata kunci pencarian atau pilih kategori lain.");
-    } else setSourceError(trendResult.reason instanceof Error ? trendResult.reason.message : "Data tren TikTok tidak dapat diakses.");
+    const focus = topicQuery.trim();
+    const curiosityTask = fetch("/api/idea-curiosity", {
+      method: "POST", headers: { "content-type": "application/json", "accept": "application/json" }, cache: "no-store",
+      body: JSON.stringify({ category: selectedCategory.slug, focus, count: 8 })
+    }).then(async response => {
+      const type = response.headers.get("content-type") || "";
+      if (!type.includes("application/json")) throw new Error("Curiosity Engine tidak mengembalikan JSON (HTTP " + response.status + ").");
+      const payload = await response.json();
+      if (!response.ok || !Array.isArray(payload.ideas)) throw new Error(payload.error || "Belum berhasil menemukan ide.");
+      return payload;
+    });
+    const newsTask = fetch("/api/idea-news?category=" + encodeURIComponent(selectedCategory.newsCategory), { cache: "no-store" })
+      .then(async response => { const payload = await response.json(); if (!response.ok) throw new Error(payload.error || "Sumber artikel tidak tersedia."); return payload; });
+    const [ideaResult, newsResult] = await Promise.allSettled([curiosityTask, newsTask]);
+    if (ideaResult.status === "fulfilled") {
+      const payload = ideaResult.value;
+      const mapped = payload.ideas.map((item: any, index: number) => ({
+        id: item.id || selectedCategory.slug + "-idea-" + index, title: item.title, searchTopic: item.title,
+        hook: item.hook || item.title, summary: item.summary || "Topik edukasi untuk ditelusuri lebih lanjut.",
+        format: item.format || "Curiosity explainer", score: item.score || 80, reason: item.reason || "Ide edukasi berbasis rasa ingin tahu.",
+        category: selectedCategory.name, categoryLabel: selectedCategory.name, sourceType: "api" as const,
+        source: item.source || "AI Curiosity Engine", sourceExcerpt: item.summary,
+        visualPotential: item.visualPotential || "", factCheckFocus: item.factCheckFocus || "",
+        verificationStatus: item.verificationStatus || "needs_research"
+      }));
+      setIdeas(mapped);
+      setLastUpdated((payload.source === "workers_ai" ? "Gemma AI" : "ide dasar kategori") + (payload.fallbackUsed ? " · fallback aktif" : "") + (payload.generatedAt ? " · " + new Date(payload.generatedAt).toLocaleString("id-ID") : ""));
+      if (!mapped.length) setSourceError("Belum ada ide yang valid. Coba ulangi pencarian.");
+    } else setSourceError(ideaResult.reason instanceof Error ? ideaResult.reason.message : "Curiosity Engine tidak dapat diakses.");
     if (newsResult.status === "fulfilled") {
       const payload = newsResult.value;
+      const articles = (payload.news || []).map((item: any, index: number) => ({
+        id: "news-" + selectedCategory.slug + "-" + index, title: item.searchTopic || item.title,
+        searchTopic: item.searchTopic || item.title, originalHeadline: item.originalHeadline || item.title,
+        trendLabel: item.trendLabel || "Artikel pendukung", hook: "Apa yang bisa kita pelajari dari sumber ini?",
+        summary: item.summary || "Buka sumber asli untuk membaca konteks lengkap.", format: "Artikel referensi",
+        score: 0, reason: "Sumber pendukung kategori " + selectedCategory.name, category: selectedCategory.name,
+        sourceType: "news" as const, source: item.source, sourceUrl: item.sourceUrl,
+        evidenceUrl: item.url || item.link || item.guid, articleUrl: item.url || item.link || item.guid,
+        url: item.url || item.link || item.guid, link: item.url || item.link || item.guid,
+        sourceExcerpt: item.summary, publishedAt: item.publishedAt, checkedAt: payload.fetchedAt,
+        freshnessLabel: item.freshnessLabel, ageDays: item.ageDays, publisherScore: item.publisherScore
+      }));
+      setNewsIdeas(articles);
       const succeeded = Array.isArray(payload.sourcesSucceeded) ? payload.sourcesSucceeded : [];
       const failed = Array.isArray(payload.failedSources) ? payload.failedSources : [];
-      const apiStatus = Array.isArray(payload.apiSources) ? payload.apiSources.join(" · ") : "";
-      setNewsSourceStatus(`${succeeded.length} feed menghasilkan artikel dari ${payload.sourcesAttempted || succeeded.length} feed yang diperiksa · ${payload.directoryFeedsDiscovered || 0} kandidat ditemukan dari direktori RSSly/Feeder · ${payload.freshCount || 0} berita ≤48 jam${payload.googleNewsFallbackUsed ? " · Google News RSS fallback digunakan" : ""}${failed.length ? ` · ${failed.length} feed gagal` : ""}${apiStatus ? ` · Status API: ${apiStatus}` : ""}`);
-      const articles = (payload.news || []).filter((item: any) => !focus || (item.title + " " + item.searchTopic + " " + item.summary).toLocaleLowerCase("id-ID").includes(focus))
-        .map((item: any, index: number) => ({ id: "news-" + selectedCategory.slug + "-" + index,
-          title: item.searchTopic || item.title, searchTopic: item.searchTopic || item.title, originalHeadline: item.originalHeadline || item.title,
-          trendLabel: item.trendLabel || "Sorotan Berita", hook: "Apa hal paling penting yang perlu dipahami dari kabar ini?",
-          summary: item.summary || "Buka sumber asli untuk membaca konteks lengkap berita ini.", format: "Berita · explainer",
-          score: 0, reason: `Relevansi kategori ${item.relevanceScore ?? "terverifikasi"} · sumber ${item.source}.`, category: selectedCategory.name,
-          sourceType: "news" as const, source: item.source, sourceUrl: item.sourceUrl, evidenceUrl: item.url || (item as any).link || (item as any).guid, articleUrl: item.url || (item as any).link || (item as any).guid, url: item.url || (item as any).link || (item as any).guid, link: item.url || (item as any).link || (item as any).guid, sourceExcerpt: item.summary,
-          publishedAt: item.publishedAt, checkedAt: payload.fetchedAt, freshnessLabel: item.freshnessLabel, ageDays: item.ageDays, publisherScore: item.publisherScore }));
-      setNewsIdeas(articles);
-      setResearchTab("articles");
-      if (!articles.length) setNewsError("Belum ada artikel berita yang cukup relevan dalam 7 hari terakhir. Ide tren tetap dapat dipilih tanpa memaksakan artikel yang tidak terkait.");
-    } else { setNewsError(newsResult.reason instanceof Error ? newsResult.reason.message : "Data berita tidak dapat diakses."); setNewsSourceStatus("Status sumber tidak tersedia karena endpoint berita gagal."); }    setHasSearched(true); setIsSearching(false);
+      setNewsSourceStatus(succeeded.length + " feed berhasil · " + (payload.sourcesAttempted || succeeded.length) + " diperiksa · " + failed.length + " gagal");
+      if (!articles.length) setNewsError("Belum ada artikel pendukung yang cukup relevan. Ide edukasi tetap tersedia di tab Temukan Ide.");
+    } else setNewsError(newsResult.reason instanceof Error ? newsResult.reason.message : "Artikel pendukung tidak dapat diakses.");
+    setResearchTab("curiosity"); setHasSearched(true); setIsSearching(false);
   }
   return <div className="workspace-page">
     <header className="workspace-topbar"><div className="wrap workspace-topbar-inner"><Brand onClick={onHome} /><div className="workspace-top-actions"><span className="preview-pill"><i /> PREVIEW MODE</span><button className="back-home" onClick={onLibrary}>Riwayat Naskah</button><button className="back-home" onClick={onHome}>← Beranda</button></div></div></header>
@@ -325,17 +335,17 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
         <div className="selection-title"><div><span className="eyebrow">STEP 02 / REFINE YOUR DIRECTION</span><h2>Perjelas arah pencarian</h2><p>Kategori terpilih: <strong>{selectedCategory.name}</strong></p></div><span className="selected-icon">{selectedCategory.icon}</span></div>
         <label className="field-label" htmlFor="topic-query">Topik khusus <span>Opsional</span></label>
         <div className="search-field topic-field"><span>✳</span><input id="topic-query" value={topicQuery} onChange={(e) => setTopicQuery(e.target.value)} placeholder="Contoh: fakta luar angkasa, sejarah sepak bola..." /><button onClick={() => setTopicQuery("")} disabled={!topicQuery}>Bersihkan</button></div>
-        <div className="discovery-action"><span>Fokus: {selectedCategory.name} · Berita multi-sumber + tren TikTok</span><button className="button-primary" onClick={discover} disabled={isSearching}>{isSearching ? "Mencari berita multi-sumber & tren TikTok..." : "Cari Ide ↗"}</button></div>
+        <div className="discovery-action"><span>Fokus: {selectedCategory.name} · ide edukasi berbasis rasa ingin tahu</span><button className="button-primary" onClick={discover} disabled={isSearching}>{isSearching ? "Menemukan ide edukasi..." : "Temukan Ide ✦"}</button></div>
       </section>}
 
-      {isSearching && <div className="search-state"><span className="spinner" /> Mengambil artikel berita secara mandiri dan data tren TikTok...</div>}
-      {hasSearched && <nav className="research-result-tabs" aria-label="Jenis hasil riset"><button type="button" className={researchTab === "articles" ? "active" : ""} onClick={() => setResearchTab("articles")}>Artikel & Referensi ({newsIdeas.length})</button><button type="button" className={researchTab === "trends" ? "active" : ""} onClick={() => setResearchTab("trends")}>Ide Tren ({ideas.length})</button></nav>}
-      {hasSearched && researchTab === "trends" && <section className="results-panel"><div className="results-heading"><div><span className="eyebrow">TREND-BASED IDEA DISCOVERY</span><h2>{ideas.length} ide tren ditemukan</h2><p>Hanya tren TikTok Indonesia dengan skor minimal 30/100 yang ditampilkan. Maksimal 5 ide; jumlah mengikuti data valid. {lastUpdated ? `Data diambil: ${lastUpdated}` : ""}</p></div><button className="text-button" onClick={discover}>↻ Refresh</button></div>
+      {isSearching && <div className="search-state"><span className="spinner" /> Mengembangkan pertanyaan edukatif dan mencari referensi pendukung...</div>}
+      {hasSearched && <nav className="research-result-tabs" aria-label="Jenis hasil riset"><button type="button" className={researchTab === "curiosity" ? "active" : ""} onClick={() => setResearchTab("curiosity")}>Temukan Ide ({ideas.length})</button><button type="button" className={researchTab === "articles" ? "active" : ""} onClick={() => setResearchTab("articles")}>Artikel & Referensi ({newsIdeas.length})</button></nav>}
+      {hasSearched && researchTab === "curiosity" && <section className="results-panel curiosity-results-panel"><div className="results-heading"><div><span className="eyebrow">AI CURIOSITY DISCOVERY</span><h2>{ideas.length} ide edukasi ditemukan</h2><p>Pertanyaan sehari-hari, cara kerja benda, tubuh manusia, sains, hewan, mitos, dan fakta ekstrem. {lastUpdated ? "Sumber: " + lastUpdated : ""}</p></div><button className="text-button" onClick={discover}>↻ Cari ide lain</button></div>
         {sourceError && <div className="trend-empty-note" role="status">ⓘ {sourceError}</div>}
-        {ideas.map((idea, index) => <article className="idea-card" key={idea.id}><div className="idea-card-top"><span className="idea-rank">IDE 0{index + 1}</span><span className="format-tag">TREND TIKTOK · {idea.hashtag}</span>{idea.strongTrend && <span className="format-tag">🔥 SKOR TREN KUAT</span>}<span className="opportunity-score">{idea.score}/100</span></div><h3>{idea.title}</h3><p className="idea-hook"><strong>Hook</strong>{idea.hook}</p><details className="idea-summary-expand"><summary className="idea-summary">{idea.summary}</summary><p>{idea.summary}</p></details><div className="idea-reason"><span>DATA TREN</span>{idea.source} · {idea.reason} · Diperiksa {idea.checkedAt}</div><div className="idea-card-bottom"><a href={idea.sourceUrl} target="_blank" rel="noreferrer">Buka laporan ↗</a><a href={idea.evidenceUrl} target="_blank" rel="noreferrer">Bukti data ↗</a>{idea.contextUrl && <a href={idea.contextUrl} target="_blank" rel="noreferrer">{idea.contextSource || "Referensi pendukung"} ↗</a>}<span>{idea.views?.toLocaleString("id-ID")} tayangan</span><button onClick={() => onSaveIdea(idea)}>Pilih ide ini <b>→</b></button></div></article>)}
+        {ideas.map((idea, index) => <article className="idea-card curiosity-idea-card" key={idea.id}><div className="idea-card-top"><span className="idea-rank">IDE {String(index + 1).padStart(2,"0")}</span><span className="format-tag">CURIOSITY EXPLAINER</span><span className="opportunity-score">{idea.score}/100</span></div><h3>{idea.title}</h3><p className="idea-hook"><strong>Pemantik</strong>{idea.hook}</p><p className="idea-summary">{idea.summary}</p>{idea.visualPotential && <div className="idea-reason"><span>POTENSI VISUAL</span>{idea.visualPotential}</div>}{idea.factCheckFocus && <div className="idea-reason"><span>YANG PERLU DIVERIFIKASI</span>{idea.factCheckFocus}</div>}<div className="idea-reason"><span>ARAH IDE</span>{idea.reason}</div><div className="idea-card-bottom"><span>{idea.category}</span><button onClick={() => onSaveIdea(idea)}>Pilih ide ini <b>→</b></button></div></article>)}
       </section>}
 
-      {hasSearched && researchTab === "articles" && <section className="results-panel news-results-panel"><div className="results-heading"><div><span className="eyebrow">BERITA & IDE TERBARU</span><h2>{newsIdeas.length} artikel & referensi ditemukan</h2><p>Berita pendukung dari Google News RSS dan feed penerbit, dibatasi tujuh hari terakhir. Berita bukan indikator viral TikTok.</p></div><span className="format-tag">MULTI-SUMBER</span></div>{newsSourceStatus && <details className="source-info-details"><summary>Info Sumber · {newsSourceStatus.match(/^\d+ feed/)?.[0] || "detail verifikasi"}</summary><p>{newsSourceStatus}</p></details>}
+      {hasSearched && researchTab === "articles" && <section className="results-panel news-results-panel"><div className="results-heading"><div><span className="eyebrow">BERITA & IDE TERBARU</span><h2>{newsIdeas.length} artikel & referensi ditemukan</h2><p>Artikel aktual tetap terpisah sebagai referensi pendukung. Artikel tidak harus viral untuk membantu memeriksa fakta.</p></div><span className="format-tag">MULTI-SUMBER</span></div>{newsSourceStatus && <details className="source-info-details"><summary>Info Sumber · {newsSourceStatus.match(/^\d+ feed/)?.[0] || "detail verifikasi"}</summary><p>{newsSourceStatus}</p></details>}
         {newsError && <div className="empty-state">{newsError}</div>}
         {newsIdeas.map((idea, index) => <article className="idea-card news-idea-card" key={idea.id}><div className="idea-card-top"><span className="idea-rank">{"BERITA "}{String(index + 1).padStart(2,"0")}</span><span className="format-tag">{idea.freshnessLabel || idea.source}</span></div><h3>{idea.title}</h3>{idea.originalHeadline && <p className="news-original-headline">{idea.trendLabel || "Sorotan Berita"} · {idea.source} — {idea.originalHeadline}</p>}<details className="idea-summary-expand"><summary className="idea-summary">{idea.summary}</summary><p>{idea.summary}</p></details><div className="idea-reason"><span>{idea.sourceType === "api" ? "SUMBER DATA" : "DITERBITKAN"}</span>{idea.sourceType === "api" ? idea.source : (idea.publishedAt ? new Date(idea.publishedAt).toLocaleString("id-ID") : "Tanggal tidak disediakan sumber")}{idea.sourceType === "api" && idea.trendTopic ? ` · Konteks untuk topik TikTok #${idea.trendTopic} (bukan indikator tren)` : ""} · Diambil {idea.checkedAt ? new Date(idea.checkedAt).toLocaleString("id-ID") : "baru saja"}</div><div className="idea-card-bottom"><a href={idea.sourceUrl} target="_blank" rel="noreferrer">Feed sumber ↗</a><a href={idea.evidenceUrl} target="_blank" rel="noreferrer">Baca artikel asli ↗</a><button onClick={() => onSaveIdea(idea)}>Pilih ide ini <b>→</b></button></div></article>)}
       </section>}
@@ -350,7 +360,7 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
           <div className="saved-idea-actions"><button className="button-primary" onClick={onContinue} disabled={!savedIdea.selectedHook}>Lanjut ke Penulis Narasi <span>→</span></button><button className="back-home" onClick={()=>onSaveIdea({...savedIdea,creativeBrief:undefined,selectedHook:undefined})}>Riset ulang</button></div>
         </div>}
       </div><span className="saved-check">✓</span></section>}
-      <div className="discovery-footnote"><span>ⓘ</span> Sumber tren diperbarui oleh penyedia data secara berkala dan diambil saat pencarian. Indikator yang tersedia berupa peringkat hashtag, jumlah unggahan, dan tayangan TikTok—bukan volume pencarian TikTok Search Insights. Skor 60/100 adalah ambang kualitas internal, bukan probabilitas viral. Jika tidak ada data kategori yang lolos, hasil dibiarkan kosong. Wikipedia tidak digunakan untuk mencari berita dari hashtag atau menentukan tren; ide tren TikTok tetap menjadi sumber utama.</div>
+      <div className="discovery-footnote"><span>ⓘ</span> Ide yang dihasilkan adalah titik awal riset, bukan fakta final. Klaim medis, angka perbandingan, dan fakta sensasional harus diperiksa dari sumber tepercaya sebelum menjadi naskah. Artikel aktual tersedia terpisah sebagai bahan verifikasi.</div>
     </main>
   </div>;
 }
