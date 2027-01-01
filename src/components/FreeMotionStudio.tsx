@@ -271,7 +271,6 @@ function drawComicFx(ctx: CanvasRenderingContext2D, width: number, height: numbe
   if (effect === "none") return;
   let alpha = 0;
   if (effect === "impact") alpha = Math.max(0, 1 - t / 0.34) * Math.min(1, t / 0.035);
-  else if (effect === "speed") alpha = 0.22 + Math.sin(t * Math.PI) * 0.12;
   else alpha = Math.max(0, Math.min(1, (t - 0.08) / 0.18)) * (t > 0.82 ? (1 - t) / 0.18 : 1);
   if (alpha <= 0) return;
   ctx.save();
