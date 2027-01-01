@@ -196,7 +196,7 @@ export const onRequestPost: PagesFunction<Env> = async ({request,env}) => {
  const mode = rawSelection?.mode === "manual" || rawSelection?.mode === "male" || rawSelection?.mode === "female" ? rawSelection.mode : "auto";
  const voiceSelection: VoiceSelectionState = { mode, lockedVoiceId: typeof rawSelection?.lockedVoiceId === "string" ? rawSelection.lockedVoiceId : undefined };
  const preferredGender: "male" | "female" | "auto" = mode === "male" || mode === "female" ? mode : "auto";
- if (mode === "manual" && (!voiceSelection.lockedVoiceId || !getStudioVoiceById(voiceSelection.lockedVoiceId))) return json({error:"Pilihan suara manual tidak valid. Pilih salah satu dari delapan suara Studio."},400);
+ if (mode === "manual" && (!voiceSelection.lockedVoiceId || !getStudioVoiceById(voiceSelection.lockedVoiceId))) return json({error:"Pilihan suara manual tidak valid. Pilih salah satu dari 20 voice favorit Studio."},400);
  const sentences=splitSentences(script);if(!sentences.length)return json({error:"Tidak ditemukan kalimat yang dapat diproses."},422);
  const chunks=groupSentences(sentences);
  const sourceScenes=chunks.map((displayText,i)=>({sceneId:i+1,displayText,sentences:splitSentences(displayText),role:voiceRole(i,chunks.length),roleGuidance:ROLE_GUIDANCE[voiceRole(i,chunks.length)]}));
