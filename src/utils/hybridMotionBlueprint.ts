@@ -1,5 +1,5 @@
 import type { FaceMotionAction } from "./faceMotion";
-import { PIXEL_VERSE_VISUAL_STYLE } from "./visualStyleContract";
+import { ANIMATION_READY_VISUAL_STYLE } from "./visualStyleContract";
 
 export type SubjectMotion = "breathing" | "running" | "falling" | "impact" | "float";
 export type ComicFx = "impact" | "speed" | "reveal" | "none";
@@ -23,10 +23,12 @@ export type HybridMotionModule = {
 };
 
 export type HybridMotionPlan = {
-  schemaVersion: "1.0-hybrid-motion";
-  stylePreset: "pixel-verse-hybrid";
+  schemaVersion: "2.0.0";
+  stylePreset: "animation-ready-cinematic-2d";
+  motionProfile: { camera: "subtle-cinematic"; parallax: "conditional"; subjectMotion: "subtle"; puppetMotion: "only_if_validated"; facialMotion: "disabled_until_validated"; eyeAnimation: "disabled_by_default"; fallback: "camera-only"; preserveComposition: true; preserveSharpness: true };
+  riggingHints: { head: "if_detected"; torso: "if_detected"; arms: "if_detected"; hands: "if_separable"; legs: "if_detected"; hair: "if_separable"; eyes: "disabled_until_validated" };
   intensity: "cinematic";
-  visualStyle: typeof PIXEL_VERSE_VISUAL_STYLE;
+  visualStyle: typeof ANIMATION_READY_VISUAL_STYLE;
   label: string;
   description: string;
   durationSec: number;
@@ -110,11 +112,11 @@ export function buildHybridMotionPlan(input: MotionInput): HybridMotionPlan {
 
   if (/tidur|terlelap|memejamkan|mata tertutup|sleep|sleeping|eyes closed/.test(text)) {
     label = "Tenang · napas sinematik";
-    description = "Gerak napas dan penutupan mata perlahan bila wajah berhasil dideteksi; kamera melakukan push-in yang lembut.";
+    description = "Gerak mikro tubuh yang sangat halus bila subjek dan rig tervalidasi; animasi mata nonaktif secara default dan kamera melakukan push-in lembut.";
     subjectMotion = "breathing";
-    eyeAction = "close";
-    zoomFrom = 1.01;
-    zoomTo = 1.06;
+    eyeAction = "none";
+    zoomFrom = 1.0;
+    zoomTo = 1.025;
     yTo = 0.35;
     add("subject_layer", "conditional", "Pemisahan subjek manusia diperlukan untuk gerak napas terpisah.");
     add("face_motion", "conditional", "Overlay wajah hanya aktif jika landmark wajah berhasil dideteksi.");
@@ -124,8 +126,8 @@ export function buildHybridMotionPlan(input: MotionInput): HybridMotionPlan {
     description = "Kamera mengikuti aksi dengan dorongan horizontal kecil; gerak subjek dibuat terukur, bukan berguncang berlebihan.";
     subjectMotion = "running";
     comicFx = "speed";
-    zoomFrom = 1.015;
-    zoomTo = 1.065;
+    zoomFrom = 1.0;
+    zoomTo = 1.035;
     xFrom = -0.6;
     xTo = 0.6;
     add("parallax", "planned", "Depth map dan layer foreground/background akan menjadi modul parallax lanjutan.");
@@ -136,8 +138,8 @@ export function buildHybridMotionPlan(input: MotionInput): HybridMotionPlan {
     description = "Push-in sinematik dan pergeseran vertikal kecil mengikuti aksi jatuh.";
     subjectMotion = "falling";
     comicFx = "speed";
-    zoomFrom = 1.015;
-    zoomTo = 1.06;
+    zoomFrom = 1.0;
+    zoomTo = 1.035;
     yTo = 0.5;
     add("parallax", "planned", "Depth map dan layer terpisah akan memperkuat arah gerak jatuh.");
     add("subject_layer", "conditional", "Layer subjek diperlukan untuk gerak jatuh terpisah.");
@@ -148,15 +150,15 @@ export function buildHybridMotionPlan(input: MotionInput): HybridMotionPlan {
     description = "Kamera melakukan dorongan singkat dengan skala subjek yang halus; efek impact penuh menjadi modul lanjutan.";
     subjectMotion = "impact";
     comicFx = "impact";
-    zoomFrom = 1.005;
-    zoomTo = 1.07;
+    zoomFrom = 1.0;
+    zoomTo = 1.04;
     add("subject_layer", "conditional", "Layer subjek dapat menerima dorongan skala kecil pada impact.");
     add("comic_fx", "planned", "Impact burst, speed lines, dan freeze-frame dapat dipasang pada momen benturan.");
     add("hand_drawn", "planned", "Aksen garis tangan dapat menegaskan arah benturan tanpa memenuhi layar.");
   } else if (/berkedip|kedip|blink|blinking/.test(text)) {
     label = "Ekspresif · kedipan";
-    description = "Kamera tetap tenang; overlay kelopak mata aktif bila wajah terdeteksi jelas.";
-    eyeAction = "blink";
+    description = "Kamera tetap tenang; facial motion tetap nonaktif sampai validasi kualitas wajah dan kedua mata tersedia.";
+    eyeAction = "none";
     add("face_motion", "conditional", "Overlay wajah menjadi layer ekspresi jika deteksi wajah berhasil.");
   }
 
@@ -176,10 +178,12 @@ export function buildHybridMotionPlan(input: MotionInput): HybridMotionPlan {
   }
 
   return {
-    schemaVersion: "1.0-hybrid-motion",
-    stylePreset: "pixel-verse-hybrid",
+    schemaVersion: "2.0.0",
+    stylePreset: "animation-ready-cinematic-2d",
+    motionProfile: { camera: "subtle-cinematic", parallax: "conditional", subjectMotion: "subtle", puppetMotion: "only_if_validated", facialMotion: "disabled_until_validated", eyeAnimation: "disabled_by_default", fallback: "camera-only", preserveComposition: true, preserveSharpness: true },
+    riggingHints: { head: "if_detected", torso: "if_detected", arms: "if_detected", hands: "if_separable", legs: "if_detected", hair: "if_separable", eyes: "disabled_until_validated" },
     intensity: "cinematic",
-    visualStyle: PIXEL_VERSE_VISUAL_STYLE,
+    visualStyle: ANIMATION_READY_VISUAL_STYLE,
     label,
     description,
     durationSec: duration,
