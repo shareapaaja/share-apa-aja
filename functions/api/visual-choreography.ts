@@ -1,3 +1,4 @@
+import { PIXEL_VERSE_VISUAL_STYLE, createShotStyleLock } from "../../src/utils/visualStyleContract";
 interface Env {
   AI?: { run: (model: string, input: Record<string, unknown>) => Promise<any> };
 }
@@ -197,6 +198,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       narrativeStyle,
       ideaTitle,
       visualMoodBoard,
+      visualStyle: PIXEL_VERSE_VISUAL_STYLE,
       creativeDirection,
       scenes: audioScenes.map(scene => ({ sceneId: scene.sceneId, displayText: scene.displayText, totalSceneDurationSec: round2(scene.audioDurationSec), emotion: scene.emotion, role: scene.role, status: "pending" })),
       integrityVerified: true,
@@ -229,7 +231,7 @@ KATEGORI: ${category}
 NARRATIVE STYLE: ${narrativeStyle}
 JUDUL: ${ideaTitle}
 VISUAL MOODBOARD PROYEK (WAJIB DIPATUHI): ${JSON.stringify(visualMoodBoard)}
-GLOBAL STYLE PRESET (MUTLAK, JANGAN DITAFSIR ULANG): RETRO PIXEL-VERSE COMIC — 2D retro pixel-comic illustration, thick aliased black ink outlines, prominent Ben-Day dot halftone shading, crisp cel-shading, vibrant magenta pink and deep purple palette, slight glossy cartoon highlights, educational comic storytelling; close-up or cross-section framing only when the narrated detail genuinely requires it, Spider-Verse comic energy mixed with low-res indie game pixel art. Apply this style to every imagePrompt and videoPrompt. Do not output photorealistic, 3D, watercolor, or generic corporate vector visuals.
+GLOBAL VISUAL STYLE LOCK (WAJIB, IDENTIK PADA SEMUA SHOT): ${JSON.stringify(PIXEL_VERSE_VISUAL_STYLE)}. Terapkan identitas Pixel-Verse Hybrid ini secara konsisten pada setiap imagePrompt dan videoPrompt; jangan mengubah preset, linework, halftone, cel-shading, tekstur, atau palet. Override danger/factual-explainer hanya boleh memakai aturan narrativeOverrides di kontrak gaya.
 CREATIVE DIRECTION FASE 2: ${JSON.stringify(creativeDirection || {})}
 ARAHAN PERFORMA VO FASE 3: ${JSON.stringify({ emotion: target.emotion, role: target.role, deliveryStyle: target.deliveryStyle, voiceDirection: target.voiceDirection, narrativeRole: target.narrativeRole })}
 Pastikan aksi visual benar-benar dapat dibaca dan memberi detail konkret yang bisa diterjemahkan menjadi foley/ambience, bukan hanya gambar dekoratif. Jangan menambahkan aksi yang tidak didukung narasi.
@@ -314,6 +316,7 @@ KELUARKAN HANYA JSON valid dengan bentuk {"shots":[{"composition":"...","lightin
         negativePrompt,
         narrationBeat: shotNarrativeBeats[shotIndex]?.narrationBeat || target.displayText,
         beatIndex: shotNarrativeBeats[shotIndex]?.beatIndex || shotIndex + 1,
+        styleLock: createShotStyleLock(),
         phase5Guidance
       };
     });
@@ -328,6 +331,7 @@ KELUARKAN HANYA JSON valid dengan bentuk {"shots":[{"composition":"...","lightin
     return json({
       projectId,
       visualMoodBoard,
+      visualStyle: PIXEL_VERSE_VISUAL_STYLE,
       scenes: [{
         sceneId: target.sceneId,
         displayText: target.displayText,
