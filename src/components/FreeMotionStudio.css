@@ -40,3 +40,31 @@
 .free-motion-preview .free-motion-cue-marker{position:absolute;bottom:10px;width:5px;height:12px;border-radius:3px;background:#ff4fa3;box-shadow:0 0 8px rgba(255,79,163,.8);opacity:0;z-index:6;pointer-events:none;animation-name:free-motion-cue-pulse;animation-timing-function:ease-out;animation-fill-mode:both}
 @keyframes free-motion-cue-pulse{0%,100%{opacity:.12;transform:scaleY(.7)}28%,68%{opacity:.95;transform:scaleY(1.6)}}
 @keyframes free-motion-puppet-action{0%,100%{rotate:0deg}48%{rotate:var(--cue-rotate)}}
+
+/* Lightweight 2.5D parallax: one camera move, with independent background and cutout scales. */
+.free-motion-preview{position:relative;overflow:hidden;isolation:isolate}
+.free-motion-preview .free-motion-camera{position:absolute;inset:0;overflow:hidden;transform-origin:center;will-change:transform}
+.free-motion-preview .free-motion-base{z-index:0}
+.free-motion-preview .free-motion-subject{z-index:1}
+.free-motion-preview.is-playing .free-motion-camera{animation:free-motion-camera-push var(--motion-duration) cubic-bezier(.22,.61,.36,1) both}
+.free-motion-preview.is-playing .free-motion-base{animation:free-motion-background-push var(--motion-duration) ease-in-out both}
+.free-motion-preview.is-playing .free-motion-subject{animation:free-motion-foreground-push var(--motion-duration) ease-in-out both}
+@keyframes free-motion-camera-push{
+  0%{transform:scale(var(--motion-zoom-from,1)) translate(0,0)}
+  2%{transform:scale(1.005) translate(2px,-1px)}
+  4%{transform:scale(1.005) translate(-2px,1px)}
+  7%{transform:scale(1.008) translate(1px,0)}
+  12.5%{transform:scale(1.012) translate(0,0)}
+  100%{transform:scale(var(--motion-zoom-to,1.12)) translate(0,0)}
+}
+@keyframes free-motion-background-push{
+  0%{transform:scale(1)}
+  100%{transform:scale(1.05)}
+}
+@keyframes free-motion-foreground-push{
+  0%{transform:translateY(0) scale(1.02)}
+  12.5%{transform:translateY(-4px) scale(1.035)}
+  50%{transform:translateY(-2px) scale(1.08)}
+  100%{transform:translateY(0) scale(1.14)}
+}
+.free-motion-pose-diagnostics{color:#d9c7ff}
