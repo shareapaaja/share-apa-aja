@@ -8,6 +8,7 @@ export const ANIMATION_READY_VISUAL_STYLE = {
     primary: "#ff4fa3",
     secondary: "#211238",
     dark: "#171020",
+    nearBlack: "#171020",
     highlight: "#ffffff",
     dangerAccent: "#ff6b4a",
     warmAccent: "#ffbf69"
