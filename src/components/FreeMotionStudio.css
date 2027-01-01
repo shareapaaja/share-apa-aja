@@ -48,7 +48,10 @@
 .free-motion-preview .free-motion-subject{z-index:1}
 .free-motion-preview.is-playing .free-motion-camera{animation:free-motion-camera-push var(--motion-duration) cubic-bezier(.22,.61,.36,1) both}
 .free-motion-preview.is-playing .free-motion-base{animation:free-motion-background-push var(--motion-duration) ease-in-out both}
-.free-motion-preview.is-playing .free-motion-subject{animation:free-motion-foreground-push var(--motion-duration) ease-in-out both}
+.free-motion-preview.is-playing.no-rig .free-motion-base{animation:free-motion-whole-image-breathe var(--motion-duration) ease-in-out both}
+.free-motion-preview.is-playing.no-rig .free-motion-subject{display:none}
+.free-motion-preview.is-playing:not(.no-rig) .free-motion-subject{animation:none}
+@keyframes free-motion-whole-image-breathe{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-2px) scale(1.006)}}
 @keyframes free-motion-camera-push{
   0%{transform:scale(var(--motion-zoom-from,1)) translate(0,0)}
   2%{transform:scale(1.005) translate(2px,-1px)}
