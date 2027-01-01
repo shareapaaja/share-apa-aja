@@ -39,3 +39,7 @@
 .free-motion-preview.is-playing .free-motion-puppet-layer.subject-falling{animation:free-motion-fall var(--motion-duration) ease-in both}
 .free-motion-preview.is-playing .free-motion-puppet-layer.subject-impact{animation:free-motion-impact var(--motion-duration) ease-out both}
 .free-motion-preview.is-playing .free-motion-puppet-layer.subject-float{animation:free-motion-float var(--motion-duration) ease-in-out both}
+
+.free-motion-preview .free-motion-cue-marker{position:absolute;bottom:10px;width:5px;height:12px;border-radius:3px;background:#ff4fa3;box-shadow:0 0 8px rgba(255,79,163,.8);opacity:0;z-index:6;pointer-events:none;animation-name:free-motion-cue-pulse;animation-timing-function:ease-out;animation-fill-mode:both}
+@keyframes free-motion-cue-pulse{0%,100%{opacity:.12;transform:scaleY(.7)}28%,68%{opacity:.95;transform:scaleY(1.6)}}
+@keyframes free-motion-puppet-action{0%,100%{rotate:0deg}48%{rotate:var(--cue-rotate)}}
