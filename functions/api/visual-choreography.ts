@@ -174,7 +174,10 @@ function validAudioScenes(value: unknown): AudioScene[] {
 }
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const origin = request.headers.get("Origin");
-  if (origin && new URL(origin).host !== new URL(request.url).host) return json({ error: "Origin tidak diizinkan." }, 403);
+  const fetchSite = request.headers.get("Sec-Fetch-Site");
+  if (!origin || fetchSite === "cross-site") return json({ error: "Permintaan harus berasal dari aplikasi Studio." }, 403);
+  try { if (new URL(origin).origin !== new URL(request.url).origin) return json({ error: "Origin tidak diizinkan." }, 403); }
+  catch { return json({ error: "Origin tidak valid." }, 403); }
   let body: any;
   try { body = await request.json(); } catch { return json({ error: "JSON permintaan tidak valid." }, 400); }
   const operation = clean(body?.operation, 40);
