@@ -29,3 +29,13 @@
 @keyframes free-motion-fx-impact{0%,4%{opacity:0;transform:scale(.72)}10%{opacity:.5;transform:scale(1.06)}28%,100%{opacity:0;transform:scale(1.12)}}
 @keyframes free-motion-fx-speed{0%,100%{opacity:0;transform:translateX(-4%)}18%,82%{opacity:.34;transform:translateX(0)}}
 @keyframes free-motion-fx-reveal{0%,10%{opacity:0;transform:scale(.88)}42%{opacity:.24;transform:scale(1.02)}76%,100%{opacity:0;transform:scale(1.1)}}
+
+.free-motion-preview .free-motion-puppet-layer{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden;transform-origin:center}
+.free-motion-puppet-part{position:absolute;display:block;object-fit:fill;max-width:none;max-height:none;transform-origin:center;will-change:transform}
+.free-motion-preview.is-playing .free-motion-puppet-part{animation:free-motion-puppet-swing  var(--motion-duration) ease-in-out infinite}
+@keyframes free-motion-puppet-swing{0%,100%{transform:rotate(var(--puppet-from))}50%{transform:rotate(var(--puppet-to))}}
+.free-motion-preview.is-playing .free-motion-puppet-layer.subject-breathing{animation:free-motion-float var(--motion-duration) ease-in-out both}
+.free-motion-preview.is-playing .free-motion-puppet-layer.subject-running{animation:free-motion-run var(--motion-duration) ease-in-out both}
+.free-motion-preview.is-playing .free-motion-puppet-layer.subject-falling{animation:free-motion-fall var(--motion-duration) ease-in both}
+.free-motion-preview.is-playing .free-motion-puppet-layer.subject-impact{animation:free-motion-impact var(--motion-duration) ease-out both}
+.free-motion-preview.is-playing .free-motion-puppet-layer.subject-float{animation:free-motion-float var(--motion-duration) ease-in-out both}
