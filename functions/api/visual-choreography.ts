@@ -46,8 +46,8 @@ function normalizeCategory(category: string): string {
 }
 function buildMoodBoard(category: string, narrativeStyle: string, script: string): MoodBoard {
   const group = normalizeCategory(category);
-  let colorPalette = "Retro Pixel-Verse Comic palette: vibrant magenta pink and deep purple as the dominant identity, selective electric violet and warm highlight accents, high-contrast black ink shadows; preserve scientifically accurate subject colors where factual readability requires them";
-  let lightingStyle = "Crisp comic-book cel shading, dramatic directional highlights, subtle glossy cartoon accents, deep purple shadows, prominent Ben-Day halftone dot shading";
+  let colorPalette = "Animation-Ready Cinematic 2D palette: vibrant magenta pink and deep purple as the dominant identity, selective electric violet and warm highlight accents; preserve accurate natural subject colors where factual readability requires them";
+  let lightingStyle = "Clean layered 2D cel-shading, consistent outlines, cinematic motivated highlights, deep purple shadows and subtle comic texture accents";
   let categoryDirection = "Educational comic illustration with concrete, readable subjects and believable environments; use accurate visual anatomy, objects, and processes when the topic requires them";
   if (group === "alam" || group === "perjalanan") {
     colorPalette = "Warm earthy tones, golden amber sunlight, natural greens and atmospheric sky blues";
@@ -113,7 +113,7 @@ function buildMoodBoard(category: string, narrativeStyle: string, script: string
     aspectRatio: "9:16",
     colorPalette,
     lightingStyle,
-    visualConsistencyRule: "GLOBAL VISUAL STYLE LOCK — RETRO PIXEL-VERSE COMIC: 2D retro pixel-comic illustration, thick slightly jagged aliased black ink outlines, prominent Ben-Day dot halftone shading, crisp cel-shading, vibrant magenta pink and deep purple palette, subtle glossy cartoon highlights, dramatic comic-book storytelling; use close-up or cross-section framing only when the narrated detail genuinely requires it, Spider-Verse-inspired comic energy fused with low-res indie-game pixel-art texture. Keep the same line weight, halftone density, palette, pixel texture, and rendering language across every scene and shot. Never switch to photorealism, 3D render, watercolor, or clean corporate vector art. Keep subject anatomy, scientific diagrams, labels-free visual evidence, and physical cause-and-effect accurate to the narration. Vertical 9:16, no text, no logos, no watermark; consistent character identity, wardrobe, props, and environments across shots.",
+    visualConsistencyRule: "GLOBAL VISUAL STYLE LOCK — ANIMATION-READY CINEMATIC 2D: 2D clean animation-ready 2D character illustration, consistent medium-weight outlines, clean layered cel-shading, vibrant magenta pink and deep purple identity, subtle comic halftone accents, clear anatomy and readable silhouettes; use close-up or cross-section framing only when the narrated detail genuinely requires it, cinematic 2D animation design with grouped hair shapes, symmetrical readable eyes, clearly separated limbs and joints. Keep the same outline weight, cel-shading treatment, palette and character construction across every scene and shot. Never switch to photorealism, 3D render, watercolor, or clean corporate vector art. Keep subject anatomy, scientific diagrams, labels-free visual evidence, and physical cause-and-effect accurate to the narration. Vertical 9:16, no text, no logos, no watermark; consistent character identity, wardrobe, props, and environments across shots.",
     categoryDirection,
     narrativeStyleDirection
   };
