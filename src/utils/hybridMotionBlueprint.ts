@@ -136,7 +136,6 @@ export function buildHybridMotionPlan(input: MotionInput): HybridMotionPlan {
     label = "Dramatis · gerak jatuh";
     description = "Push-in sinematik dan pergeseran vertikal kecil mengikuti aksi jatuh.";
     subjectMotion = "falling";
-    comicFx = "speed";
     zoomFrom = 1.0;
     zoomTo = 1.035;
     yTo = 0.5;
