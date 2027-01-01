@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import "./FreeMotionStudio.css";
 import { createFaceMotionOverlay, eyeClosureProgress } from "../utils/faceMotion";
-import { buildHybridMotionPlan } from "../utils/hybridMotionBlueprint";
+import { buildHybridMotionPlan, type HybridMotionPlan } from "../utils/hybridMotionBlueprint";
 
 type Props = {
   imageUrl: string;
@@ -90,6 +90,12 @@ function canvasToObjectUrl(canvas: HTMLCanvasElement): Promise<string> {
       resolve(URL.createObjectURL(blob));
     }, "image/png");
   });
+}
+
+function actionEnvelope(progress: number, cue: HybridMotionPlan["actionCues"][number]): number {
+  const local = (progress - cue.triggerProgress) / Math.max(0.02, cue.durationProgress);
+  if (local <= 0 || local >= 1) return 0;
+  return Math.sin(Math.PI * local);
 }
 
 function createCoverRect(sourceWidth: number, sourceHeight: number, width: number, height: number, zoom: number) {
@@ -197,14 +203,29 @@ function drawPuppetPart(
   rect: { x: number; y: number; width: number; height: number },
   offsetX: number,
   offsetY: number,
-  t: number
+  t: number,
+  actionCues: HybridMotionPlan["actionCues"]
 ) {
   const scaleX = rect.width / sourceWidth;
   const scaleY = rect.height / sourceHeight;
   const pivotX = rect.x + part.pivotX * scaleX + offsetX;
   const pivotY = rect.y + part.pivotY * scaleY + offsetY;
   const direction = part.phase >= 0.5 ? -1 : 1;
-  const angle = Math.sin(t * Math.PI) * part.amplitudeDeg * direction * Math.PI / 180;
+  const baseAngle = Math.sin(t * Math.PI) * part.amplitudeDeg * direction;
+  const cueAngle = actionCues.reduce((total, cue) => {
+    const envelope = actionEnvelope(t, cue);
+    if (!envelope) return total;
+    const strength = cue.intensity === "strong" ? 1 : cue.intensity === "medium" ? 0.68 : 0.38;
+    const armAction = /^(point|press_or_click|type|lift_or_pick_up|open|close)$/.test(cue.action);
+    const legAction = /^(walk|run|fall)$/.test(cue.action);
+    if (part.kind === "arm" && armAction) {
+      const degrees = cue.action === "point" ? 10 : cue.action === "lift_or_pick_up" ? 8 : 5;
+      return total + envelope * degrees * strength * direction;
+    }
+    if (part.kind === "leg" && legAction) return total + envelope * 6 * strength * direction;
+    return total;
+  }, 0);
+  const angle = (baseAngle + cueAngle) * Math.PI / 180;
   ctx.save();
   ctx.translate(pivotX, pivotY);
   ctx.rotate(angle);
@@ -218,7 +239,7 @@ function drawPuppetPart(
   ctx.restore();
 }
 
-function drawComicFx(ctx: CanvasRenderingContext2D, width: number, height: number, t: number, effect: "impact" | "speed" | "reveal" | "none") {
+function drawComicFx(ctx: CanvasRenderingContext2D, width: number, height: number, t: number, effect: "impact" | "speed" | "reveal" | "none", palette: HybridMotionPlan["visualStyle"]["palette"]) {
   if (effect === "none") return;
   let alpha = 0;
   if (effect === "impact") alpha = Math.max(0, 1 - t / 0.34) * Math.min(1, t / 0.035);
@@ -238,7 +259,7 @@ function drawComicFx(ctx: CanvasRenderingContext2D, width: number, height: numbe
       ctx.lineTo(width * (0.95 + (i % 3) * 0.025), y - height * 0.2);
       ctx.stroke();
     }
-    ctx.strokeStyle = "#ff4fa3";
+    ctx.strokeStyle = palette.primary;
     ctx.lineWidth = 2;
     for (let i = 0; i < 9; i++) {
       const y = (i / 8) * height;
@@ -262,9 +283,9 @@ function drawComicFx(ctx: CanvasRenderingContext2D, width: number, height: numbe
       ctx.lineTo(cx + Math.cos(a) * outer, cy + Math.sin(a) * outer);
       ctx.lineTo(cx + Math.cos(a + spread) * inner, cy + Math.sin(a + spread) * inner);
       ctx.closePath();
-      ctx.fillStyle = i % 2 ? "#ff4fa3" : "#ffffff";
+      ctx.fillStyle = i % 2 ? palette.primary : palette.highlight;
       ctx.fill();
-      ctx.strokeStyle = "#171020";
+      ctx.strokeStyle = palette.nearBlack;
       ctx.lineWidth = 3;
       ctx.stroke();
     }
@@ -452,7 +473,7 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
         const px = plan.camera.xFrom + (plan.camera.xTo - plan.camera.xFrom) * eased;
         const py = plan.camera.yFrom + (plan.camera.yTo - plan.camera.yFrom) * eased;
         const rect = createCoverRect(img.naturalWidth, img.naturalHeight, width, height, zoom);
-        ctx.fillStyle = "#100b20";
+        ctx.fillStyle = plan.visualStyle.palette.nearBlack;
         ctx.fillRect(0, 0, width, height);
         ctx.drawImage(backgroundImage || img, rect.x + px, rect.y + py, rect.width, rect.height);
         if (backgroundImage && foregroundImage) {
@@ -475,6 +496,15 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
             subjectY = Math.sin(phase) * 2;
             subjectScale = 1 + Math.sin(phase) * 0.004;
           }
+          for (const cue of plan.actionCues) {
+            const pulse = actionEnvelope(t, cue);
+            if (!pulse) continue;
+            if (cue.action === "walk" || cue.action === "run") { subjectX += Math.sin(t * Math.PI * 8) * pulse * (cue.action === "run" ? 8 : 4); subjectY -= pulse * 2; }
+            else if (cue.action === "fall") subjectY += pulse * 10;
+            else if (cue.action === "impact") subjectScale += pulse * 0.025;
+            else if (cue.action === "reveal" || cue.action === "lift_or_pick_up") subjectScale += pulse * 0.008;
+            else if (cue.action === "point" || cue.action === "press_or_click" || cue.action === "open" || cue.action === "close") subjectX += pulse * 2;
+          }
           const subjectW = rect.width * subjectScale;
           const subjectH = rect.height * subjectScale;
           const subjectXPos = (width - subjectW) / 2 + px + subjectX;
@@ -482,7 +512,7 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
           ctx.drawImage(foregroundImage, subjectXPos, subjectYPos, subjectW, subjectH);
           if (layers?.puppetParts.length) {
             const puppetRect = createCoverRect(img.naturalWidth, img.naturalHeight, width, height, zoom);
-            layers.puppetParts.forEach(part => drawPuppetPart(ctx, part, img.naturalWidth, img.naturalHeight, puppetRect, px, py, t));
+            layers.puppetParts.forEach(part => drawPuppetPart(ctx, part, img.naturalWidth, img.naturalHeight, puppetRect, px, py, t, plan.actionCues));
           }
           if (eyelidImage && plan.eyeAction !== "none") {
             ctx.globalAlpha = eyeClosureProgress(t, plan.eyeAction);
@@ -490,7 +520,7 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
             ctx.globalAlpha = 1;
           }
         }
-        drawComicFx(ctx, width, height, t, plan.comicFx);
+        drawComicFx(ctx, width, height, t, plan.comicFx, plan.visualStyle.palette);
         setProgress(Math.round(t * 100));
         if (t < 1) requestAnimationFrame(draw);
         else {
@@ -522,7 +552,7 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
       <div><span>FREE MOTION ENGINE · ON-DEVICE AI</span><h4>Gerakkan Gambar</h4></div>
       <span className="free-motion-free">Tanpa kredit API</span>
     </div>
-    <div className="free-motion-plan"><strong>{plan.label}</strong><p>{plan.description}</p><small>Blueprint {plan.schemaVersion} · {plan.intensity} · Durasi {plan.durationSec.toFixed(1)} detik · 720 × 1280 · 30 fps</small><small>Modul: {plan.modules.map(module => module.id.replaceAll("_", " ") + " [" + module.stage + "]").join(" · ")} · Comic FX: {plan.comicFx}</small></div>
+    <div className="free-motion-plan"><strong>{plan.label}</strong><p>{plan.description}</p><small>Blueprint {plan.schemaVersion} · {plan.intensity} · Durasi {plan.durationSec.toFixed(1)} detik · 720 × 1280 · 30 fps</small><small>Modul: {plan.modules.map(module => module.id.replaceAll("_", " ") + " [" + module.stage + "]").join(" · ")} · Comic FX: {plan.comicFx}</small><small>Gaya: {plan.visualStyle.name} · Cue narasi: {plan.actionCues.length} · timing estimasi dari posisi frasa</small>{plan.actionCues.length > 0 && <small>{plan.actionCues.map(cue => cue.sourcePhrase + " → " + cue.action.replaceAll("_", " ")).join(" · ")}</small>}</div>
     <div className={"free-motion-preview" + (playing ? " is-playing" : "")} style={{ ["--motion-duration" as string]: plan.durationSec + "s", ["--motion-zoom-from" as string]: plan.camera.zoomFrom, ["--motion-zoom-to" as string]: plan.camera.zoomTo, ["--motion-x-from" as string]: plan.camera.xFrom + "px", ["--motion-x-to" as string]: plan.camera.xTo + "px", ["--motion-y-from" as string]: plan.camera.yFrom + "px", ["--motion-y-to" as string]: plan.camera.yTo + "px" } as React.CSSProperties}>
       <div className="free-motion-camera">
         <img className="free-motion-base" src={layers?.backgroundUrl || imageUrl} alt="Latar gambar untuk preview gerakan" />
@@ -543,13 +573,16 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
                 width: (part.width * scaleX / 900 * 100) + "%",
                 height: (part.height * scaleY / 1600 * 100) + "%",
                 transformOrigin: (((part.pivotX - part.x) / part.width) * 100) + "% " + (((part.pivotY - part.y) / part.height) * 100) + "%",
-                ["--puppet-mid" as string]: ((part.phase >= 0.5 ? -1 : 1) * part.amplitudeDeg) + "deg"
+                ["--puppet-mid" as string]: ((part.phase >= 0.5 ? -1 : 1) * part.amplitudeDeg) + "deg",
+                ["--cue-rotate" as string]: ((part.phase >= 0.5 ? -1 : 1) * 9) + "deg",
+                animation: ["free-motion-puppet-swing " + plan.durationSec + "s ease-in-out infinite", ...plan.actionCues.filter(cue => part.kind === "arm" ? /^(point|press_or_click|type|lift_or_pick_up|open|close)$/.test(cue.action) : /^(walk|run|fall)$/.test(cue.action)).map(cue => "free-motion-puppet-action " + Math.max(0.2, cue.durationProgress * plan.durationSec) + "s ease-out " + cue.triggerProgress * plan.durationSec + "s both")].join(", ")
               } as React.CSSProperties}
             />)
           })()}
         </div> : null}
         {layers?.faceOverlayUrl && plan.eyeAction !== "none" && <img className={"free-motion-eyelids eye-" + plan.eyeAction} src={layers.faceOverlayUrl} alt="Lapisan animasi kelopak mata" />}
         {plan.comicFx !== "none" && <div className={"free-motion-comic-fx fx-" + plan.comicFx} aria-hidden="true" />}
+        {plan.actionCues.map(cue => <div key={cue.id} className="free-motion-cue-marker" title={cue.sourcePhrase + " → " + cue.action} style={{ left: cue.triggerProgress * 100 + "%", animationDelay: cue.triggerProgress * plan.durationSec + "s", animationDuration: Math.max(0.2, cue.durationProgress * plan.durationSec) + "s" }} aria-hidden="true" />)}
       </div>
     </div>
     <div className="free-motion-actions">
