@@ -45,7 +45,7 @@ type MediaPipeVisionModule = {
     createFromOptions(fileset: unknown, options: Record<string, unknown>): Promise<SegmenterInstance>;
   };
   FaceLandmarker: {
-    createFromOptions(fileset: unknown, options: Record<string, unknown>): Promise<unknown>;
+    createFromOptions(fileset: unknown, options: Record<string, unknown>): Promise<{ detect(image: HTMLImageElement): { faceLandmarks?: Array<Array<{ x: number; y: number; z?: number }>> }; close(): void }>;
   };
 };
 
