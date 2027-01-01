@@ -21,6 +21,7 @@
     "functions/api/canva/**/*.ts",
     "functions/api/canva-app/**/*.ts",
     "functions/api/production-assets/**/*.ts",
-    "functions/api/visual-choreography.ts"
+    "functions/api/visual-choreography.ts",
+    "src/utils/visualStyleContract.ts"
   ]
 }
