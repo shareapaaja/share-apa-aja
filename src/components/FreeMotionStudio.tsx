@@ -203,7 +203,8 @@ function drawPuppetPart(
   const scaleY = rect.height / sourceHeight;
   const pivotX = rect.x + part.pivotX * scaleX + offsetX;
   const pivotY = rect.y + part.pivotY * scaleY + offsetY;
-  const angle = Math.sin(t * Math.PI * 2 + part.phase * Math.PI * 2) * part.amplitudeDeg * Math.PI / 180;
+  const direction = part.phase >= 0.5 ? -1 : 1;
+  const angle = Math.sin(t * Math.PI) * part.amplitudeDeg * direction * Math.PI / 180;
   ctx.save();
   ctx.translate(pivotX, pivotY);
   ctx.rotate(angle);
@@ -542,9 +543,7 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
                 width: (part.width * scaleX / 900 * 100) + "%",
                 height: (part.height * scaleY / 1600 * 100) + "%",
                 transformOrigin: (((part.pivotX - part.x) / part.width) * 100) + "% " + (((part.pivotY - part.y) / part.height) * 100) + "%",
-                ["--puppet-from" as string]: (-part.amplitudeDeg) + "deg",
-                ["--puppet-to" as string]: part.amplitudeDeg + "deg",
-                animationDelay: (-part.phase * plan.durationSec) + "s"
+                ["--puppet-mid" as string]: ((part.phase >= 0.5 ? -1 : 1) * part.amplitudeDeg) + "deg"
               } as React.CSSProperties}
             />)
           })()}
