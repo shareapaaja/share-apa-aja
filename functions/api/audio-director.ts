@@ -186,7 +186,9 @@ function fallbackDirection(category:string,style:string,role:string,emotion:stri
 }
 export const onRequestPost: PagesFunction<Env> = async ({request,env}) => {
  const requestId=(request.headers.get("x-request-id")||"").slice(0,80)||crypto.randomUUID();
- const origin=request.headers.get("Origin");if(origin&&new URL(origin).host!==new URL(request.url).host)return json({error:"Origin tidak diizinkan."},403);
+ const origin=request.headers.get("Origin"),fetchSite=request.headers.get("Sec-Fetch-Site");
+ if(!origin||fetchSite==="cross-site")return json({error:"Permintaan harus berasal dari aplikasi Studio."},403);
+ try{if(new URL(origin).origin!==new URL(request.url).origin)return json({error:"Origin tidak diizinkan."},403);}catch{return json({error:"Origin tidak valid."},403);}
  if(!env.AI)return json({error:"Workers AI belum tersedia pada Preview."},503);
  let body:any;try{body=await request.json()}catch{return json({error:"JSON permintaan tidak valid."},400)}
  const script=typeof body?.script==="string"?body.script:"";if(!script.trim()||script.length>22000)return json({error:"Naskah kosong atau melebihi 22.000 karakter."},400);
