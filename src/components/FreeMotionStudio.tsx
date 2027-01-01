@@ -204,7 +204,7 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
 
       backgroundUrl = await canvasToObjectUrl(backgroundCanvas);
       foregroundUrl = await canvasToObjectUrl(foregroundCanvas);
-      try { faceOverlayUrl = await createFaceMotionOverlay(image, fileset, vision.FaceLandmarker); } catch { faceOverlayUrl = ""; }
+      try { faceOverlayUrl = (await createFaceMotionOverlay(image, fileset, vision.FaceLandmarker)) || ""; } catch { faceOverlayUrl = ""; }
       setLayers({ backgroundCanvas, foregroundCanvas, backgroundUrl, foregroundUrl, subjectRatio, faceOverlayUrl: faceOverlayUrl || undefined, faceDetected: Boolean(faceOverlayUrl) });
       setMessage(faceOverlayUrl ? "Subjek dan area mata berhasil dideteksi di perangkat. Gerakan mata dapat mengikuti narasi tidur/kedip." : "Subjek berhasil dipisahkan. Wajah/mata tidak terdeteksi jelas; gerakan subjek tetap tersedia.");
     } catch (error) {
