@@ -139,6 +139,78 @@ function createCoverRect(sourceWidth: number, sourceHeight: number, width: numbe
 }
 
 
+/**
+ * Reconstructs the pixels behind the segmented subject by propagating the
+ * nearest background colour into the subject mask. This is a lightweight
+ * browser-only clean plate for small puppet motion; it avoids leaving a
+ * second, blurred copy of the character under the moving foreground.
+ */
+function createCleanBackground(
+  image: HTMLImageElement,
+  maskCanvas: HTMLCanvasElement,
+  backgroundCanvas: HTMLCanvasElement
+): void {
+  const width = maskCanvas.width;
+  const height = maskCanvas.height;
+  const total = width * height;
+  const sourceCanvas = document.createElement("canvas");
+  sourceCanvas.width = width;
+  sourceCanvas.height = height;
+  const sourceContext = sourceCanvas.getContext("2d", { willReadFrequently: true });
+  const maskContext = maskCanvas.getContext("2d", { willReadFrequently: true });
+  const outputContext = sourceCanvas.getContext("2d", { willReadFrequently: true });
+  const backgroundContext = backgroundCanvas.getContext("2d");
+  if (!sourceContext || !maskContext || !outputContext || !backgroundContext) {
+    throw new Error("Canvas rekonstruksi latar tidak tersedia.");
+  }
+  sourceContext.drawImage(image, 0, 0, width, height);
+  const source = sourceContext.getImageData(0, 0, width, height);
+  const mask = maskContext.getImageData(0, 0, width, height);
+  const nearest = new Int32Array(total);
+  nearest.fill(-1);
+  const queue = new Int32Array(total);
+  let head = 0;
+  let tail = 0;
+  for (let i = 0; i < total; i++) {
+    if (mask.data[i * 4 + 3] === 0) {
+      nearest[i] = i;
+      queue[tail++] = i;
+    }
+  }
+  if (tail === 0) throw new Error("Mask latar tidak memiliki area referensi.");
+  while (head < tail) {
+    const current = queue[head++];
+    const x = current % width;
+    const y = Math.floor(current / width);
+    const owner = nearest[current];
+    const visit = (next: number) => {
+      if (nearest[next] !== -1) return;
+      nearest[next] = owner;
+      queue[tail++] = next;
+    };
+    if (x > 0) visit(current - 1);
+    if (x + 1 < width) visit(current + 1);
+    if (y > 0) visit(current - width);
+    if (y + 1 < height) visit(current + width);
+  }
+  const pixels = source.data;
+  for (let i = 0; i < total; i++) {
+    if (mask.data[i * 4 + 3] === 0) continue;
+    const from = nearest[i] * 4;
+    const to = i * 4;
+    pixels[to] = pixels[from];
+    pixels[to + 1] = pixels[from + 1];
+    pixels[to + 2] = pixels[from + 2];
+    pixels[to + 3] = 255;
+  }
+  outputContext.putImageData(source, 0, 0);
+  backgroundContext.clearRect(0, 0, backgroundCanvas.width, backgroundCanvas.height);
+  backgroundContext.imageSmoothingEnabled = true;
+  backgroundContext.imageSmoothingQuality = "high";
+  backgroundContext.drawImage(sourceCanvas, 0, 0, backgroundCanvas.width, backgroundCanvas.height);
+}
+
+
 async function createPuppetParts(
   image: HTMLImageElement,
   maskCanvas: HTMLCanvasElement,
@@ -393,9 +465,7 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
       const foregroundContext = foregroundCanvas.getContext("2d");
       if (!backgroundContext || !foregroundContext) throw new Error("Canvas pemisahan subjek tidak tersedia.");
 
-      backgroundContext.filter = "blur(2px)";
-      backgroundContext.drawImage(image, -2, -2, image.naturalWidth + 4, image.naturalHeight + 4);
-      backgroundContext.filter = "none";
+      createCleanBackground(image, maskCanvas, backgroundCanvas);
       foregroundContext.drawImage(image, 0, 0);
       foregroundContext.globalCompositeOperation = "destination-in";
       foregroundContext.drawImage(maskCanvas, 0, 0, image.naturalWidth, image.naturalHeight);
@@ -516,33 +586,12 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
         ctx.drawImage(backgroundImage || img, rect.x + px, rect.y + py, rect.width, rect.height);
         if (backgroundImage && foregroundImage) {
           const phase = t * Math.PI * 2;
-          let subjectX = 0;
-          let subjectY = 0;
-          let subjectScale = 1;
-          if (plan.subjectMotion === "breathing") {
-            subjectY = Math.sin(phase) * 5;
-            subjectScale = 1 + (Math.sin(phase) + 1) * 0.008;
-          } else if (plan.subjectMotion === "running") {
-            subjectX = Math.sin(phase * 2) * 10;
-            subjectY = -Math.abs(Math.sin(phase * 2)) * 6;
-            subjectScale = 1 + Math.abs(Math.sin(phase * 2)) * 0.012;
-          } else if (plan.subjectMotion === "falling") {
-            subjectY = eased * 12;
-          } else if (plan.subjectMotion === "impact") {
-            subjectScale = 1 + (t < 0.22 ? Math.sin((t / 0.22) * Math.PI) * 0.035 : 0);
-          } else {
-            subjectY = Math.sin(phase) * 5;
-            subjectScale = 1 + Math.sin(phase) * 0.008;
-          }
-          for (const cue of plan.actionCues) {
-            const pulse = actionEnvelope(t, cue);
-            if (!pulse) continue;
-            if (cue.action === "walk" || cue.action === "run") { subjectX += Math.sin(t * Math.PI * 8) * pulse * (cue.action === "run" ? 8 : 4); subjectY -= pulse * 2; }
-            else if (cue.action === "fall") subjectY += pulse * 10;
-            else if (cue.action === "impact") subjectScale += pulse * 0.025;
-            else if (cue.action === "reveal" || cue.action === "lift_or_pick_up") subjectScale += pulse * 0.008;
-            else if (cue.action === "point" || cue.action === "press_or_click" || cue.action === "open" || cue.action === "close") subjectX += pulse * 2;
-          }
+          const subjectX = 0;
+          const subjectY = 0;
+          const subjectScale = 1;
+          // Keep the torso/whole subject anchored. Only validated puppet parts
+          // may articulate; otherwise use camera motion instead of shifting a
+          // rigid cut-out that looks like a statue and exposes a ghost trail.
           const subjectW = rect.width * subjectScale;
           const subjectH = rect.height * subjectScale;
           const subjectXPos = (width - subjectW) / 2 + px + subjectX;
@@ -594,7 +643,7 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
     <div className={"free-motion-preview" + (playing ? " is-playing" : "")} style={{ ["--motion-duration" as string]: plan.durationSec + "s", ["--motion-zoom-from" as string]: plan.camera.zoomFrom, ["--motion-zoom-to" as string]: plan.camera.zoomTo, ["--motion-x-from" as string]: plan.camera.xFrom + "px", ["--motion-x-to" as string]: plan.camera.xTo + "px", ["--motion-y-from" as string]: plan.camera.yFrom + "px", ["--motion-y-to" as string]: plan.camera.yTo + "px" } as React.CSSProperties}>
       <div className="free-motion-camera">
         <img className="free-motion-base" src={layers?.backgroundUrl || imageUrl} alt="Latar gambar untuk preview gerakan" />
-        {layers && <img className={"free-motion-subject subject-" + plan.subjectMotion} src={layers.foregroundUrl} alt="Subjek yang dipisahkan otomatis" />}
+        {layers && <img className="free-motion-subject" src={layers.foregroundUrl} alt="Subjek yang dipisahkan otomatis" />}
         {layers?.puppetParts.length ? <div className={"free-motion-puppet-layer subject-" + plan.subjectMotion} aria-hidden="true">
           {(() => {
             const previewRect = createCoverRect(layers.sourceWidth, layers.sourceHeight, 900, 1600, 1);
