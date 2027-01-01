@@ -18,3 +18,14 @@
 .free-motion-preview.is-playing .free-motion-eyelids.eye-blink{animation:free-motion-eye-blink var(--motion-duration) linear both}
 @keyframes free-motion-eye-close{0%,40%{opacity:0}68%,100%{opacity:1}}
 @keyframes free-motion-eye-blink{0%,41%{opacity:0}47%{opacity:1}53%,100%{opacity:0}}
+
+.free-motion-preview .free-motion-comic-fx{position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0;mix-blend-mode:screen}
+.free-motion-preview.is-playing .free-motion-comic-fx.fx-impact{animation:free-motion-fx-impact var(--motion-duration) ease-out both}
+.free-motion-preview.is-playing .free-motion-comic-fx.fx-speed{animation:free-motion-fx-speed var(--motion-duration) ease-in-out both}
+.free-motion-preview.is-playing .free-motion-comic-fx.fx-reveal{animation:free-motion-fx-reveal var(--motion-duration) ease-out both}
+.free-motion-comic-fx.fx-impact{background:repeating-conic-gradient(from 8deg at 50% 48%,rgba(255,79,163,.55) 0deg 5deg,rgba(255,255,255,.22) 5deg 9deg,transparent 9deg 15deg);mask-image:radial-gradient(ellipse at center,transparent 0 12%,#000 28% 68%,transparent 82%)}
+.free-motion-comic-fx.fx-speed{background:repeating-linear-gradient(165deg,transparent 0 34px,rgba(255,255,255,.42) 35px 38px,transparent 39px 62px),linear-gradient(90deg,transparent,rgba(255,79,163,.22))}
+.free-motion-comic-fx.fx-reveal{background:repeating-conic-gradient(from 0deg at 50% 48%,rgba(255,255,255,.24) 0deg 3deg,transparent 3deg 14deg);mask-image:radial-gradient(ellipse at center,transparent 0 18%,#000 45% 76%,transparent 94%)}
+@keyframes free-motion-fx-impact{0%,4%{opacity:0;transform:scale(.72)}10%{opacity:.5;transform:scale(1.06)}28%,100%{opacity:0;transform:scale(1.12)}}
+@keyframes free-motion-fx-speed{0%,100%{opacity:0;transform:translateX(-4%)}18%,82%{opacity:.34;transform:translateX(0)}}
+@keyframes free-motion-fx-reveal{0%,10%{opacity:0;transform:scale(.88)}42%{opacity:.24;transform:scale(1.02)}76%,100%{opacity:0;transform:scale(1.1)}}
