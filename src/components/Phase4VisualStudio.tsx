@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FreeMotionStudio } from "./FreeMotionStudio";
 import { buildHybridMotionPlan } from "../utils/hybridMotionBlueprint";
+import { PIXEL_VERSE_VISUAL_STYLE, createShotStyleLock } from "../utils/visualStyleContract";
 
 export type Phase4Shot = {
   shotId: string;
@@ -352,11 +353,13 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
   function buildShotJson(scene: Phase4Scene, shot: Phase4Shot) {
     return {
       schema: "share-apa-aja.visual-shot.v2",
-      project: { projectId: project.projectId, title: project.ideaTitle, category: project.category, narrativeStyle: project.narrativeStyle, visualIdentity: project.visualMoodBoard },
+      project: { projectId: project.projectId, title: project.ideaTitle, category: project.category, narrativeStyle: project.narrativeStyle, visualIdentity: project.visualMoodBoard, visualStyle: PIXEL_VERSE_VISUAL_STYLE },
       scene: { sceneId: scene.sceneId, displayText: scene.displayText, durationSec: scene.totalSceneDurationSec, emotion: scene.emotion, role: scene.role, transitionToNext: scene.transitionToNext || null },
       shot: { ...shot, imageUrl: shot.storageAssetId ? shot.imageUrl : undefined },
+      styleLock: createShotStyleLock(),
       motionBlueprint: buildHybridMotionPlan({ narration: shot.narrationBeat || scene.displayText, narrationBeat: shot.narrationBeat || scene.displayText, imagePrompt: shot.imagePrompt, videoPrompt: shot.videoPrompt, durationSec: shot.durationSec }),
       narrativeSync: { sourceSceneId: scene.sceneId, sourceShotId: shot.shotId, narrationBeat: shot.narrationBeat || scene.displayText, beatIndex: shot.beatIndex || 1, timingBasis: "estimated_from_narration_beat" },
+      visualStyle: PIXEL_VERSE_VISUAL_STYLE,
       renderInstructions: { aspectRatio: "9:16", resolution: "432x768 (Pollinations Classic maximum area)", keepVisualConsistency: true, noTextOrLogos: true }
     };
   }
@@ -381,7 +384,7 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
       <div><span className="phase4-kicker">FASE 4 · GALERI & KURASI VISUAL · 0 NEURONS</span>
         <h2>Studio Gambar per Shot</h2>
         <p>Antrean satu gambar setiap 45 detik per IP publik (berbagi batas dengan perangkat lain pada IP yang sama). Gambar hanya masuk Supabase setelah disetujui. Pollinations Classic dapat menambahkan wordmark; prompt tidak bisa menghapusnya.</p>
-        <div className="phase4-style-lock"><strong>✦ GLOBAL STYLE LOCK · RETRO PIXEL-VERSE COMIC</strong><span>Magenta & deep purple · thick black ink · Ben-Day halftone · crisp cel-shading · retro pixel texture</span><small>Aktif untuk blueprint AI dan prompt gambar semua scene/shot. Konten edukasi, anatomi, dan detail faktual tetap harus akurat.</small></div>
+        <div className="phase4-style-lock"><strong>✦ GLOBAL STYLE LOCK · PIXEL-VERSE HYBRID</strong><span>Magenta & deep purple · thick black ink · Ben-Day halftone · crisp cel-shading · retro pixel texture · restrained cinematic motion</span><small>Aktif untuk blueprint AI dan prompt gambar semua scene/shot. Konten edukasi, anatomi, dan detail faktual tetap harus akurat.</small></div>
         <div className="phase4-stats"><b>{readyCount}/{allShots.length} siap review</b><b>{approvedCount}/{allShots.length} tersimpan & disetujui</b></div>
       </div>
       <div className="phase4-queue-controls">
