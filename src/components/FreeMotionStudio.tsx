@@ -384,8 +384,8 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
       const foregroundContext = foregroundCanvas.getContext("2d");
       if (!backgroundContext || !foregroundContext) throw new Error("Canvas pemisahan subjek tidak tersedia.");
 
-      backgroundContext.filter = "blur(12px)";
-      backgroundContext.drawImage(image, -18, -18, image.naturalWidth + 36, image.naturalHeight + 36);
+      backgroundContext.filter = "blur(2px)";
+      backgroundContext.drawImage(image, -2, -2, image.naturalWidth + 4, image.naturalHeight + 4);
       backgroundContext.filter = "none";
       foregroundContext.drawImage(image, 0, 0);
       foregroundContext.globalCompositeOperation = "destination-in";
