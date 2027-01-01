@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FreeMotionStudio } from "./FreeMotionStudio";
 
 export type Phase4Shot = {
   shotId: string;
@@ -412,6 +413,13 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
             <div className="phase4-empty">{activeShot.imageStatus === "generating" ? "Sedang membuat gambar…" : activeShot.imageStatus === "queued" ? "Menunggu antrean…" : "Belum ada gambar untuk shot ini."}</div>}
           {activeShot.storageAssetId && <span className="phase4-approved-ribbon">✓ TERSIMPAN & DISETUJUI</span>}
         </div>
+        {(localPreviewUrls[activeKey] || activeShot.imageUrl) && <FreeMotionStudio
+          imageUrl={localPreviewUrls[activeKey] || activeShot.imageUrl || ""}
+          durationSec={activeShot.durationSec}
+          narration={activeScene.displayText}
+          imagePrompt={activeShot.imagePrompt}
+          videoPrompt={activeShot.videoPrompt}
+        />}
         {activeShot.imageError && <div className="phase4-error">{activeShot.imageError}</div>}
         <div className="phase4-prompt-editor">
           <label>IMAGE PROMPT {editingKey === activeKey ? "(EDIT)" : ""}
