@@ -660,30 +660,30 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
         const shakeY = Math.cos(t * Math.PI * 34) * 1.4 * shakeEnvelope;
         const px = plan.camera.xFrom + (plan.camera.xTo - plan.camera.xFrom) * eased + shakeX;
         const py = plan.camera.yFrom + (plan.camera.yTo - plan.camera.yFrom) * eased + shakeY;
-        const backgroundZoom = cameraZoom * (backgroundImage ? 1 + 0.05 * eased : 1);
-        const rect = createCoverRect(img.naturalWidth, img.naturalHeight, width, height, backgroundZoom);
         ctx.fillStyle = plan.visualStyle.palette.nearBlack;
         ctx.fillRect(0, 0, width, height);
-        ctx.drawImage(backgroundImage || img, rect.x + px, rect.y + py, rect.width, rect.height);
-        if (backgroundImage && foregroundImage) {
-          const subjectBreath = Math.sin(t * Math.PI);
-          const subjectScale = cameraZoom * (1.02 + 0.12 * eased);
-          const subjectRect = createCoverRect(img.naturalWidth, img.naturalHeight, width, height, subjectScale);
-          const subjectY = plan.subjectMotion === "breathing" ? -4 * subjectBreath : 0;
-          const subjectXPos = subjectRect.x + px;
-          const subjectYPos = subjectRect.y + py + subjectY;
-          // Foreground is scaled independently over the reconstructed clean plate.
-          // No rigid-body translation: this keeps the cutout anchored and avoids statue-like trails.
-          ctx!.drawImage(foregroundImage!, subjectXPos, subjectYPos, subjectRect.width, subjectRect.height);
-          if (layers?.puppetParts.length) {
-            const puppetRect = createCoverRect(img.naturalWidth, img.naturalHeight, width, height, subjectScale);
-            layers.puppetParts.forEach(part => drawPuppetPart(ctx!, part, img.naturalWidth, img.naturalHeight, puppetRect, px, py, t, plan.actionCues));
-          }
-          if (false && eyelidImage && plan.eyeAction !== "none") {
-            ctx!.globalAlpha = eyeClosureProgress(t, plan.eyeAction);
-            ctx!.drawImage(eyelidImage!, subjectXPos, subjectYPos, subjectRect.width, subjectRect.height);
-            ctx!.globalAlpha = 1;
-          }
+        const hasValidatedRig = Boolean(layers && layers.puppetParts.length > 0 && backgroundImage && foregroundImage);
+        if (hasValidatedRig) {
+          // Keep the separated layers registered to the same camera transform.
+          // Independent foreground enlargement is intentionally disabled: the
+          // reconstructed plate is approximate and must not expose duplicate edges.
+          const rect = createCoverRect(img.naturalWidth, img.naturalHeight, width, height, cameraZoom);
+          ctx.drawImage(backgroundImage!, rect.x + px, rect.y + py, rect.width, rect.height);
+          ctx.drawImage(foregroundImage!, rect.x + px, rect.y + py, rect.width, rect.height);
+          const puppetRect = rect;
+          layers!.puppetParts.forEach(part => drawPuppetPart(ctx!, part, img.naturalWidth, img.naturalHeight, puppetRect, px, py, t, plan.actionCues));
+        } else {
+          // Safe no-rig fallback: animate the original image as one intact layer.
+          // A tiny whole-frame breathing pulse avoids moving a cutout over an
+          // imperfectly reconstructed background (the source of the double image).
+          const breath = plan.subjectMotion === "breathing" ? Math.sin(t * Math.PI) : 0;
+          const wholeImageZoom = cameraZoom * (1 + 0.006 * breath);
+          const rect = createCoverRect(img.naturalWidth, img.naturalHeight, width, height, wholeImageZoom);
+          ctx.drawImage(img, rect.x + px, rect.y + py - 2 * breath, rect.width, rect.height);
+        }
+        if (false && eyelidImage && plan.eyeAction !== "none") {
+          ctx.globalAlpha = eyeClosureProgress(t, plan.eyeAction);
+          ctx.globalAlpha = 1;
         }
         drawComicFx(ctx, width, height, t, plan.comicFx, plan.visualStyle.palette);
         setProgress(Math.round(t * 100));
@@ -718,10 +718,10 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
       <span className="free-motion-free">Tanpa kredit API</span>
     </div>
     <div className="free-motion-plan"><strong>{plan.label}</strong><p>{plan.description}</p><small>Blueprint {plan.schemaVersion} · {plan.intensity} · Durasi {plan.durationSec.toFixed(1)} detik · 720 × 1280 · 30 fps</small><small>Modul: {plan.modules.map(module => module.id.replaceAll("_", " ") + " [" + module.stage + "]").join(" · ")} · Comic FX: {plan.comicFx}</small><small>Gaya: {plan.visualStyle.name} · Cue narasi: {plan.actionCues.length} · timing estimasi dari posisi frasa</small>{plan.actionCues.length > 0 && <small>{plan.actionCues.map(cue => cue.sourcePhrase + " → " + cue.action.replaceAll("_", " ")).join(" · ")}</small>}</div>
-    <div className={"free-motion-preview" + (playing ? " is-playing" : "")} style={{ ["--motion-duration" as string]: plan.durationSec + "s", ["--motion-zoom-from" as string]: plan.camera.zoomFrom, ["--motion-zoom-to" as string]: plan.camera.zoomTo, ["--motion-x-from" as string]: plan.camera.xFrom + "px", ["--motion-x-to" as string]: plan.camera.xTo + "px", ["--motion-y-from" as string]: plan.camera.yFrom + "px", ["--motion-y-to" as string]: plan.camera.yTo + "px" } as React.CSSProperties}>
+    <div className={"free-motion-preview" + (playing ? " is-playing" : "") + (layers && !layers.puppetParts.length ? " no-rig" : "")} style={{ ["--motion-duration" as string]: plan.durationSec + "s", ["--motion-zoom-from" as string]: plan.camera.zoomFrom, ["--motion-zoom-to" as string]: plan.camera.zoomTo, ["--motion-x-from" as string]: plan.camera.xFrom + "px", ["--motion-x-to" as string]: plan.camera.xTo + "px", ["--motion-y-from" as string]: plan.camera.yFrom + "px", ["--motion-y-to" as string]: plan.camera.yTo + "px" } as React.CSSProperties}>
       <div className="free-motion-camera">
-        <img className="free-motion-base" src={layers?.backgroundUrl || imageUrl} alt="Latar gambar untuk preview gerakan" />
-        {layers && <img className={"free-motion-subject" + (!layers.puppetParts.length ? " subject-" + plan.subjectMotion : "")} src={layers.foregroundUrl} alt="Subjek yang dipisahkan otomatis" />}
+        <img className="free-motion-base" src={layers && !layers.puppetParts.length ? imageUrl : layers?.backgroundUrl || imageUrl} alt="Latar gambar untuk preview gerakan" />
+        {layers && layers.puppetParts.length > 0 && <img className="free-motion-subject" src={layers.foregroundUrl} alt="Subjek yang dipisahkan otomatis" />}
         {layers?.puppetParts.length ? <div className={"free-motion-puppet-layer subject-" + plan.subjectMotion} aria-hidden="true">
           {(() => {
             const previewRect = createCoverRect(layers.sourceWidth, layers.sourceHeight, 900, 1600, 1);
