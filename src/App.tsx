@@ -1312,9 +1312,14 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
   }
 
 
-  async function approveVisualShot(sceneId: number, shot: VisualShot, manualFile?: File): Promise<boolean> {
+  async function approveVisualShot(
+    sceneId: number,
+    shot: VisualShot,
+    manualFile?: File,
+    onProgress?: (loaded: number, total: number) => void
+  ): Promise<boolean> {
     if (!project || !shot.imageUrl) return false;
-    if (manualFile) return uploadManualShotImage(sceneId, shot, manualFile);
+    if (manualFile) return uploadManualShotImage(sceneId, shot, manualFile, onProgress);
     if (shot.storageAssetId) return true;
     if (shot.imageSource === "pollinations") {
       const uploadKey = phase5StudioUploadKey || window.prompt("Masukkan kunci akses Studio (STUDIO_UPLOAD_PASSWORD Cloudflare Preview):")?.trim() || "";
