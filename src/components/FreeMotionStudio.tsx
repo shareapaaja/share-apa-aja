@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import "./FreeMotionStudio.css";
 
 type Props = {
   imageUrl: string;
@@ -8,6 +9,7 @@ type Props = {
   videoPrompt: string;
 };
 
+type SubjectMotion = "breathing" | "running" | "falling" | "impact" | "float";
 type MotionPlan = {
   label: string;
   description: string;
@@ -18,40 +20,192 @@ type MotionPlan = {
   yFrom: number;
   yTo: number;
   durationSec: number;
+  subjectMotion: SubjectMotion;
 };
+
+type MaskResult = {
+  categoryMask?: {
+    width: number;
+    height: number;
+    getAsUint8Array(): Uint8Array;
+    close?: () => void;
+  };
+};
+
+type SegmenterInstance = {
+  segment(image: HTMLImageElement, callback: (result: MaskResult) => void): void;
+  close(): void;
+};
+
+type MediaPipeVisionModule = {
+  FilesetResolver: { forVisionTasks(url: string): Promise<unknown> };
+  ImageSegmenter: {
+    createFromOptions(fileset: unknown, options: Record<string, unknown>): Promise<SegmenterInstance>;
+  };
+};
+
+type SubjectLayers = {
+  backgroundCanvas: HTMLCanvasElement;
+  foregroundCanvas: HTMLCanvasElement;
+  backgroundUrl: string;
+  foregroundUrl: string;
+  subjectRatio: number;
+};
+
+const MEDIAPIPE_VERSION = "1.5.0";
+const WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@" + MEDIAPIPE_VERSION + "/wasm";
+const MODEL_URL = "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite";
 
 function inferMotion(narration: string, imagePrompt: string, videoPrompt: string, durationSec: number): MotionPlan {
   const text = (narration + " " + imagePrompt + " " + videoPrompt).toLowerCase();
   const duration = Math.max(2, Math.min(12, Number.isFinite(durationSec) ? durationSec : 5));
   if (/tidur|terlelap|memejamkan|mata tertutup|sleep|sleeping|eyes closed/.test(text)) {
-    return { label: "Tenang · menuju tidur", description: "Kamera bergerak perlahan mendekat dengan gerak lembut untuk memberi kesan mengantuk. Area mata belum dimanipulasi secara terpisah.", zoomFrom: 1.02, zoomTo: 1.12, xFrom: 0, xTo: 0, yFrom: 0, yTo: 1.2, durationSec: duration };
+    return { label: "Tenang · subjek bernapas", description: "Setelah subjek manusia dipisahkan, tubuh diberi gerak napas yang sangat halus. Ini belum menutup kelopak mata.", zoomFrom: 1.01, zoomTo: 1.07, xFrom: 0, xTo: 0, yFrom: 0, yTo: 0.5, durationSec: duration, subjectMotion: "breathing" };
   }
   if (/berlari|lari|mengejar|run|running|chase/.test(text)) {
-    return { label: "Enerjik · gerak maju", description: "Gerak kamera maju dengan sedikit pergeseran untuk memberi energi pada aksi.", zoomFrom: 1.08, zoomTo: 1.18, xFrom: -1.5, xTo: 1.5, yFrom: 0, yTo: 0, durationSec: duration };
+    return { label: "Enerjik · subjek bergerak", description: "Subjek manusia diberi gerak naik-turun dan sedikit ayunan horizontal; kamera tetap menjadi lapisan terpisah.", zoomFrom: 1.02, zoomTo: 1.08, xFrom: -1, xTo: 1, yFrom: 0, yTo: 0, durationSec: duration, subjectMotion: "running" };
   }
   if (/jatuh|terjun|drop|falling/.test(text)) {
-    return { label: "Dramatis · jatuh", description: "Kamera bergerak turun perlahan untuk menekankan arah kejadian.", zoomFrom: 1.08, zoomTo: 1.16, xFrom: 0, xTo: 0, yFrom: -1.5, yTo: 2, durationSec: duration };
+    return { label: "Dramatis · subjek jatuh", description: "Lapisan subjek manusia bergerak turun secara terpisah dari latar.", zoomFrom: 1.02, zoomTo: 1.06, xFrom: 0, xTo: 0, yFrom: 0, yTo: 0, durationSec: duration, subjectMotion: "falling" };
   }
   if (/meledak|ledakan|impact|tabrakan|explode/.test(text)) {
-    return { label: "Dramatis · impact", description: "Dorongan zoom singkat memberi penekanan pada momen penting.", zoomFrom: 1, zoomTo: 1.2, xFrom: 0, xTo: 0, yFrom: 0, yTo: 0, durationSec: duration };
+    return { label: "Dramatis · impact subjek", description: "Lapisan subjek diberi dorongan singkat saat momen impact.", zoomFrom: 1, zoomTo: 1.08, xFrom: 0, xTo: 0, yFrom: 0, yTo: 0, durationSec: duration, subjectMotion: "impact" };
   }
-  return { label: "Sinematik · fokus cerita", description: "Gerak kamera perlahan mengikuti fokus visual shot, tanpa mengubah identitas atau bentuk objek.", zoomFrom: 1.04, zoomTo: 1.14, xFrom: -0.8, xTo: 0.8, yFrom: 0.4, yTo: -0.4, durationSec: duration };
+  return { label: "Sinematik · subjek melayang halus", description: "Subjek manusia dipisahkan dari latar dan diberi gerakan mikro yang lembut.", zoomFrom: 1.02, zoomTo: 1.07, xFrom: -0.5, xTo: 0.5, yFrom: 0, yTo: 0, durationSec: duration, subjectMotion: "float" };
+}
+
+function loadImage(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.crossOrigin = "anonymous";
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error("Gambar tidak dapat dibaca. Pastikan gambar tersedia dan mengizinkan akses lintas origin."));
+    image.src = url;
+    if (image.complete && image.naturalWidth) resolve(image);
+  });
+}
+
+function canvasToObjectUrl(canvas: HTMLCanvasElement): Promise<string> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(blob => {
+      if (!blob) { reject(new Error("Gagal menyiapkan layer gambar.")); return; }
+      resolve(URL.createObjectURL(blob));
+    }, "image/png");
+  });
+}
+
+function createCoverRect(sourceWidth: number, sourceHeight: number, width: number, height: number, zoom: number) {
+  const sourceRatio = sourceWidth / sourceHeight;
+  const targetRatio = width / height;
+  let drawW = width;
+  let drawH = height;
+  if (sourceRatio > targetRatio) drawW = height * sourceRatio;
+  else drawH = width / sourceRatio;
+  drawW *= zoom;
+  drawH *= zoom;
+  return { x: (width - drawW) / 2, y: (height - drawH) / 2, width: drawW, height: drawH };
 }
 
 export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narration, imagePrompt, videoPrompt }) => {
   const [playing, setPlaying] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [detecting, setDetecting] = useState(false);
   const [progress, setProgress] = useState(0);
   const [message, setMessage] = useState("");
-  const imageRef = useRef<HTMLImageElement | null>(null);
-  const previewRef = useRef<HTMLDivElement | null>(null);
+  const [layers, setLayers] = useState<SubjectLayers | null>(null);
   const plan = useMemo(() => inferMotion(narration, imagePrompt, videoPrompt, durationSec), [narration, imagePrompt, videoPrompt, durationSec]);
 
   useEffect(() => {
     setPlaying(false);
     setProgress(0);
     setMessage("");
+    setLayers(null);
   }, [imageUrl]);
+
+  useEffect(() => {
+    return () => {
+      if (layers?.backgroundUrl) URL.revokeObjectURL(layers.backgroundUrl);
+      if (layers?.foregroundUrl) URL.revokeObjectURL(layers.foregroundUrl);
+    };
+  }, [layers]);
+
+  async function detectAndSeparateSubject() {
+    if (!imageUrl || detecting) return;
+    setDetecting(true);
+    setMessage("Memuat model segmentasi gratis dan mendeteksi subjek manusia di perangkat…");
+    setPlaying(false);
+    let segmenter: SegmenterInstance | null = null;
+    let backgroundUrl = "";
+    let foregroundUrl = "";
+    try {
+      const moduleUrl = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@" + MEDIAPIPE_VERSION + "/vision_bundle.mjs";
+      const vision = await import(/* @vite-ignore */ moduleUrl) as unknown as MediaPipeVisionModule;
+      const fileset = await vision.FilesetResolver.forVisionTasks(WASM_URL);
+      segmenter = await vision.ImageSegmenter.createFromOptions(fileset, {
+        baseOptions: { modelAssetPath: MODEL_URL, delegate: "CPU" },
+        runningMode: "IMAGE",
+        outputCategoryMask: true,
+        outputConfidenceMasks: false
+      });
+      const image = await loadImage(imageUrl);
+      const result = await new Promise<MaskResult>((resolve, reject) => {
+        try { segmenter?.segment(image, resolve); } catch (error) { reject(error); }
+      });
+      const mask = result.categoryMask;
+      if (!mask) throw new Error("Model tidak menghasilkan mask subjek.");
+      const categories = mask.getAsUint8Array();
+      const maskCanvas = document.createElement("canvas");
+      maskCanvas.width = mask.width;
+      maskCanvas.height = mask.height;
+      const maskContext = maskCanvas.getContext("2d");
+      if (!maskContext) throw new Error("Canvas mask tidak tersedia.");
+      const maskPixels = maskContext.createImageData(mask.width, mask.height);
+      let subjectPixels = 0;
+      for (let i = 0; i < categories.length; i++) {
+        const offset = i * 4;
+        const isSubject = categories[i] !== 0;
+        if (isSubject) subjectPixels++;
+        maskPixels.data[offset] = 255;
+        maskPixels.data[offset + 1] = 255;
+        maskPixels.data[offset + 2] = 255;
+        maskPixels.data[offset + 3] = isSubject ? 255 : 0;
+      }
+      maskContext.putImageData(maskPixels, 0, 0);
+      const subjectRatio = subjectPixels / Math.max(1, categories.length);
+      if (subjectRatio < 0.015 || subjectRatio > 0.97) throw new Error("Subjek manusia tidak terdeteksi dengan cukup jelas. Gambar tetap bisa memakai gerakan kamera.");
+
+      const backgroundCanvas = document.createElement("canvas");
+      backgroundCanvas.width = image.naturalWidth;
+      backgroundCanvas.height = image.naturalHeight;
+      const backgroundContext = backgroundCanvas.getContext("2d");
+      const foregroundCanvas = document.createElement("canvas");
+      foregroundCanvas.width = image.naturalWidth;
+      foregroundCanvas.height = image.naturalHeight;
+      const foregroundContext = foregroundCanvas.getContext("2d");
+      if (!backgroundContext || !foregroundContext) throw new Error("Canvas pemisahan subjek tidak tersedia.");
+
+      backgroundContext.filter = "blur(12px)";
+      backgroundContext.drawImage(image, -18, -18, image.naturalWidth + 36, image.naturalHeight + 36);
+      backgroundContext.filter = "none";
+      foregroundContext.drawImage(image, 0, 0);
+      foregroundContext.globalCompositeOperation = "destination-in";
+      foregroundContext.drawImage(maskCanvas, 0, 0, image.naturalWidth, image.naturalHeight);
+      foregroundContext.globalCompositeOperation = "source-over";
+
+      backgroundUrl = await canvasToObjectUrl(backgroundCanvas);
+      foregroundUrl = await canvasToObjectUrl(foregroundCanvas);
+      setLayers({ backgroundCanvas, foregroundCanvas, backgroundUrl, foregroundUrl, subjectRatio });
+      setMessage("Subjek manusia berhasil dipisahkan di perangkat. Coba preview gerakan subjek.");
+    } catch (error) {
+      if (backgroundUrl) URL.revokeObjectURL(backgroundUrl);
+      if (foregroundUrl) URL.revokeObjectURL(foregroundUrl);
+      setLayers(null);
+      setMessage(error instanceof Error ? error.message : "Deteksi subjek gagal. Gerakan kamera tetap tersedia.");
+    } finally {
+      if (segmenter) segmenter.close();
+      setDetecting(false);
+    }
+  }
 
   async function exportWebM() {
     if (!imageUrl || exporting) return;
@@ -63,17 +217,14 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
     setProgress(0);
     setMessage("");
     let objectUrl = "";
+    let backgroundImage: HTMLImageElement | null = null;
+    let foregroundImage: HTMLImageElement | null = null;
     try {
-      const img = new Image();
-      img.crossOrigin = "anonymous";
-      img.src = imageUrl;
-      await new Promise<void>((resolve, reject) => {
-        if (img.complete && img.naturalWidth) resolve();
-        else {
-          img.onload = () => resolve();
-          img.onerror = () => reject(new Error("Gambar tidak dapat dibaca untuk ekspor. Pastikan aset mengizinkan akses lintas origin."));
-        }
-      });
+      const img = await loadImage(imageUrl);
+      if (layers) {
+        backgroundImage = await loadImage(layers.backgroundUrl);
+        foregroundImage = await loadImage(layers.foregroundUrl);
+      }
       const width = 720;
       const height = 1280;
       const canvas = document.createElement("canvas");
@@ -98,16 +249,34 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
         const zoom = plan.zoomFrom + (plan.zoomTo - plan.zoomFrom) * eased;
         const px = plan.xFrom + (plan.xTo - plan.xFrom) * eased;
         const py = plan.yFrom + (plan.yTo - plan.yFrom) * eased;
-        const sourceRatio = img.naturalWidth / img.naturalHeight;
-        const targetRatio = width / height;
-        let drawW = width, drawH = height;
-        if (sourceRatio > targetRatio) drawW = height * sourceRatio;
-        else drawH = width / sourceRatio;
-        drawW *= zoom;
-        drawH *= zoom;
+        const rect = createCoverRect(img.naturalWidth, img.naturalHeight, width, height, zoom);
         ctx.fillStyle = "#100b20";
         ctx.fillRect(0, 0, width, height);
-        ctx.drawImage(img, (width - drawW) / 2 + px, (height - drawH) / 2 + py, drawW, drawH);
+        ctx.drawImage(backgroundImage || img, rect.x + px, rect.y + py, rect.width, rect.height);
+        if (backgroundImage && foregroundImage) {
+          const phase = t * Math.PI * 2;
+          let subjectX = 0;
+          let subjectY = 0;
+          let subjectScale = 1;
+          if (plan.subjectMotion === "breathing") {
+            subjectY = Math.sin(phase) * 2.5;
+            subjectScale = 1 + (Math.sin(phase) + 1) * 0.006;
+          } else if (plan.subjectMotion === "running") {
+            subjectX = Math.sin(phase * 2) * 7;
+            subjectY = -Math.abs(Math.sin(phase * 2)) * 4;
+            subjectScale = 1 + Math.abs(Math.sin(phase * 2)) * 0.008;
+          } else if (plan.subjectMotion === "falling") {
+            subjectY = eased * 12;
+          } else if (plan.subjectMotion === "impact") {
+            subjectScale = 1 + (t < 0.22 ? Math.sin((t / 0.22) * Math.PI) * 0.035 : 0);
+          } else {
+            subjectY = Math.sin(phase) * 2;
+            subjectScale = 1 + Math.sin(phase) * 0.004;
+          }
+          const subjectW = rect.width * subjectScale;
+          const subjectH = rect.height * subjectScale;
+          ctx.drawImage(foregroundImage, (width - subjectW) / 2 + px + subjectX, (height - subjectH) / 2 + py + subjectY, subjectW, subjectH);
+        }
         setProgress(Math.round(t * 100));
         if (t < 1) requestAnimationFrame(draw);
         else {
@@ -136,18 +305,21 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
 
   return <section className="free-motion-studio">
     <div className="free-motion-heading">
-      <div><span>FREE MOTION ENGINE · BROWSER RENDER</span><h4>Gerakkan Gambar</h4></div>
+      <div><span>FREE MOTION ENGINE · ON-DEVICE AI</span><h4>Gerakkan Gambar</h4></div>
       <span className="free-motion-free">Tanpa kredit API</span>
     </div>
     <div className="free-motion-plan"><strong>{plan.label}</strong><p>{plan.description}</p><small>Durasi target: {plan.durationSec.toFixed(1)} detik · 720 × 1280 · 30 fps</small></div>
-    <div ref={previewRef} className={"free-motion-preview" + (playing ? " is-playing" : "")} style={{ ["--motion-duration" as string]: plan.durationSec + "s", ["--motion-zoom-from" as string]: plan.zoomFrom, ["--motion-zoom-to" as string]: plan.zoomTo, ["--motion-x-from" as string]: plan.xFrom + "px", ["--motion-x-to" as string]: plan.xTo + "px", ["--motion-y-from" as string]: plan.yFrom + "px", ["--motion-y-to" as string]: plan.yTo + "px" } as React.CSSProperties}>
-      <img ref={imageRef} src={imageUrl} alt="Gambar sumber untuk preview animasi" />
+    <div className={"free-motion-preview" + (playing ? " is-playing" : "")} style={{ ["--motion-duration" as string]: plan.durationSec + "s", ["--motion-zoom-from" as string]: plan.zoomFrom, ["--motion-zoom-to" as string]: plan.zoomTo, ["--motion-x-from" as string]: plan.xFrom + "px", ["--motion-x-to" as string]: plan.xTo + "px", ["--motion-y-from" as string]: plan.yFrom + "px", ["--motion-y-to" as string]: plan.yTo + "px" } as React.CSSProperties}>
+      <img className="free-motion-base" src={layers?.backgroundUrl || imageUrl} alt="Latar gambar untuk preview gerakan" />
+      {layers && <img className={"free-motion-subject subject-" + plan.subjectMotion} src={layers.foregroundUrl} alt="Subjek yang dipisahkan otomatis" />}
     </div>
     <div className="free-motion-actions">
+      <button type="button" onClick={() => void detectAndSeparateSubject()} disabled={detecting || exporting}>{detecting ? "Mendeteksi subjek…" : layers ? "Deteksi ulang subjek" : "Deteksi & Pisahkan Subjek"}</button>
       <button type="button" onClick={() => setPlaying(value => !value)}>{playing ? "Jeda Preview" : "▶ Preview Gerakan"}</button>
-      <button type="button" onClick={() => void exportWebM()} disabled={exporting}>{exporting ? "Merender " + progress + "%" : "Ekspor Video WebM"}</button>
+      <button type="button" onClick={() => void exportWebM()} disabled={exporting || detecting}>{exporting ? "Merender " + progress + "%" : "Ekspor Video WebM"}</button>
     </div>
-    <p className="free-motion-disclaimer">Tahap awal ini menganimasikan kamera dan keseluruhan gambar. Deteksi/pemisahan objek (misalnya mata, tangan, atau bagian tubuh) belum aktif; sistem tidak akan berpura-pura mengubah bagian tersebut. Tahap segmentasi otomatis akan ditambahkan setelah jalur mask dan compositing tervalidasi.</p>
+    {layers && <small className="free-motion-detected" role="status">Subjek terdeteksi · {Math.round(layers.subjectRatio * 100)}% area gambar · pemrosesan lokal</small>}
+    <p className="free-motion-disclaimer">AI segmentasi memisahkan manusia (rambut, wajah, kulit, pakaian) dari latar menggunakan model lokal. Saat ini gerakan terpisah berlaku untuk lapisan tubuh/subjek secara halus; belum menggerakkan mata, jari, atau objek non-manusia satu per satu. Latar dibuat lembut untuk menyamarkan area yang tertinggal. Gambar tidak diunggah ke layanan AI.</p>
     {message && <small className="free-motion-message" role="status">{message}</small>}
   </section>;
 };
