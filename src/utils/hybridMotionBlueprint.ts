@@ -1,6 +1,7 @@
 import type { FaceMotionAction } from "./faceMotion";
 
 export type SubjectMotion = "breathing" | "running" | "falling" | "impact" | "float";
+export type ComicFx = "impact" | "speed" | "reveal" | "none";
 export type MotionModuleId =
   | "cinematic_camera"
   | "parallax"
@@ -29,6 +30,7 @@ export type HybridMotionPlan = {
   durationSec: number;
   subjectMotion: SubjectMotion;
   eyeAction: FaceMotionAction;
+  comicFx: ComicFx;
   camera: {
     zoomFrom: number;
     zoomTo: number;
@@ -72,6 +74,7 @@ export function buildHybridMotionPlan(input: MotionInput): HybridMotionPlan {
   let description = "Kamera bergerak perlahan dengan easing halus; subjek mendapat gerakan mikro jika layer subjek tersedia.";
   let subjectMotion: SubjectMotion = "float";
   let eyeAction: FaceMotionAction = "none";
+  let comicFx: ComicFx = "none";
   let zoomFrom = 1.015;
   let zoomTo = 1.055;
   let xFrom = -0.25;
@@ -94,6 +97,7 @@ export function buildHybridMotionPlan(input: MotionInput): HybridMotionPlan {
     label = "Gerak · mengikuti subjek";
     description = "Kamera mengikuti aksi dengan dorongan horizontal kecil; gerak subjek dibuat terukur, bukan berguncang berlebihan.";
     subjectMotion = "running";
+    comicFx = "speed";
     zoomFrom = 1.015;
     zoomTo = 1.065;
     xFrom = -0.6;
@@ -105,6 +109,7 @@ export function buildHybridMotionPlan(input: MotionInput): HybridMotionPlan {
     label = "Dramatis · gerak jatuh";
     description = "Push-in sinematik dan pergeseran vertikal kecil mengikuti aksi jatuh.";
     subjectMotion = "falling";
+    comicFx = "speed";
     zoomFrom = 1.015;
     zoomTo = 1.06;
     yTo = 0.5;
@@ -116,6 +121,7 @@ export function buildHybridMotionPlan(input: MotionInput): HybridMotionPlan {
     label = "Dramatis · impact terukur";
     description = "Kamera melakukan dorongan singkat dengan skala subjek yang halus; efek impact penuh menjadi modul lanjutan.";
     subjectMotion = "impact";
+    comicFx = "impact";
     zoomFrom = 1.005;
     zoomTo = 1.07;
     add("subject_layer", "conditional", "Layer subjek dapat menerima dorongan skala kecil pada impact.");
@@ -133,6 +139,8 @@ export function buildHybridMotionPlan(input: MotionInput): HybridMotionPlan {
     add("kinetic_type", "planned", "Istilah atau angka penting dapat muncul mengikuti penjelasan narator.");
   }
   if (/misteri|ternyata|mengejutkan|fakta|rahasia|mengapa|kenapa|bayangkan|perhatikan/.test(text)) {
+    if (comicFx === "none") comicFx = "reveal";
+    add("comic_fx", "current", "Aksen comic reveal lokal mengikuti momen penemuan.");
     add("hand_drawn", "planned", "Aksen gambar tangan dapat mengarahkan perhatian pada detail atau reveal.");
     add("transition", "planned", "Panel reveal atau perpindahan adegan dapat mengikuti momen penemuan.");
   }
@@ -150,6 +158,7 @@ export function buildHybridMotionPlan(input: MotionInput): HybridMotionPlan {
     durationSec: duration,
     subjectMotion,
     eyeAction,
+    comicFx,
     camera: { zoomFrom, zoomTo, xFrom, xTo, yFrom, yTo, easing: "cinematic-smoothstep" },
     modules
   };
