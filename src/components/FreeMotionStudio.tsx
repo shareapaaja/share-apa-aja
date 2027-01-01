@@ -221,7 +221,7 @@ async function createPuppetParts(
 ): Promise<PuppetPart[]> {
   const point = (index: number) => {
     const p = landmarks[index];
-    if (!p || (p.visibility ?? 1) < 0.38) return null;
+    if (!p || (p.visibility ?? 1) < 0.30) return null;
     return { x: p.x * image.naturalWidth, y: p.y * image.naturalHeight };
   };
   const leftShoulder = point(11), rightShoulder = point(12);
@@ -497,11 +497,19 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
           poseStatus = "Deteksi pose tidak tersedia: " + detail;
         }
       }
+      const hasUsableArmLandmarks = (candidate?: PosePoint[]) => {
+        if (!candidate) return false;
+        const visible = (index: number) => !!candidate[index] && (candidate[index].visibility ?? 1) >= 0.30;
+        return (visible(11) && visible(13)) || (visible(13) && visible(15)) ||
+          (visible(12) && visible(14)) || (visible(14) && visible(16));
+      };
+      let cropRetryAttempted = false;
       if (poseLandmarker) {
-        // First try the full image. If the subject is small or lying down,
-        // retry on a padded, upscaled crop around the segmented person.
+        // Retry not only when pose is absent, but also when the full-image
+        // result lacks a usable visible arm segment for partial-body motion.
         pose = poseLandmarker.detect(image).landmarks?.[0];
-        if (!pose) {
+        if (!hasUsableArmLandmarks(pose)) {
+          cropRetryAttempted = true;
           let minX = mask.width, minY = mask.height, maxX = -1, maxY = -1;
           const maskData = maskContext.getImageData(0, 0, mask.width, mask.height).data;
           for (let y = 0; y < mask.height; y += 2) for (let x = 0; x < mask.width; x += 2) {
@@ -534,16 +542,17 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
                 const cropImage = await loadImage(cropUrl);
                 const cropPose = poseLandmarker.detect(cropImage).landmarks?.[0];
                 if (cropPose?.length) {
-                  pose = cropPose.map(point => ({
+                  const mappedCropPose = cropPose.map(point => ({
                     ...point,
-                    x: (cropX + point.x * cropWidth),
-                    y: (cropY + point.y * cropHeight)
-                  })).map(point => ({
-                    ...point,
-                    x: point.x / image.naturalWidth,
-                    y: point.y / image.naturalHeight
+                    x: (cropX + point.x * cropWidth) / image.naturalWidth,
+                    y: (cropY + point.y * cropHeight) / image.naturalHeight
                   }));
-                  poseStatus = "Pose ditemukan setelah area subjek diperbesar.";
+                  if (hasUsableArmLandmarks(mappedCropPose)) {
+                    pose = mappedCropPose;
+                    poseStatus = "Landmark lengan ditemukan setelah crop subjek diperbesar.";
+                  } else if (!pose) {
+                    pose = mappedCropPose;
+                  }
                 }
               } finally {
                 if (cropUrl) URL.revokeObjectURL(cropUrl);
@@ -556,15 +565,14 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
         poseStatus = poseStatus.startsWith("Deteksi pose tidak tersedia:")
           ? poseStatus
           : "Model pose aktif, tetapi kerangka tubuh belum terbaca pada gambar penuh maupun crop subjek.";
-      } else if (pose.length < 29) {
-        poseStatus = "Pose terdeteksi, tetapi data landmark tubuh tidak lengkap (" + pose.length + " titik).";
       } else {
         // A person under a blanket is treated as a partial-body subject:
         // only visible arm segments are eligible; hidden hips/legs are never animated.
         puppetParts = await createPuppetParts(image, maskCanvas, foregroundCanvas, pose, plan.subjectMotion, true);
+        const armPointCount = [11, 12, 13, 14, 15, 16].filter(index => pose?.[index] && (pose[index].visibility ?? 1) >= 0.30).length;
         poseStatus = puppetParts.length
-          ? "Pose parsial terdeteksi; " + puppetParts.length + " bagian lengan yang terlihat siap dianimasikan. Pinggang dan kaki tertutup selimut tidak digerakkan."
-          : "Pose parsial terbaca, tetapi sendi lengan belum cukup terlihat untuk rig aman. Kamera menjadi fallback.";
+          ? "Pose parsial terdeteksi; " + puppetParts.length + " bagian lengan siap dianimasikan. Landmark lengan terbaca: " + armPointCount + "/6. Pinggang dan kaki tertutup selimut tidak digerakkan."
+          : "Pose terdeteksi tetapi landmark lengan belum cukup kuat (" + armPointCount + "/6; crop ulang " + (cropRetryAttempted ? "sudah dicoba" : "tidak diperlukan") + "). Gerakan napas subjek menjadi fallback.";
       }
       if (poseModelNote) poseStatus = poseStatus + " " + poseModelNote;
       backgroundUrl = await canvasToObjectUrl(backgroundCanvas);
@@ -642,12 +650,14 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
         ctx.fillRect(0, 0, width, height);
         ctx.drawImage(backgroundImage || img, rect.x + px, rect.y + py, rect.width, rect.height);
         if (backgroundImage && foregroundImage) {
+          const subjectBreath = layers!.puppetParts.length ? 0 : Math.sin(t * Math.PI);
           const subjectX = 0;
-          const subjectY = 0;
-          const subjectScale = 1;
-          // Keep the torso/whole subject anchored. Only validated puppet parts
-          // may articulate; otherwise use camera motion instead of shifting a
-          // rigid cut-out that looks like a statue and exposes a ghost trail.
+          const subjectY = plan.subjectMotion === "breathing" ? -4 * subjectBreath : 0;
+          const subjectScale = plan.subjectMotion === "breathing" && !layers!.puppetParts.length
+            ? 1 + 0.012 * subjectBreath
+            : 1;
+          // If no safe limb rig exists, use a restrained breathing pulse on
+          // the isolated foreground over the reconstructed clean plate.
           const subjectW = rect.width * subjectScale;
           const subjectH = rect.height * subjectScale;
           const subjectXPos = (width - subjectW) / 2 + px + subjectX;
@@ -699,7 +709,7 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
     <div className={"free-motion-preview" + (playing ? " is-playing" : "")} style={{ ["--motion-duration" as string]: plan.durationSec + "s", ["--motion-zoom-from" as string]: plan.camera.zoomFrom, ["--motion-zoom-to" as string]: plan.camera.zoomTo, ["--motion-x-from" as string]: plan.camera.xFrom + "px", ["--motion-x-to" as string]: plan.camera.xTo + "px", ["--motion-y-from" as string]: plan.camera.yFrom + "px", ["--motion-y-to" as string]: plan.camera.yTo + "px" } as React.CSSProperties}>
       <div className="free-motion-camera">
         <img className="free-motion-base" src={layers?.backgroundUrl || imageUrl} alt="Latar gambar untuk preview gerakan" />
-        {layers && <img className="free-motion-subject" src={layers.foregroundUrl} alt="Subjek yang dipisahkan otomatis" />}
+        {layers && <img className={"free-motion-subject" + (!layers.puppetParts.length ? " subject-" + plan.subjectMotion : "")} src={layers.foregroundUrl} alt="Subjek yang dipisahkan otomatis" />}
         {layers?.puppetParts.length ? <div className={"free-motion-puppet-layer subject-" + plan.subjectMotion} aria-hidden="true">
           {(() => {
             const previewRect = createCoverRect(layers.sourceWidth, layers.sourceHeight, 900, 1600, 1);
