@@ -2164,7 +2164,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
     });
     const timeline = {
       schema: "share-apa-aja.master-timeline",
-      schemaVersion: "1.1.0",
+      schemaVersion: "1.0.0",
       visualStyle: PIXEL_VERSE_VISUAL_STYLE,
       project: {
         projectId: project.projectId,
