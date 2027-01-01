@@ -75,11 +75,41 @@ const MODEL_URL = "https://storage.googleapis.com/mediapipe-models/image_segment
 function loadImage(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image();
-    image.crossOrigin = "anonymous";
-    image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error("Gambar tidak dapat dibaca. Pastikan gambar tersedia dan mengizinkan akses lintas origin."));
+    let settled = false;
+    const finish = (error?: Error) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      if (error) reject(error);
+      else if (image.naturalWidth > 0 && image.naturalHeight > 0) resolve(image);
+      else reject(new Error("File gambar berhasil dimuat tetapi dimensinya tidak valid."));
+    };
+    const timeout = window.setTimeout(() => finish(new Error("Waktu membaca gambar habis. Muat ulang gambar lalu coba lagi.")), 20000);
+    image.decoding = "async";
+    image.onload = () => {
+      if (typeof image.decode === "function") {
+        image.decode().then(() => finish()).catch(() => finish(new Error("Browser gagal mendekode gambar. Pastikan format PNG, JPG, atau WEBP dan file tidak rusak.")));
+      } else {
+        finish();
+      }
+    };
+    image.onerror = () => finish(new Error("Gambar gagal dimuat. Jika berasal dari URL eksternal, server gambar harus mengizinkan CORS; jika gambar lokal, muat ulang dari galeri."));
+    try {
+      const parsed = new URL(url, window.location.href);
+      const isLocalObject = parsed.protocol === "blob:" || parsed.protocol === "data:";
+      const isSameOrigin = parsed.origin === window.location.origin;
+      // Blob/data and same-origin URLs do not need a CORS-mode image request.
+      // Remote images still use anonymous CORS so Canvas can safely read pixels.
+      if (!isLocalObject && !isSameOrigin) image.crossOrigin = "anonymous";
+    } catch {
+      finish(new Error("Alamat gambar tidak valid."));
+      return;
+    }
     image.src = url;
-    if (image.complete && image.naturalWidth) resolve(image);
+    if (image.complete && image.naturalWidth > 0) {
+      if (typeof image.decode === "function") image.decode().then(() => finish()).catch(() => finish(new Error("Browser gagal mendekode gambar.")));
+      else finish();
+    }
   });
 }
 
