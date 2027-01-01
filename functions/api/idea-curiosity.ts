@@ -37,6 +37,11 @@ function fallbackIdeas(category: string, focus: string) {
   }));
 }
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
+  const origin = request.headers.get("Origin");
+  const fetchSite = request.headers.get("Sec-Fetch-Site");
+  if (!origin || fetchSite === "cross-site") return json({ error: "Permintaan harus berasal dari aplikasi Studio." }, 403);
+  try { if (new URL(origin).origin !== new URL(request.url).origin) return json({ error: "Origin tidak diizinkan." }, 403); }
+  catch { return json({ error: "Origin tidak valid." }, 403); }
   let requestedCategory = "";
   let requestedFocus = "";
   try {
