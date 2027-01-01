@@ -295,9 +295,8 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
         }
       });
 
-      // Keep the requested 5-second settling window, then remount the preview
-      // only after the browser confirms the image bytes are decodable.
-      await new Promise(resolve => window.setTimeout(resolve, 5000));
+      // The browser load event above is the readiness signal; an arbitrary
+      // delay makes mobile uploads feel unresponsive and is not needed.
       if (manualFilesRef.current.get(key) !== file) return;
 
       setLocalPreviewUrls(current => ({ ...current, [key]: preview }));
@@ -394,7 +393,7 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
       <div><span className="phase4-kicker">FASE 4 · GALERI & KURASI VISUAL · 0 NEURONS</span>
         <h2>Studio Gambar per Shot</h2>
         <p>Antrean satu gambar setiap 45 detik per IP publik (berbagi batas dengan perangkat lain pada IP yang sama). Gambar hanya masuk Supabase setelah disetujui. Pollinations Classic dapat menambahkan wordmark; prompt tidak bisa menghapusnya.</p>
-        <div className="phase4-style-lock"><strong>✦ GLOBAL STYLE LOCK · PIXEL-VERSE HYBRID</strong><span>Magenta & deep purple · thick black ink · Ben-Day halftone · crisp cel-shading · retro pixel texture · restrained cinematic motion</span><small>Aktif untuk blueprint AI dan prompt gambar semua scene/shot. Konten edukasi, anatomi, dan detail faktual tetap harus akurat.</small></div>
+        <div className="phase4-style-lock"><strong>✦ GLOBAL STYLE LOCK · ANIMATION-READY CINEMATIC 2D</strong><span>Magenta & deep purple · clean medium-weight outlines · layered cel-shading · readable anatomy · restrained halftone · animation-first composition</span><small>Aktif untuk blueprint AI dan prompt gambar semua scene/shot. Konten edukasi, anatomi, dan detail faktual tetap harus akurat.</small></div>
         <div className="phase4-stats"><b>{readyCount}/{allShots.length} siap review</b><b>{approvedCount}/{allShots.length} tersimpan & disetujui</b></div>
       </div>
       <div className="phase4-queue-controls">
@@ -426,7 +425,7 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
       </article> : activeScene && activeShot ? <article className="phase4-shot-editor">
         <div className="phase4-shot-heading"><div><span>SCENE {activeScene.sceneId} · {activeScene.emotion}</span><h3>SHOT {activeShot.shotId}</h3></div><span>{activeShot.durationSec.toFixed(2)} detik · {activeShot.cameraMovement}</span></div>
         <div className="phase4-preview">
-          {previewLoadingKeys.includes(activeKey) && <div className="phase4-preview-loading" role="status" aria-live="polite"><span className="phase4-preview-spinner" /><strong>Memuat preview gambar…</strong><small>Menyiapkan tampilan gambar yang baru dipilih (5 detik)</small></div>}
+          {previewLoadingKeys.includes(activeKey) && <div className="phase4-preview-loading" role="status" aria-live="polite"><span className="phase4-preview-spinner" /><strong>Memuat preview gambar…</strong><small>Memastikan file lokal berhasil dibaca browser</small></div>}
           {((localPreviewUrls[activeKey] || activeShot.imageUrl)) ? <img key={activeKey + ":" + (localPreviewUrls[activeKey] || activeShot.imageUrl) + ":" + (previewRefreshVersions[activeKey] || 0)} src={localPreviewUrls[activeKey] || activeShot.imageUrl} alt={"Preview Shot " + activeShot.shotId} onError={() => onImageLoadError?.(activeScene.sceneId, activeShot)} /> :
             <div className="phase4-empty">{activeShot.imageStatus === "generating" ? "Sedang membuat gambar…" : activeShot.imageStatus === "queued" ? "Menunggu antrean…" : "Belum ada gambar untuk shot ini."}</div>}
           {activeShot.storageAssetId && <span className="phase4-approved-ribbon">✓ TERSIMPAN & DISETUJUI</span>}
