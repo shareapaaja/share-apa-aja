@@ -67,7 +67,7 @@ function inferMotion(narration: string, imagePrompt: string, videoPrompt: string
   const text = (narration + " " + imagePrompt + " " + videoPrompt).toLowerCase();
   const duration = Math.max(2, Math.min(12, Number.isFinite(durationSec) ? durationSec : 5));
   if (/tidur|terlelap|memejamkan|mata tertutup|sleep|sleeping|eyes closed/.test(text)) {
-    return { label: "Tenang · subjek bernapas", description: "Setelah subjek manusia dipisahkan, tubuh diberi gerak napas yang sangat halus. Ini belum menutup kelopak mata.", zoomFrom: 1.01, zoomTo: 1.07, xFrom: 0, xTo: 0, yFrom: 0, yTo: 0.5, durationSec: duration, subjectMotion: "breathing", eyeAction: "close" };
+    return { label: "Tenang · subjek bernapas", description: "Tubuh mendapat gerak napas halus; jika wajah terdeteksi, kelopak mata juga menutup perlahan mengikuti narasi tidur.", zoomFrom: 1.01, zoomTo: 1.07, xFrom: 0, xTo: 0, yFrom: 0, yTo: 0.5, durationSec: duration, subjectMotion: "breathing", eyeAction: "close" };
   }
   if (/berlari|lari|mengejar|run|running|chase/.test(text)) {
     return { label: "Enerjik · subjek bergerak", description: "Subjek manusia diberi gerak naik-turun dan sedikit ayunan horizontal; kamera tetap menjadi lapisan terpisah.", zoomFrom: 1.02, zoomTo: 1.08, xFrom: -1, xTo: 1, yFrom: 0, yTo: 0, durationSec: duration, subjectMotion: "running", eyeAction: "none" };
