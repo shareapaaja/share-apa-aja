@@ -33,7 +33,7 @@
 .free-motion-preview .free-motion-puppet-layer{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden;transform-origin:center}
 .free-motion-puppet-part{position:absolute;display:block;object-fit:fill;max-width:none;max-height:none;transform-origin:center;will-change:transform}
 .free-motion-preview.is-playing .free-motion-puppet-part{animation:free-motion-puppet-swing  var(--motion-duration) ease-in-out infinite}
-@keyframes free-motion-puppet-swing{0%,100%{transform:rotate(var(--puppet-from))}50%{transform:rotate(var(--puppet-to))}}
+@keyframes free-motion-puppet-swing{0%,100%{transform:rotate(0deg)}50%{transform:rotate(var(--puppet-mid))}}
 .free-motion-preview.is-playing .free-motion-puppet-layer.subject-breathing{animation:free-motion-float var(--motion-duration) ease-in-out both}
 .free-motion-preview.is-playing .free-motion-puppet-layer.subject-running{animation:free-motion-run var(--motion-duration) ease-in-out both}
 .free-motion-preview.is-playing .free-motion-puppet-layer.subject-falling{animation:free-motion-fall var(--motion-duration) ease-in both}
