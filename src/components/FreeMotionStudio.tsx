@@ -65,6 +65,7 @@ type SubjectLayers = {
   puppetParts: PuppetPart[];
   faceOverlayUrl?: string;
   faceDetected?: boolean;
+  poseStatus: string;
 };
 
 const MEDIAPIPE_VERSION = "1.5.0";
@@ -147,7 +148,7 @@ async function createPuppetParts(
 ): Promise<PuppetPart[]> {
   const point = (index: number) => {
     const p = landmarks[index];
-    if (!p || (p.visibility ?? 1) < 0.48) return null;
+    if (!p || (p.visibility ?? 1) < 0.38) return null;
     return { x: p.x * image.naturalWidth, y: p.y * image.naturalHeight };
   };
   const leftShoulder = point(11), rightShoulder = point(12);
@@ -266,7 +267,7 @@ function drawPuppetPart(
   ctx.restore();
 }
 
-function drawComicFx(ctx: CanvasRenderingContext2D, width: number, height: number, t: number, effect: "impact" | "speed" | "reveal" | "none", palette: HybridMotionPlan["visualStyle"]["palette"]) {
+function drawComicFx(ctx: CanvasRenderingContext2D, width: number, height: number, t: number, effect: "impact" | "reveal" | "none", palette: HybridMotionPlan["visualStyle"]["palette"]) {
   if (effect === "none") return;
   let alpha = 0;
   if (effect === "impact") alpha = Math.max(0, 1 - t / 0.34) * Math.min(1, t / 0.035);
@@ -276,26 +277,7 @@ function drawComicFx(ctx: CanvasRenderingContext2D, width: number, height: numbe
   ctx.save();
   ctx.globalAlpha = Math.max(0, Math.min(0.42, alpha));
   ctx.lineJoin = "miter";
-  if (effect === "speed") {
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 5;
-    for (let i = 0; i < 13; i++) {
-      const y = (i / 12) * height;
-      ctx.beginPath();
-      ctx.moveTo(width * 0.72, y - height * 0.12);
-      ctx.lineTo(width * (0.95 + (i % 3) * 0.025), y - height * 0.2);
-      ctx.stroke();
-    }
-    ctx.strokeStyle = palette.primary;
-    ctx.lineWidth = 2;
-    for (let i = 0; i < 9; i++) {
-      const y = (i / 8) * height;
-      ctx.beginPath();
-      ctx.moveTo(0, y + height * 0.08);
-      ctx.lineTo(width * 0.28, y);
-      ctx.stroke();
-    }
-  } else {
+  {
     const cx = width * 0.5;
     const cy = height * 0.48;
     const pulse = effect === "impact" ? 1 + t * 0.65 : 1;
@@ -364,6 +346,7 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
     let foregroundUrl = "";
     let faceOverlayUrl = "";
     let puppetParts: PuppetPart[] = [];
+    let poseStatus = "Deteksi pose belum dijalankan.";
     try {
       const moduleUrl = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@" + MEDIAPIPE_VERSION + "/vision_bundle.mjs";
       const vision = await import(/* @vite-ignore */ moduleUrl) as unknown as MediaPipeVisionModule;
@@ -419,29 +402,57 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
       foregroundContext.drawImage(maskCanvas, 0, 0, image.naturalWidth, image.naturalHeight);
       foregroundContext.globalCompositeOperation = "source-over";
 
+      const poseOptions = (modelAssetPath: string) => ({
+        baseOptions: { modelAssetPath, delegate: "CPU" },
+        runningMode: "IMAGE",
+        numPoses: 1,
+        minPoseDetectionConfidence: 0.35,
+        minPosePresenceConfidence: 0.35
+      });
+      const poseLiteUrl = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+      const poseFloat32Url = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float32/1/pose_landmarker_lite.task";
+      let pose: Array<{ x: number; y: number; visibility?: number }> | undefined;
       try {
-        poseLandmarker = await vision.PoseLandmarker.createFromOptions(fileset, {
-          baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task", delegate: "CPU" },
-          runningMode: "IMAGE",
-          numPoses: 1,
-          minPoseDetectionConfidence: 0.45,
-          minPosePresenceConfidence: 0.45
-        });
-        const pose = poseLandmarker.detect(image).landmarks?.[0];
-        if (pose && pose.length >= 29) puppetParts = await createPuppetParts(image, maskCanvas, foregroundCanvas, pose, plan.subjectMotion);
-      } catch { puppetParts = []; }
+        poseLandmarker = await vision.PoseLandmarker.createFromOptions(fileset, poseOptions(poseLiteUrl));
+        pose = poseLandmarker.detect(image).landmarks?.[0];
+      } catch {
+        poseLandmarker?.close();
+        poseLandmarker = null;
+        try {
+          poseLandmarker = await vision.PoseLandmarker.createFromOptions(fileset, poseOptions(poseFloat32Url));
+          pose = poseLandmarker.detect(image).landmarks?.[0];
+          poseStatus = "Model pose kompatibilitas aktif (float32).";
+        } catch (fallbackError) {
+          const detail = fallbackError instanceof Error ? fallbackError.message : String(fallbackError);
+          poseStatus = "Deteksi pose tidak tersedia: " + detail;
+        }
+      }
+      if (!pose) {
+        poseStatus = poseStatus.startsWith("Model pose kompatibilitas")
+          ? poseStatus + " Namun kerangka tubuh tidak ditemukan pada gambar."
+          : poseStatus.startsWith("Deteksi pose tidak tersedia:")
+            ? poseStatus
+            : "Model pose aktif, tetapi tidak menemukan kerangka tubuh yang cukup jelas pada gambar.";
+      } else if (pose.length < 29) {
+        poseStatus = "Pose terdeteksi, tetapi data landmark tubuh tidak lengkap (" + pose.length + " titik).";
+      } else {
+        puppetParts = await createPuppetParts(image, maskCanvas, foregroundCanvas, pose, plan.subjectMotion);
+        poseStatus = puppetParts.length
+          ? "Pose terdeteksi; " + puppetParts.length + " bagian anggota tubuh siap dianimasikan."
+          : "Pose terdeteksi, tetapi titik sendi anggota tubuh belum cukup terlihat untuk rig yang aman.";
+      }
       backgroundUrl = await canvasToObjectUrl(backgroundCanvas);
       foregroundUrl = await canvasToObjectUrl(foregroundCanvas);
       // Facial overlays are intentionally disabled by default: avoid asymmetric or black-eye artifacts until both eyes pass dedicated validation.
       faceOverlayUrl = "";
       setLayers({
         backgroundCanvas, foregroundCanvas, backgroundUrl, foregroundUrl, subjectRatio,
-        sourceWidth: image.naturalWidth, sourceHeight: image.naturalHeight, puppetParts,
+        sourceWidth: image.naturalWidth, sourceHeight: image.naturalHeight, puppetParts, poseStatus,
         faceOverlayUrl: undefined, faceDetected: false
       });
       setMessage(puppetParts.length
-        ? "Subjek berhasil dipisahkan. Rig mikro " + puppetParts.length + " bagian lengan/kaki terdeteksi dan siap dianimasikan."
-        : "Subjek berhasil dipisahkan. Pose tubuh tidak cukup jelas untuk rig anggota badan; gerakan kamera dan subjek tetap tersedia.");
+        ? "Subjek berhasil dipisahkan. " + poseStatus
+        : "Subjek berhasil dipisahkan. " + poseStatus + " Gerakan kamera dan subjek mikro tetap tersedia.");
     } catch (error) {
       if (backgroundUrl) URL.revokeObjectURL(backgroundUrl);
       if (foregroundUrl) URL.revokeObjectURL(foregroundUrl);
@@ -510,19 +521,19 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
           let subjectY = 0;
           let subjectScale = 1;
           if (plan.subjectMotion === "breathing") {
-            subjectY = Math.sin(phase) * 2.5;
-            subjectScale = 1 + (Math.sin(phase) + 1) * 0.006;
+            subjectY = Math.sin(phase) * 5;
+            subjectScale = 1 + (Math.sin(phase) + 1) * 0.008;
           } else if (plan.subjectMotion === "running") {
-            subjectX = Math.sin(phase * 2) * 7;
-            subjectY = -Math.abs(Math.sin(phase * 2)) * 4;
-            subjectScale = 1 + Math.abs(Math.sin(phase * 2)) * 0.008;
+            subjectX = Math.sin(phase * 2) * 10;
+            subjectY = -Math.abs(Math.sin(phase * 2)) * 6;
+            subjectScale = 1 + Math.abs(Math.sin(phase * 2)) * 0.012;
           } else if (plan.subjectMotion === "falling") {
             subjectY = eased * 12;
           } else if (plan.subjectMotion === "impact") {
             subjectScale = 1 + (t < 0.22 ? Math.sin((t / 0.22) * Math.PI) * 0.035 : 0);
           } else {
-            subjectY = Math.sin(phase) * 2;
-            subjectScale = 1 + Math.sin(phase) * 0.004;
+            subjectY = Math.sin(phase) * 5;
+            subjectScale = 1 + Math.sin(phase) * 0.008;
           }
           for (const cue of plan.actionCues) {
             const pulse = actionEnvelope(t, cue);
@@ -618,7 +629,7 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
       <button type="button" onClick={() => setPlaying(value => !value)}>{playing ? "Jeda Preview" : "▶ Preview Gerakan"}</button>
       <button type="button" onClick={() => void exportWebM()} disabled={exporting || detecting}>{exporting ? "Merender " + progress + "%" : "Ekspor Video WebM"}</button>
     </div>
-    {layers && <small className="free-motion-detected" role="status">Subjek terdeteksi · {Math.round(layers.subjectRatio * 100)}% area gambar · {layers.faceDetected ? "wajah dan mata terdeteksi" : "wajah tidak terdeteksi"} · {layers.puppetParts.length ? layers.puppetParts.length + " rig lengan/kaki" : "rig tubuh tidak tersedia"} · pemrosesan lokal</small>}
+    {layers && <small className="free-motion-detected" role="status">Subjek terdeteksi · {Math.round(layers.subjectRatio * 100)}% area gambar · {layers.faceDetected ? "wajah dan mata terdeteksi" : "wajah tidak terdeteksi"} · {layers.puppetParts.length ? layers.puppetParts.length + " rig lengan/kaki" : "rig tubuh tidak tersedia"} · {layers.poseStatus} · pemrosesan lokal</small>}
     <p className="free-motion-disclaimer">AI lokal mencoba memisahkan subjek dan mendeteksi pose. Rig hanya digunakan jika landmark cukup jelas. Animasi wajah dan mata dinonaktifkan untuk mencegah artefak; jika deteksi tidak meyakinkan, gerakan kamera menjadi fallback. Gambar sumber dipertahankan utuh dalam framing contain dan diproses di browser.</p>
     {message && <small className="free-motion-message" role="status">{message}</small>}
   </section>;
