@@ -585,7 +585,6 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
         ctx.fillRect(0, 0, width, height);
         ctx.drawImage(backgroundImage || img, rect.x + px, rect.y + py, rect.width, rect.height);
         if (backgroundImage && foregroundImage) {
-          const phase = t * Math.PI * 2;
           const subjectX = 0;
           const subjectY = 0;
           const subjectScale = 1;
