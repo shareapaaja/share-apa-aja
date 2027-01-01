@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import "./FreeMotionStudio.css";
-import { createFaceMotionOverlay, eyeClosureProgress } from "../utils/faceMotion";
+import { eyeClosureProgress } from "../utils/faceMotion";
 import { buildHybridMotionPlan, type HybridMotionPlan } from "../utils/hybridMotionBlueprint";
 
 type Props = {
@@ -510,15 +510,15 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
           const subjectH = rect.height * subjectScale;
           const subjectXPos = (width - subjectW) / 2 + px + subjectX;
           const subjectYPos = (height - subjectH) / 2 + py + subjectY;
-          ctx.drawImage(foregroundImage, subjectXPos, subjectYPos, subjectW, subjectH);
+          ctx!.drawImage(foregroundImage!, subjectXPos, subjectYPos, subjectW, subjectH);
           if (layers?.puppetParts.length) {
             const puppetRect = createCoverRect(img.naturalWidth, img.naturalHeight, width, height, zoom);
-            layers.puppetParts.forEach(part => drawPuppetPart(ctx, part, img.naturalWidth, img.naturalHeight, puppetRect, px, py, t, plan.actionCues));
+            layers.puppetParts.forEach(part => drawPuppetPart(ctx!, part, img.naturalWidth, img.naturalHeight, puppetRect, px, py, t, plan.actionCues));
           }
           if (false && eyelidImage && plan.eyeAction !== "none") {
-            ctx.globalAlpha = eyeClosureProgress(t, plan.eyeAction);
-            ctx.drawImage(eyelidImage, subjectXPos, subjectYPos, subjectW, subjectH);
-            ctx.globalAlpha = 1;
+            ctx!.globalAlpha = eyeClosureProgress(t, plan.eyeAction);
+            ctx!.drawImage(eyelidImage!, subjectXPos, subjectYPos, subjectW, subjectH);
+            ctx!.globalAlpha = 1;
           }
         }
         drawComicFx(ctx, width, height, t, plan.comicFx, plan.visualStyle.palette);
