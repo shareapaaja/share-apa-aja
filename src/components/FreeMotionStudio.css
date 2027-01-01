@@ -1,5 +1,5 @@
-.free-motion-preview .free-motion-base{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:center;will-change:transform}
-.free-motion-preview .free-motion-subject{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:center;will-change:transform;pointer-events:none}
+.free-motion-preview .free-motion-base{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform-origin:center;will-change:transform}
+.free-motion-preview .free-motion-subject{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform-origin:center;will-change:transform;pointer-events:none}
 .free-motion-preview.is-playing .free-motion-subject.subject-breathing{animation:free-motion-breathe var(--motion-duration) ease-in-out both}
 .free-motion-preview.is-playing .free-motion-subject.subject-running{animation:free-motion-run var(--motion-duration) ease-in-out both}
 .free-motion-preview.is-playing .free-motion-subject.subject-falling{animation:free-motion-fall var(--motion-duration) ease-in both}
@@ -13,7 +13,7 @@
 .free-motion-actions button:disabled{cursor:wait;opacity:.55}
 .free-motion-detected{display:block;margin-top:9px;color:#a8efc7;font-size:11px;line-height:1.5}
 
-.free-motion-preview .free-motion-eyelids{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;opacity:0;will-change:opacity;z-index:3}
+.free-motion-preview .free-motion-eyelids{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;opacity:0;will-change:opacity;z-index:3}
 .free-motion-preview.is-playing .free-motion-eyelids.eye-close{animation:free-motion-eye-close var(--motion-duration) ease-in-out both}
 .free-motion-preview.is-playing .free-motion-eyelids.eye-blink{animation:free-motion-eye-blink var(--motion-duration) linear both}
 @keyframes free-motion-eye-close{0%,40%{opacity:0}68%,100%{opacity:1}}
