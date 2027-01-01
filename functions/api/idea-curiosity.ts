@@ -37,10 +37,14 @@ function fallbackIdeas(category: string, focus: string) {
   }));
 }
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
+  let requestedCategory = "";
+  let requestedFocus = "";
   try {
     const body = await request.json() as { category?: string; focus?: string; count?: number };
     const category = clean(body.category, 80);
     const focus = clean(body.focus, 120);
+    requestedCategory = category;
+    requestedFocus = focus;
     const config = CATEGORIES[category];
     if (!config) return json({ error: "Kategori curiosity tidak dikenal." }, 400);
     const count = Math.max(4, Math.min(10, Number(body.count) || 8));
@@ -89,9 +93,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     }
     return json({ ideas: ideas.slice(0, count), source: "workers_ai", fallbackUsed: ideas.some((item: any) => item.source?.includes("ide dasar")), category: config.label, generatedAt: new Date().toISOString() });
   } catch (error) {
-    const category = new URL(request.url).searchParams.get("category") || "";
-    const focus = new URL(request.url).searchParams.get("focus") || "";
-    if (CATEGORIES[category]) return json({ ideas: fallbackIdeas(category, focus), source: "curated_fallback", fallbackUsed: true, message: error instanceof Error ? error.message.slice(0, 180) : "AI gagal." });
+    if (CATEGORIES[requestedCategory]) return json({ ideas: fallbackIdeas(requestedCategory, requestedFocus), source: "curated_fallback", fallbackUsed: true, message: error instanceof Error ? error.message.slice(0, 180) : "AI gagal." });
     return json({ error: error instanceof Error ? error.message.slice(0, 240) : "Gagal menemukan ide." }, 500);
   }
 };
