@@ -103,8 +103,8 @@ function createCoverRect(sourceWidth: number, sourceHeight: number, width: numbe
   const targetRatio = width / height;
   let drawW = width;
   let drawH = height;
-  if (sourceRatio > targetRatio) drawW = height * sourceRatio;
-  else drawH = width / sourceRatio;
+  if (sourceRatio > targetRatio) drawH = width / sourceRatio;
+  else drawW = height * sourceRatio;
   drawW *= zoom;
   drawH *= zoom;
   return { x: (width - drawW) / 2, y: (height - drawH) / 2, width: drawW, height: drawH };
@@ -405,11 +405,12 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
       } catch { puppetParts = []; }
       backgroundUrl = await canvasToObjectUrl(backgroundCanvas);
       foregroundUrl = await canvasToObjectUrl(foregroundCanvas);
-      try { faceOverlayUrl = (await createFaceMotionOverlay(image, fileset, vision.FaceLandmarker)) || ""; } catch { faceOverlayUrl = ""; }
+      // Facial overlays are intentionally disabled by default: avoid asymmetric or black-eye artifacts until both eyes pass dedicated validation.
+      faceOverlayUrl = "";
       setLayers({
         backgroundCanvas, foregroundCanvas, backgroundUrl, foregroundUrl, subjectRatio,
         sourceWidth: image.naturalWidth, sourceHeight: image.naturalHeight, puppetParts,
-        faceOverlayUrl: faceOverlayUrl || undefined, faceDetected: Boolean(faceOverlayUrl)
+        faceOverlayUrl: undefined, faceDetected: false
       });
       setMessage(puppetParts.length
         ? "Subjek berhasil dipisahkan. Rig mikro " + puppetParts.length + " bagian lengan/kaki terdeteksi dan siap dianimasikan."
@@ -514,7 +515,7 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
             const puppetRect = createCoverRect(img.naturalWidth, img.naturalHeight, width, height, zoom);
             layers.puppetParts.forEach(part => drawPuppetPart(ctx, part, img.naturalWidth, img.naturalHeight, puppetRect, px, py, t, plan.actionCues));
           }
-          if (eyelidImage && plan.eyeAction !== "none") {
+          if (false && eyelidImage && plan.eyeAction !== "none") {
             ctx.globalAlpha = eyeClosureProgress(t, plan.eyeAction);
             ctx.drawImage(eyelidImage, subjectXPos, subjectYPos, subjectW, subjectH);
             ctx.globalAlpha = 1;
@@ -591,7 +592,7 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
       <button type="button" onClick={() => void exportWebM()} disabled={exporting || detecting}>{exporting ? "Merender " + progress + "%" : "Ekspor Video WebM"}</button>
     </div>
     {layers && <small className="free-motion-detected" role="status">Subjek terdeteksi · {Math.round(layers.subjectRatio * 100)}% area gambar · {layers.faceDetected ? "wajah dan mata terdeteksi" : "wajah tidak terdeteksi"} · {layers.puppetParts.length ? layers.puppetParts.length + " rig lengan/kaki" : "rig tubuh tidak tersedia"} · pemrosesan lokal</small>}
-    <p className="free-motion-disclaimer">AI lokal memisahkan subjek manusia dari latar, mendeteksi pose, dan membuat rig mikro 2D pada lengan serta kaki jika landmark cukup jelas. Gerakannya sengaja kecil agar tidak tampak terlepas dari tubuh. Overlay kelopak mata tetap pendekatan visual 2D. Jari dan objek non-manusia belum dianimasikan satu per satu. Latar dibuat lembut untuk menyamarkan area yang tertinggal. Gambar diproses di browser.</p>
+    <p className="free-motion-disclaimer">AI lokal mencoba memisahkan subjek dan mendeteksi pose. Rig hanya digunakan jika landmark cukup jelas. Animasi wajah dan mata dinonaktifkan untuk mencegah artefak; jika deteksi tidak meyakinkan, gerakan kamera menjadi fallback. Gambar sumber dipertahankan utuh dalam framing contain dan diproses di browser.</p>
     {message && <small className="free-motion-message" role="status">{message}</small>}
   </section>;
 };
