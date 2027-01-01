@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FreeMotionStudio } from "./FreeMotionStudio";
+import { buildHybridMotionPlan } from "../utils/hybridMotionBlueprint";
 
 export type Phase4Shot = {
   shotId: string;
@@ -10,6 +11,8 @@ export type Phase4Shot = {
   imagePrompt: string;
   videoPrompt: string;
   negativePrompt: string;
+  narrationBeat?: string;
+  beatIndex?: number;
   phase5Guidance?: { soundEvents?: Array<{ event: string; role?: string; priority?: string; intensity?: string; character?: string; timingHint?: string }>; soundAtmosphere?: string; musicDirection?: string; vfxDirection?: string; avoidSounds?: string[] };
   imageJobId?: string;
   imageUrl?: string;
@@ -352,6 +355,8 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
       project: { projectId: project.projectId, title: project.ideaTitle, category: project.category, narrativeStyle: project.narrativeStyle, visualIdentity: project.visualMoodBoard },
       scene: { sceneId: scene.sceneId, displayText: scene.displayText, durationSec: scene.totalSceneDurationSec, emotion: scene.emotion, role: scene.role, transitionToNext: scene.transitionToNext || null },
       shot: { ...shot, imageUrl: shot.storageAssetId ? shot.imageUrl : undefined },
+      motionBlueprint: buildHybridMotionPlan({ narration: shot.narrationBeat || scene.displayText, narrationBeat: shot.narrationBeat || scene.displayText, imagePrompt: shot.imagePrompt, videoPrompt: shot.videoPrompt, durationSec: shot.durationSec }),
+      narrativeSync: { sourceSceneId: scene.sceneId, sourceShotId: shot.shotId, narrationBeat: shot.narrationBeat || scene.displayText, beatIndex: shot.beatIndex || 1, timingBasis: "estimated_from_narration_beat" },
       renderInstructions: { aspectRatio: "9:16", resolution: "432x768 (Pollinations Classic maximum area)", keepVisualConsistency: true, noTextOrLogos: true }
     };
   }
@@ -416,7 +421,7 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
         {(localPreviewUrls[activeKey] || activeShot.imageUrl) && <FreeMotionStudio
           imageUrl={localPreviewUrls[activeKey] || activeShot.imageUrl || ""}
           durationSec={activeShot.durationSec}
-          narration={activeScene.displayText}
+          narration={activeShot.narrationBeat || activeScene.displayText}
           imagePrompt={activeShot.imagePrompt}
           videoPrompt={activeShot.videoPrompt}
         />}
