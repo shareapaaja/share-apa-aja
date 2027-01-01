@@ -312,6 +312,8 @@ KELUARKAN HANYA JSON valid dengan bentuk {"shots":[{"composition":"...","lightin
         imagePrompt,
         videoPrompt,
         negativePrompt,
+        narrationBeat: shotNarrativeBeats[shotIndex]?.narrationBeat || target.displayText,
+        beatIndex: shotNarrativeBeats[shotIndex]?.beatIndex || shotIndex + 1,
         phase5Guidance
       };
     });
