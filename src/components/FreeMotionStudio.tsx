@@ -298,7 +298,7 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
       <div><span>FREE MOTION ENGINE · ON-DEVICE AI</span><h4>Gerakkan Gambar</h4></div>
       <span className="free-motion-free">Tanpa kredit API</span>
     </div>
-    <div className="free-motion-plan"><strong>{plan.label}</strong><p>{plan.description}</p><small>Blueprint {plan.schemaVersion} · {plan.intensity} · Durasi {plan.durationSec.toFixed(1)} detik · 720 × 1280 · 30 fps</small><small>Modul terpilih: {plan.modules.map(module => module.id.replaceAll("_", " ")).join(" · ")}</small></div>
+    <div className="free-motion-plan"><strong>{plan.label}</strong><p>{plan.description}</p><small>Blueprint {plan.schemaVersion} · {plan.intensity} · Durasi {plan.durationSec.toFixed(1)} detik · 720 × 1280 · 30 fps</small><small>Modul: {plan.modules.map(module => module.id.replaceAll("_", " ") + " [" + module.stage + "]").join(" · ")}</small></div>
     <div className={"free-motion-preview" + (playing ? " is-playing" : "")} style={{ ["--motion-duration" as string]: plan.durationSec + "s", ["--motion-zoom-from" as string]: plan.camera.zoomFrom, ["--motion-zoom-to" as string]: plan.camera.zoomTo, ["--motion-x-from" as string]: plan.camera.xFrom + "px", ["--motion-x-to" as string]: plan.camera.xTo + "px", ["--motion-y-from" as string]: plan.camera.yFrom + "px", ["--motion-y-to" as string]: plan.camera.yTo + "px" } as React.CSSProperties}>
       <div className="free-motion-camera">
         <img className="free-motion-base" src={layers?.backgroundUrl || imageUrl} alt="Latar gambar untuk preview gerakan" />
