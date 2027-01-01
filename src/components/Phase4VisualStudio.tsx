@@ -392,7 +392,7 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
     <header className="phase4-studio-header">
       <div><span className="phase4-kicker">FASE 4 · GALERI & KURASI VISUAL · 0 NEURONS</span>
         <h2>Studio Gambar per Shot</h2>
-        <p>Antrean satu gambar setiap 45 detik per IP publik (berbagi batas dengan perangkat lain pada IP yang sama). Gambar hanya masuk Supabase setelah disetujui. Pollinations Classic dapat menambahkan wordmark; prompt tidak bisa menghapusnya.</p>
+        <p>Antrean memberi jeda lokal 45 detik per browser; layanan gambar dapat menerapkan batas tambahan per IP. Gambar hanya masuk Supabase setelah disetujui. Pollinations Classic dapat menambahkan wordmark; prompt tidak bisa menghapusnya.</p>
         <div className="phase4-style-lock"><strong>✦ GLOBAL STYLE LOCK · ANIMATION-READY CINEMATIC 2D</strong><span>Magenta & deep purple · clean medium-weight outlines · layered cel-shading · readable anatomy · restrained halftone · animation-first composition</span><small>Aktif untuk blueprint AI dan prompt gambar semua scene/shot. Konten edukasi, anatomi, dan detail faktual tetap harus akurat.</small></div>
         <div className="phase4-stats"><b>{readyCount}/{allShots.length} siap review</b><b>{approvedCount}/{allShots.length} tersimpan & disetujui</b></div>
       </div>
