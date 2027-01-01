@@ -2164,7 +2164,8 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
     });
     const timeline = {
       schema: "share-apa-aja.master-timeline",
-      schemaVersion: "1.0.0",
+      schemaVersion: "2.0.0",
+      legacySchemaVersion: "1.0.0",
       visualStyle: PIXEL_VERSE_VISUAL_STYLE,
       project: {
         projectId: project.projectId,
@@ -2172,6 +2173,7 @@ function DirectorEngine({ script, idea, audioTimeline, category, narrativeStyle,
         category: project.category,
         narrativeStyle: project.narrativeStyle,
         visualStylePreset: PIXEL_VERSE_VISUAL_STYLE.presetId,
+        motionDefaults: { imageGeneration: "animation-first", camera: "subtle-cinematic", facialMotion: "disabled-until-validated", fallback: "camera-only", preserveComposition: true, preserveSharpness: true },
         aspectRatio: project.visualMoodBoard.aspectRatio,
         exportedAt: new Date().toISOString()
       },
