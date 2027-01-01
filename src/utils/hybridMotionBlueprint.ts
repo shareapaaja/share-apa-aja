@@ -1,4 +1,5 @@
 import type { FaceMotionAction } from "./faceMotion";
+import { PIXEL_VERSE_VISUAL_STYLE } from "./visualStyleContract";
 
 export type SubjectMotion = "breathing" | "running" | "falling" | "impact" | "float";
 export type ComicFx = "impact" | "speed" | "reveal" | "none";
@@ -25,6 +26,7 @@ export type HybridMotionPlan = {
   schemaVersion: "1.0-hybrid-motion";
   stylePreset: "pixel-verse-hybrid";
   intensity: "cinematic";
+  visualStyle: typeof PIXEL_VERSE_VISUAL_STYLE;
   label: string;
   description: string;
   durationSec: number;
@@ -177,6 +179,7 @@ export function buildHybridMotionPlan(input: MotionInput): HybridMotionPlan {
     schemaVersion: "1.0-hybrid-motion",
     stylePreset: "pixel-verse-hybrid",
     intensity: "cinematic",
+    visualStyle: PIXEL_VERSE_VISUAL_STYLE,
     label,
     description,
     durationSec: duration,
