@@ -478,7 +478,7 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
         baseOptions: { modelAssetPath, delegate: "CPU" },
         runningMode: "IMAGE",
         numPoses: 1,
-        minPoseDetectionConfidence: 0.30,
+        minPoseDetectionConfidence: 0.40,
         minPosePresenceConfidence: 0.30
       });
       const poseLiteUrl = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
