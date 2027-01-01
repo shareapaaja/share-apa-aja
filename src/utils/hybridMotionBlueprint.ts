@@ -41,6 +41,8 @@ export type HybridMotionPlan = {
     easing: "cinematic-smoothstep";
   };
   modules: HybridMotionModule[];
+  narrationBeat: string;
+  actionCues: Array<{ id: string; action: string; actor: string; triggerProgress: number; durationProgress: number; intensity: "subtle" | "medium" | "strong"; timingBasis: "estimated_from_narration_beat"; sourcePhrase: string }>;
 };
 
 type MotionInput = {
@@ -48,6 +50,7 @@ type MotionInput = {
   imagePrompt: string;
   videoPrompt: string;
   durationSec: number;
+  narrationBeat?: string;
 };
 
 function moduleEntry(id: MotionModuleId, stage: MotionModuleStage, reason: string): HybridMotionModule {
@@ -60,7 +63,28 @@ function moduleEntry(id: MotionModuleId, stage: MotionModuleStage, reason: strin
  * rendered by the current browser compositor yet.
  */
 export function buildHybridMotionPlan(input: MotionInput): HybridMotionPlan {
-  const text = (input.narration + " " + input.imagePrompt + " " + input.videoPrompt).toLowerCase();
+  const narrationBeat = (input.narrationBeat || input.narration || "").trim();
+  const text = (narrationBeat + " " + input.imagePrompt + " " + input.videoPrompt).toLowerCase();
+  const actionPatterns: Array<{ action: string; actor: string; pattern: RegExp; intensity: "subtle" | "medium" | "strong" }> = [
+    { action: "open", actor: "door_or_container", pattern: /membuka\s+(?:pintu|jendela|laci|tutup|kotak)|buka\s+pintu|opens?\s+(?:the\s+)?(?:door|window|drawer|lid)/i, intensity: "medium" },
+    { action: "close", actor: "door_or_container", pattern: /menutup\s+(?:pintu|jendela|laci|kotak)|tutup\s+pintu|closes?\s+(?:the\s+)?(?:door|window|drawer|lid)/i, intensity: "medium" },
+    { action: "lift_or_pick_up", actor: "character_and_object", pattern: /mengangkat|memungut|mengambil|meraih|angkat|picks?\s+up|lifts?|grabs?/i, intensity: "medium" },
+    { action: "point", actor: "character_hand", pattern: /menunjuk|menuding|menyodorkan|points?\s+at|gestures?\s+toward/i, intensity: "subtle" },
+    { action: "walk", actor: "character", pattern: /berjalan|melangkah|mendekati|walks?|approaches?/i, intensity: "subtle" },
+    { action: "run", actor: "character", pattern: /berlari|lari|mengejar|run(?:ning)?|chases?/i, intensity: "strong" },
+    { action: "fall", actor: "character_or_object", pattern: /terjatuh|jatuh|terjun|tersungkur|falls?|drops?/i, intensity: "strong" },
+    { action: "press_or_click", actor: "hand_and_button", pattern: /menekan|memencet|mengklik|klik|presses?|clicks?/i, intensity: "subtle" },
+    { action: "type", actor: "hands_and_keyboard", pattern: /mengetik|ketikan|keyboard|typing|types?/i, intensity: "subtle" },
+    { action: "turn_or_look", actor: "character_head", pattern: /menoleh|berpaling|menatap|melihat|turns?\s+(?:around|to)|looks?\s+at/i, intensity: "subtle" },
+    { action: "impact", actor: "character_or_object", pattern: /membentur|terbentur|menabrak|tabrakan|benturan|impact|collides?|crashes?/i, intensity: "strong" },
+    { action: "reveal", actor: "story_subject", pattern: /terungkap|menemukan|ternyata|muncul|reveals?|discovers?|appears?/i, intensity: "medium" }
+  ];
+  const actionCues = actionPatterns.flatMap(item => {
+    const match = item.pattern.exec(narrationBeat);
+    if (!match || match.index < 0) return [];
+    const triggerProgress = Math.max(0.06, Math.min(0.82, match.index / Math.max(1, narrationBeat.length)));
+    return [{ id: "narrative-" + item.action, action: item.action, actor: item.actor, triggerProgress: Number(triggerProgress.toFixed(3)), durationProgress: item.intensity === "strong" ? 0.18 : 0.22, intensity: item.intensity, timingBasis: "estimated_from_narration_beat" as const, sourcePhrase: match[0] }];
+  }).sort((a,b)=>a.triggerProgress-b.triggerProgress).slice(0,4);
   const duration = Math.max(2, Math.min(12, Number.isFinite(input.durationSec) ? input.durationSec : 5));
   const modules: HybridMotionModule[] = [
     moduleEntry("cinematic_camera", "current", "Gerakan kamera lembut menjadi fondasi setiap shot.")
@@ -160,6 +184,8 @@ export function buildHybridMotionPlan(input: MotionInput): HybridMotionPlan {
     eyeAction,
     comicFx,
     camera: { zoomFrom, zoomTo, xFrom, xTo, yFrom, yTo, easing: "cinematic-smoothstep" },
-    modules
+    modules,
+    narrationBeat,
+    actionCues
   };
 }
