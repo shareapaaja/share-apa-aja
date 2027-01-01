@@ -273,17 +273,27 @@ export const Phase4VisualStudio: React.FC<Props> = ({ project, busy = false, onP
       // Decode the actual local file before exposing it as a ready preview.
       // A fixed delay alone cannot prove that the browser has decoded the image.
       const probe = new Image();
-      probe.src = preview;
-      if (!(probe.complete && probe.naturalWidth > 0)) {
-        if (typeof probe.decode === "function") {
-          await probe.decode();
-        } else {
-          await new Promise<void>((resolve, reject) => {
-            probe.onload = () => resolve();
-            probe.onerror = () => reject(new Error("Browser tidak berhasil membaca file gambar. Coba pilih JPG atau PNG lain."));
-          });
+      // Use the browser's load event as the compatibility signal. Some mobile
+      // browsers reject image.decode() even when the image can be displayed.
+      await new Promise<void>((resolve, reject) => {
+        let settled = false;
+        const finish = (error?: Error) => {
+          if (settled) return;
+          settled = true;
+          if (error) reject(error);
+          else resolve();
+        };
+        probe.onload = () => {
+          if (probe.naturalWidth > 0 && probe.naturalHeight > 0) finish();
+          else finish(new Error("Browser tidak berhasil membaca dimensi gambar. Coba pilih file JPG, PNG, atau WEBP lain."));
+        };
+        probe.onerror = () => finish(new Error("Browser tidak berhasil membaca file gambar. Coba pilih JPG, PNG, atau WEBP lain."));
+        probe.src = preview;
+        if (probe.complete) {
+          if (probe.naturalWidth > 0 && probe.naturalHeight > 0) finish();
+          else finish(new Error("Browser tidak berhasil membaca file gambar. Coba pilih JPG, PNG, atau WEBP lain."));
         }
-      }
+      });
 
       // Keep the requested 5-second settling window, then remount the preview
       // only after the browser confirms the image bytes are decodable.
