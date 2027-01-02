@@ -54,6 +54,7 @@ const CATEGORY_SYNONYMS: Record<string, string[]> = {
   "teknologi":["ai","artificial intelligence","chatgpt","gemini","gadget","apps","aplikasi","digital"],
   "finansial":["money","uang","saving","menabung","budget","belanja","promo","crypto","bitcoin"],
   "sains":["science","experiment","eksperimen","discovery","penemuan"],
+  "mitos-fakta":["mitos","fakta","myth","myths","mythbuster","mythbusting","mythvsfact","mitosataufakta","mitosvsfakta","tahukahkamu","tahukah","benarkah","cekfakta","factcheck","factchecking","faktadibalik","miskonsepsi","misconception","hoaks","hoax","debunk","trueorfalse","katanya","ternyata","percaya"],
   "sejarah":["history","heritage","nostalgia","masa lalu","warisan"],
   "antariksa":["space","astronomy","planet","nasa"],
   "hewan":["animal","wildlife","satwa","species"],
@@ -76,6 +77,7 @@ const CATEGORY_TERMS: Record<string, string[]> = {
   "tarian":["dance","dancing","choreography","tari","tarian","penari","koreografi"],
 
   sains:["science","sains","physics","fisika","biology","biologi","chemistry","kimia","research","ilmiah","experiment","eksperimen","scientific","genetics","evolution"],
+  "mitos-fakta":["mitos","fakta","myth","myths","mythbuster","mythbusting","mythvsfact","mitosataufakta","mitosvsfakta","tahukahkamu","tahukah","benarkah","cekfakta","factcheck","factchecking","faktadibalik","miskonsepsi","misconception","hoaks","hoax","debunk","trueorfalse","katanya","ternyata","percaya","mitosfakta"],
   antariksa:["space","antariksa","astronomy","astronomi","nasa","planet","galaxy","galaksi","universe","cosmos","telescope","teleskop","mars","moon","bulan","stars"],
   sejarah:["history","sejarah","heritage","museum","arkeologi","ancient","kerajaan","civilization","peradaban","artifact","artefak","timeline","2026recap"],
   psikologi:["psychology","psikologi","brain","otak","behavior","perilaku","emotion","emosi","memory","memori","mentalhealth","cognitive","kognitif","habit","kebiasaan"],
@@ -179,7 +181,7 @@ export async function onRequestGet({ request }: { request: Request }): Promise<R
   const url = new URL(request.url);
   const category = (url.searchParams.get("category") || "").toLowerCase();
   const legacyCategory = LEGACY_CATEGORY[category] || category;
-  const allowed = new Set(["sains", "antariksa", "sejarah", "psikologi", "kesehatan", "teknologi", "hewan", "alam", "finansial", "budaya", "rekayasa", "geografi", ...Object.keys(LEGACY_CATEGORY)]);
+  const allowed = new Set(["sains", "antariksa", "sejarah", "psikologi", "kesehatan", "teknologi", "hewan", "alam", "finansial", "budaya", "rekayasa", "geografi", "mitos-fakta", ...Object.keys(LEGACY_CATEGORY)]);
   if (!allowed.has(category)) {
     return Response.json({ error: "Unsupported category", ideas: [] }, { status: 400, headers: { "Cache-Control": "no-store" } });
   }
@@ -230,19 +232,33 @@ export async function onRequestGet({ request }: { request: Request }): Promise<R
       return angle ? toIdea(item, angle, asOf, trendPeriod, feed, now) : null;
     }).filter((idea): idea is NonNullable<typeof idea> => idea !== null);
     const minimumTrendScore = 60;
-    const primaryIdeas = toCandidate().filter(idea => idea.score >= minimumTrendScore).sort((a,b) => b.score-a.score);
+    const categoryCandidates = toCandidate();
+    const fallbackCandidates = toCandidate(CATEGORY_SYNONYMS[category] || []);
+    const categoryCandidateIds = new Set(categoryCandidates.map(idea => idea.id));
+    const allMatchedById = new Map([...categoryCandidates, ...fallbackCandidates].map(idea => [idea.id, idea]));
+    const allMatchedCandidates = [...allMatchedById.values()];
+    const primaryIdeas = categoryCandidates.filter(idea => idea.score >= minimumTrendScore).sort((a,b) => b.score-a.score);
     let ideas = primaryIdeas.slice(0,5);
     let fallbackUsed = false;
     if (ideas.length < 3) {
       fallbackUsed = true;
       const existing = new Set(ideas.map(idea => idea.id));
-      const fallbackIdeas = toCandidate(CATEGORY_SYNONYMS[category] || [])
+      const fallbackIdeas = fallbackCandidates
         .filter(idea => !existing.has(idea.id) && idea.score >= minimumTrendScore)
         .sort((a,b) => b.score-a.score)
         .map(idea => ({ ...idea, trendLevel: "Tren Berkembang" as const }));
       ideas = [...ideas, ...fallbackIdeas].slice(0,5);
     }
     ideas = ideas.map(idea => ({ ...idea, trendLevel: idea.trendLevel || (idea.score >= 60 ? "Tren Populer" : "Tren Berkembang") }));
+    const diagnostics = {
+      validHashtags: records.length,
+      categoryMatched: categoryCandidates.length,
+      categoryRejected: Math.max(0, records.length - categoryCandidates.length),
+      fallbackAdditionalMatches: [...fallbackCandidates].filter(idea => !categoryCandidateIds.has(idea.id)).length,
+      matchedAtOrAboveThreshold: allMatchedCandidates.filter(idea => idea.score >= minimumTrendScore).length,
+      rejectedByScore: allMatchedCandidates.filter(idea => idea.score < minimumTrendScore).length,
+      returned: ideas.length,
+    };
 
     return Response.json({
       category,
@@ -254,6 +270,7 @@ export async function onRequestGet({ request }: { request: Request }): Promise<R
       threshold: minimumTrendScore,
       fallbackThreshold: minimumTrendScore,
       fallbackUsed,
+      diagnostics,
       ideas,
     }, { headers: { "Cache-Control": "public, max-age=300", "Access-Control-Allow-Origin": "*" } });
   } catch (error) {

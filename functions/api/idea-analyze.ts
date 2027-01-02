@@ -406,7 +406,7 @@ function researchRisk(category: string, title: string, summary: string): { highR
   return { highRisk: false, reason: "topik umum" };
 }
 function buildCoreSearchQuery(title: string, summary: string): string {
-  const stop = new Set(["what","is","the","a","an","and","or","of","to","for","on","in","all","over","behind","with","from","this","that","makeup","artist","favorite","slathered","staple","secret","hollywood","sets","yang","dan","atau","dari","untuk","pada","dengan","tentang","ini","itu","adalah","sebagai","cara","fakta"]);
+  const stop = new Set(["what","is","the","a","an","and","or","of","to","for","on","in","all","over","behind","with","from","this","that","how","why","does","work","makeup","artist","favorite","slathered","staple","secret","hollywood","sets","bagaimana","mengapa","kenapa","apakah","benarkah","bagaimanakah","kerja","mode","apa","yang","dan","atau","dari","untuk","pada","dengan","tentang","ini","itu","adalah","sebagai","cara","fakta"]);
   const tokens = (value: string) => value.normalize("NFKC").replace(/[^\p{L}\p{N}\s]/gu," ").split(/\s+/).filter((word) => word.length > 2 && !stop.has(word.toLowerCase()));
   const selected: string[] = [];
   for (const word of [...tokens(title), ...tokens(summary)]) {
@@ -417,7 +417,7 @@ function buildCoreSearchQuery(title: string, summary: string): string {
 }
 function candidateMayBeRelated(articleText: string, targetText: string): boolean {
   const stop = new Set(["makeup","artist","favorite","slathered","secret","staple","hollywood","sets","what","about","with","from","this","that","yang","untuk","dari","pada","dengan","tentang"]);
-  const tokens = (value: string) => [...new Set(value.toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").split(/[^\\p{L}\\p{N}]+/u).filter((word) => word.length > 3 && !stop.has(word)))];
+  const tokens = (value: string) => [...new Set(value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 3 && !stop.has(word)))];
   const target = tokens(targetText);
   const candidate = new Set(tokens(articleText));
   const shared = target.filter((word) => candidate.has(word));
@@ -430,7 +430,7 @@ function sourceMatchesSelectedIdea(selectedTitle: string, selectedSummary: strin
     "bagaimana","mengapa","kenapa","apakah","benarkah","benar","cara","kerja","mode","tentang","dengan","untuk","dari","pada","yang","dan","atau","ini","itu","bisa","akan","dapat","lebih","dalam","sebuah","saat","ketika","selama","serta","agar","oleh","karena",
     "internet","teknologi","technology","science","sains","fakta","dunia","baru","utama","efektif","sinyal","sistem","menggunakan","membuat","menjadi","adalah"
   ]);
-  const tokens = (value: string) => [...new Set(value.toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").split(/[^\\p{L}\\p{N}]+/u).filter((word) => word.length >= 4 && !stop.has(word)))];
+  const tokens = (value: string) => [...new Set(value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^\p{L}\p{N}]+/u).filter((word) => word.length >= 4 && !stop.has(word)))];
   const titleAnchors = tokens(selectedTitle);
   const contextAnchors = tokens(selectedSummary).filter((word) => word.length >= 5);
   const candidate = new Set(tokens(articleTitle + " " + articleText));
@@ -444,9 +444,9 @@ function hooksMatchSelectedIdea(hooks: Array<{ text: string }>, selectedTitle: s
     "bagaimana","mengapa","kenapa","apakah","benarkah","benar","cara","kerja","mode","tentang","dengan","untuk","dari","pada","yang","dan","atau","ini","itu","bisa","akan","dapat","lebih","dalam","sebuah","saat","ketika","selama","serta","agar","oleh","karena",
     "internet","teknologi","technology","science","sains","fakta","dunia","baru","utama","efektif","sistem","menggunakan","membuat","menjadi","adalah","kita"
   ]);
-  const anchors = [...new Set((selectedTitle + " " + selectedSummary).toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").split(/[^\\p{L}\\p{N}]+/u).filter((word) => word.length >= 4 && !stop.has(word)))];
+  const anchors = [...new Set((selectedTitle + " " + selectedSummary).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^\p{L}\p{N}]+/u).filter((word) => word.length >= 4 && !stop.has(word)))];
   return hooks.length === 3 && hooks.every((hook) => {
-    const tokens = new Set(hook.text.toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").split(/[^\\p{L}\\p{N}]+/u));
+    const tokens = new Set(hook.text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^\p{L}\p{N}]+/u));
     return anchors.some((word) => tokens.has(word));
   });
 }
