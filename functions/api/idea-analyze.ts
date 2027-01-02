@@ -417,13 +417,38 @@ function buildCoreSearchQuery(title: string, summary: string): string {
 }
 function candidateMayBeRelated(articleText: string, targetText: string): boolean {
   const stop = new Set(["makeup","artist","favorite","slathered","secret","staple","hollywood","sets","what","about","with","from","this","that","yang","untuk","dari","pada","dengan","tentang"]);
-  const tokens = (value: string) => [...new Set(value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 3 && !stop.has(word)))];
+  const tokens = (value: string) => [...new Set(value.toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").split(/[^\\p{L}\\p{N}]+/u).filter((word) => word.length > 3 && !stop.has(word)))];
   const target = tokens(targetText);
   const candidate = new Set(tokens(articleText));
   const shared = target.filter((word) => candidate.has(word));
-  // Deliberately permissive pre-filter: one distinctive anchor or two shared terms
-  // is enough to try reading the article. The full article is verified afterward.
   return shared.some((word) => word.length >= 6) || shared.length >= 2;
+}
+
+// A publisher article must match the selected idea, not merely share broad words.
+function sourceMatchesSelectedIdea(selectedTitle: string, selectedSummary: string, articleTitle: string, articleText: string): boolean {
+  const stop = new Set([
+    "bagaimana","mengapa","kenapa","apakah","benarkah","benar","cara","kerja","mode","tentang","dengan","untuk","dari","pada","yang","dan","atau","ini","itu","bisa","akan","dapat","lebih","dalam","sebuah","saat","ketika","selama","serta","agar","oleh","karena",
+    "internet","teknologi","technology","science","sains","fakta","dunia","baru","utama","efektif","sinyal","sistem","menggunakan","membuat","menjadi","adalah"
+  ]);
+  const tokens = (value: string) => [...new Set(value.toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").split(/[^\\p{L}\\p{N}]+/u).filter((word) => word.length >= 4 && !stop.has(word)))];
+  const titleAnchors = tokens(selectedTitle);
+  const contextAnchors = tokens(selectedSummary).filter((word) => word.length >= 5);
+  const candidate = new Set(tokens(articleTitle + " " + articleText));
+  const titleMatches = titleAnchors.filter((word) => candidate.has(word));
+  const contextMatches = contextAnchors.filter((word) => candidate.has(word));
+  return titleMatches.length >= 2 || (titleMatches.some((word) => word.length >= 7) && contextMatches.length >= 1);
+}
+
+function hooksMatchSelectedIdea(hooks: Array<{ text: string }>, selectedTitle: string, selectedSummary: string): boolean {
+  const stop = new Set([
+    "bagaimana","mengapa","kenapa","apakah","benarkah","benar","cara","kerja","mode","tentang","dengan","untuk","dari","pada","yang","dan","atau","ini","itu","bisa","akan","dapat","lebih","dalam","sebuah","saat","ketika","selama","serta","agar","oleh","karena",
+    "internet","teknologi","technology","science","sains","fakta","dunia","baru","utama","efektif","sistem","menggunakan","membuat","menjadi","adalah","kita"
+  ]);
+  const anchors = [...new Set((selectedTitle + " " + selectedSummary).toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").split(/[^\\p{L}\\p{N}]+/u).filter((word) => word.length >= 4 && !stop.has(word)))];
+  return hooks.length === 3 && hooks.every((hook) => {
+    const tokens = new Set(hook.text.toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").split(/[^\\p{L}\\p{N}]+/u));
+    return anchors.some((word) => tokens.has(word));
+  });
 }
 
 async function readSource(urlValue: string, fallbackTitle: string, fallbackPublisher: string, publishedAt: string, diagnostics: string[], budget: FetchBudget): Promise<ResearchSource | null> {
@@ -586,6 +611,10 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   for (const item of unique) {
     const result = await readSource(item.url, item.title, item.publisher, item.publishedAt, readDiagnostics, fetchBudget);
     if (!result) continue;
+    if (!sourceMatchesSelectedIdea(title, sourceExcerpt, result.title, result.text)) {
+      readDiagnostics.push("Sumber dilewati: isi artikel tidak cukup cocok dengan ide terpilih.");
+      continue;
+    }
     const publisher = registrableDomain(publisherFromUrl(result.url, result.publisher));
     if (seenPublishers.has(publisher)) continue;
     seenPublishers.add(publisher);
@@ -639,6 +668,11 @@ TUGAS FASE 1 — PENCARI IDE: meneliti dan memverifikasi ide sesuai kategori ter
 
 IDE / METADATA:
 ${JSON.stringify(source)}
+KUNCI TOPIK WAJIB:
+- Judul ide terpilih adalah identitas topik yang tidak boleh diganti atau digeser.
+- Semua hook, core angle, open loop, dan raw seed WAJIB membahas topik yang sama dengan judul dan ringkasan ide terpilih.
+- Artikel riset hanya boleh menjadi bukti pendukung jika benar-benar relevan. Abaikan artikel yang membahas konsep lain walaupun memiliki satu kata umum yang sama.
+- DILARANG meminjam topik, temuan, istilah, atau klaim dari artikel yang tidak relevan. Jika sumber tidak relevan, gunakan hanya konteks ide terpilih dan nyatakan keterbatasan sumber.
 MATERI TAMBAHAN PENGGUNA (opsional, bukan pengganti riset):
 ${[sourceText, sourceExcerpt].filter(Boolean).join("\n\n") || "Tidak ada. Riset mandiri tetap wajib."}
 HASIL RISET WEB — artikel yang berhasil dibaca:
@@ -717,6 +751,12 @@ Pilih bestHookIndex 0–2. Gunakan hanya sumber yang benar-benar diberikan. Jang
       : [];
     const metadataEvidence = trendMetadataOnly && safeUrl(clean(idea.evidenceUrl,1000)) ? [{ publisher: "TokConnect · metadata tren TikTok Indonesia", url: safeUrl(clean(idea.evidenceUrl,1000)), claim: [clean(idea.hashtag,120), Number.isFinite(Number(idea.rank)) ? "peringkat " + Number(idea.rank) : "", Number.isFinite(Number(idea.posts)) ? Number(idea.posts).toLocaleString("id-ID") + " unggahan" : "", Number.isFinite(Number(idea.views)) ? Number(idea.views).toLocaleString("id-ID") + " tayangan" : "", clean(idea.trendPeriod,80)].filter(Boolean).join(" · ") }] : [];
     const rawSeedEvidence = [...metadataEvidence, ...verifiedEvidence].slice(0,5);
+    const generatedHooks = Array.isArray(raw.hooks)
+      ? raw.hooks.slice(0, 3).map((hook: any) => ({ type: asString(hook?.type, 100), text: asString(hook?.text, 500) }))
+      : [];
+    if (!hooksMatchSelectedIdea(generatedHooks, title, sourceExcerpt)) {
+      throw new Error("Tiga hook yang dihasilkan tidak cocok dengan ide terpilih. Silakan ulangi riset agar topik tidak bergeser.");
+    }
     const brief = {
       rawSeed: {
         coreFact: asString(raw.rawSeed?.coreFact, 1000),
@@ -746,7 +786,7 @@ Pilih bestHookIndex 0–2. Gunakan hanya sumber yang benar-benar diberikan. Jang
         payoff: asString(raw.conflictMap?.payoff),
       },
       openLoop: asString(raw.openLoop),
-      hooks: Array.isArray(raw.hooks) ? raw.hooks.slice(0,3).map((hook: any) => ({ type: asString(hook?.type,100), text: asString(hook?.text,500) })) : [],
+      hooks: generatedHooks,
       bestHookIndex: Number.isInteger(raw.bestHookIndex) && raw.bestHookIndex >= 0 && raw.bestHookIndex <= 2 ? raw.bestHookIndex : 0,
       audienceValue: asString(raw.audienceValue),
       practicalValue: {
