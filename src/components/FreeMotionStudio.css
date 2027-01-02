@@ -71,3 +71,19 @@
   100%{transform:translateY(0) scale(1.14)}
 }
 .free-motion-pose-diagnostics{color:#d9c7ff}
+
+
+/* Keep the rig preview aligned to the same 9:16 coordinate system used by its landmarks. */
+section.free-motion-studio .free-motion-preview{
+  width:min(260px,36.5625vh);
+  height:auto;
+  aspect-ratio:9 / 16;
+  margin-inline:auto;
+}
+
+/* With a rig active, keep the clean plate and torso registered; animate only validated limbs. */
+.free-motion-preview.is-playing:not(.no-rig) .free-motion-base,
+.free-motion-preview.is-playing:not(.no-rig) .free-motion-subject,
+.free-motion-preview.is-playing:not(.no-rig) .free-motion-puppet-layer[class*="subject-"]{
+  animation:none;
+}
