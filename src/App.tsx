@@ -340,7 +340,7 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
           sourceExcerpt: item.trendDescription || item.summary || "",
           posts: item.posts, views: item.views, rank: item.rank,
           trendPeriod: item.trendPeriod, checkedAt: payload.fetchedAt,
-          trendDataAsOf: payload.trendDataAsOf || payload.sourceSnapshot,
+          trendDataAsOf: item.dataAsOf || payload.trendDataAsOf || payload.sourceSnapshot,
           publishedAt: item.checkedAt || payload.sourceSnapshot || payload.trendDataAsOf,
           strongTrend: Boolean(item.strongTrend), freshnessLabel: item.trendPeriod ? "Tren " + item.trendPeriod : "Tren TikTok",
           ageDays: item.ageDays, sampleCaptions: item.sampleCaptions || [],

@@ -137,6 +137,7 @@ function toIdea(item: TrendRecord, angle: Angle, asOf: string, trendPeriod: stri
     sourceUrl: "https://tokconnect.com/trends/indonesia/",
     evidenceUrl: "https://tokconnect.com/data/trends-markets/ID.json",
     trendPeriod,
+    dataAsOf: asOf,
     checkedAt: feed.retrievedOn,
     strongTrend: score >= 80,
     trendLevel: score >= 60 ? "Tren Populer" : "Tren Berkembang",
