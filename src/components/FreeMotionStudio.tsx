@@ -434,12 +434,30 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
         outputConfidenceMasks: false
       });
       const image = await loadImage(imageUrl);
-      const result = await new Promise<MaskResult>((resolve, reject) => {
-        try { segmenter?.segment(image, resolve); } catch (error) { reject(error); }
+      const mask = await new Promise<{ width: number; height: number; data: Uint8Array }>((resolve, reject) => {
+        try {
+          segmenter!.segment(image, result => {
+            const categoryMask = result.categoryMask;
+            if (!categoryMask) {
+              reject(new Error("Model tidak menghasilkan mask subjek."));
+              return;
+            }
+            try {
+              // Copy the WASM-backed mask while still inside MediaPipe's callback.
+              resolve({
+                width: categoryMask.width,
+                height: categoryMask.height,
+                data: categoryMask.getAsUint8Array().slice()
+              });
+            } catch (error) {
+              reject(error);
+            }
+          });
+        } catch (error) {
+          reject(error);
+        }
       });
-      const mask = result.categoryMask;
-      if (!mask) throw new Error("Model tidak menghasilkan mask subjek.");
-      const categories = mask.getAsUint8Array();
+      const categories = mask.data;
       const maskCanvas = document.createElement("canvas");
       maskCanvas.width = mask.width;
       maskCanvas.height = mask.height;
@@ -457,6 +475,22 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
         maskPixels.data[offset + 3] = isSubject ? 255 : 0;
       }
       maskContext.putImageData(maskPixels, 0, 0);
+
+      // Slightly grow the subject matte to reduce background-colour halos
+      // around hair, clothing and other soft segmentation boundaries.
+      const dilationRadius = Math.max(2, Math.round(Math.min(mask.width, mask.height) * 0.006));
+      const grownMaskCanvas = document.createElement("canvas");
+      grownMaskCanvas.width = mask.width;
+      grownMaskCanvas.height = mask.height;
+      const grownMaskContext = grownMaskCanvas.getContext("2d", { willReadFrequently: true });
+      if (!grownMaskContext) throw new Error("Canvas perluasan mask tidak tersedia.");
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          grownMaskContext.drawImage(maskCanvas, dx * dilationRadius, dy * dilationRadius);
+        }
+      }
+      maskContext.putImageData(grownMaskContext.getImageData(0, 0, mask.width, mask.height), 0, 0);
+
       const subjectRatio = subjectPixels / Math.max(1, categories.length);
       if (subjectRatio < 0.015 || subjectRatio > 0.97) throw new Error("Subjek manusia tidak terdeteksi dengan cukup jelas. Gambar tetap bisa memakai gerakan kamera.");
 
@@ -580,11 +614,12 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
       } else {
         // A person under a blanket is treated as a partial-body subject:
         // only visible arm segments are eligible; hidden hips/legs are never animated.
-        puppetParts = await createPuppetParts(image, maskCanvas, foregroundCanvas, pose, plan.subjectMotion, true);
+        puppetParts = await createPuppetParts(image, maskCanvas, foregroundCanvas, pose, plan.subjectMotion, false);
         const armPointCount = [11, 12, 13, 14, 15, 16].filter(index => pose?.[index] && (pose[index].visibility ?? 1) >= 0.30).length;
+        const legPointCount = [23, 24, 25, 26, 27, 28].filter(index => pose?.[index] && (pose[index].visibility ?? 1) >= 0.30).length;
         poseStatus = puppetParts.length
-          ? "Pose parsial terdeteksi; " + puppetParts.length + " bagian lengan siap dianimasikan. Landmark lengan terbaca: " + armPointCount + "/6. Pinggang dan kaki tertutup selimut tidak digerakkan."
-          : "Pose terdeteksi tetapi landmark lengan belum cukup kuat (" + armPointCount + "/6; crop ulang " + (cropRetryAttempted ? "sudah dicoba" : "tidak diperlukan") + "). Mode 2.5D parallax digunakan; tidak ada perpindahan badan paksa.";
+          ? "Pose terdeteksi; " + puppetParts.length + " bagian rig siap dianimasikan. Landmark lengan: " + armPointCount + "/6 · kaki: " + legPointCount + "/6. Bagian tubuh hanya digerakkan jika landmark terlihat jelas."
+          : "Pose terdeteksi tetapi landmark belum cukup kuat (lengan " + armPointCount + "/6 · kaki " + legPointCount + "/6; crop ulang " + (cropRetryAttempted ? "sudah dicoba" : "tidak diperlukan") + "). Mode gerakan kamera digunakan; tidak ada perpindahan badan paksa.";
       }
       if (poseModelNote) poseStatus = poseStatus + " " + poseModelNote;
       backgroundUrl = await canvasToObjectUrl(backgroundCanvas);
@@ -740,7 +775,8 @@ export const FreeMotionStudio: React.FC<Props> = ({ imageUrl, durationSec, narra
                 transformOrigin: (((part.pivotX - part.x) / part.width) * 100) + "% " + (((part.pivotY - part.y) / part.height) * 100) + "%",
                 ["--puppet-mid" as string]: ((part.phase >= 0.5 ? -1 : 1) * part.amplitudeDeg) + "deg",
                 ["--cue-rotate" as string]: ((part.phase >= 0.5 ? -1 : 1) * 9) + "deg",
-                animation: ["free-motion-puppet-swing " + plan.durationSec + "s ease-in-out infinite", ...plan.actionCues.filter(cue => part.kind === "arm" ? /^(point|press_or_click|type|lift_or_pick_up|open|close)$/.test(cue.action) : /^(walk|run|fall)$/.test(cue.action)).map(cue => "free-motion-puppet-action " + Math.max(0.2, cue.durationProgress * plan.durationSec) + "s ease-out " + cue.triggerProgress * plan.durationSec + "s both")].join(", ")
+                animation: ["free-motion-puppet-swing " + plan.durationSec + "s ease-in-out infinite", ...plan.actionCues.filter(cue => part.kind === "arm" ? /^(point|press_or_click|type|lift_or_pick_up|open|close)$/.test(cue.action) : /^(walk|run|fall)$/.test(cue.action)).map(cue => "free-motion-puppet-action " + Math.max(0.2, cue.durationProgress * plan.durationSec) + "s ease-out " + cue.triggerProgress * plan.durationSec + "s both")].join(", "),
+                animationPlayState: playing ? "running" : "paused"
               } as React.CSSProperties}
             />)
           })()}
