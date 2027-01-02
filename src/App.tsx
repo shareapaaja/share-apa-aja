@@ -348,7 +348,7 @@ function IdeaDiscovery({ onHome, onSaveIdea, onContinue, onLibrary, savedIdea }:
         };
       });
       setTrendIdeas(mapped);
-      const filterStats = payload.diagnostics ? " · cocok kategori " + payload.diagnostics.categoryMatched + "/" + payload.diagnostics.validHashtags + " · gugur kategori " + payload.diagnostics.categoryRejected + " · cocok tapi skor < " + (payload.threshold ?? 60) + ": " + payload.diagnostics.rejectedByScore + " · hasil " + payload.diagnostics.returned : "";
+      const filterStats = payload.diagnostics ? " · cocok kategori " + payload.diagnostics.categoryMatched + "/" + payload.diagnostics.validHashtags + " · gugur kategori " + payload.diagnostics.categoryRejected + " · tambahan fallback " + payload.diagnostics.fallbackAdditionalMatches + " · cocok tapi skor < " + (payload.threshold ?? 60) + ": " + payload.diagnostics.rejectedByScore + " · hasil " + payload.diagnostics.returned : "";
       setTrendSourceStatus((payload.source || "Tren TikTok Indonesia") + " · data " + (payload.trendDataAsOf || payload.sourceSnapshot || "tanggal tidak tersedia") + filterStats + (payload.fallbackUsed ? " · pencocokan cadangan aktif" : ""));
       if (!mapped.length) setTrendError("Belum ada tren yang cukup relevan untuk kategori ini. Ide curiosity dan artikel tetap tersedia.");
     } else setTrendError(trendResult.reason instanceof Error ? trendResult.reason.message : "Trend Engine tidak dapat diakses.");

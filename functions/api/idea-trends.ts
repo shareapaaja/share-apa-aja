@@ -54,7 +54,7 @@ const CATEGORY_SYNONYMS: Record<string, string[]> = {
   "teknologi":["ai","artificial intelligence","chatgpt","gemini","gadget","apps","aplikasi","digital"],
   "finansial":["money","uang","saving","menabung","budget","belanja","promo","crypto","bitcoin"],
   "sains":["science","experiment","eksperimen","discovery","penemuan"],
-  "mitos-fakta":["mitos","fakta","myth","myths","mythbuster","mythbusting","mythvsfact","mitosataufakta","mitosvsfakta","tahukahkamu","tahukah","benarkah","cekfakta","factcheck","factchecking","faktadibalik","miskonsepsi","misconception","hoaks","hoax","debunk","trueorfalse","katanya","ternyata","percaya"],
+  "mitos-fakta":["truth","truthcheck","truthbomb","factorfiction","factvsfiction","urbanlegend","urbanlegends","legend","rumor","rumour","viralclaim","viralclaims","klaimviral","cekmitos","faktaviral","faktanya","faktadulu","percayaatauenggak","percayaenggak","katanyamitos","ternyatabukan","bongkarmitos","bongkarfakta","hoaxbuster","hoaxalert","hoaksviral","debunking","falsebelief","falseclaim","falseclaims","misleading","misinformation","disinformation","salahkaprah","anggapan","anggapanumum","kepercayaan","superstition","urbanmyth","urbanmyths","factcheckid","cekfaktaid"],
   "sejarah":["history","heritage","nostalgia","masa lalu","warisan"],
   "antariksa":["space","astronomy","planet","nasa"],
   "hewan":["animal","wildlife","satwa","species"],
